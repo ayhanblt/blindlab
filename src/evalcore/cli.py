@@ -9,7 +9,13 @@ from collections import Counter
 from pathlib import Path
 
 from evalcore.adapters.registry import get_adapter
-from evalcore.config import build_matrix, load_skill_registry, load_study_spec, project_root
+from evalcore.config import (
+    build_matrix,
+    load_experiment_plugin,
+    load_skill_registry,
+    load_study_spec,
+    project_root,
+)
 from evalcore.grader_utils import verify_task_references
 from evalcore.judge import calibrate_task_anchors, ensure_blind_mapping, judge_run_with_jev
 from evalcore.reporting import generate_reports
@@ -112,17 +118,22 @@ def cmd_validate(args: argparse.Namespace) -> int:
 
 def cmd_plan(args: argparse.Namespace) -> int:
     root = project_root()
+    load_experiment_plugin(root)
     rows = build_matrix(root, args.study)
     print(f"Study: {args.study} | Total runs: {len(rows)}")
     print("By condition:", dict(Counter(r.condition for r in rows)))
     print("By provider:", dict(Counter(r.provider for r in rows)))
     print("By task:", dict(Counter(r.task_id for r in rows)))
     print("By model:", dict(Counter(r.model for r in rows)))
+    blocks = Counter(r.block for r in rows if r.block)
+    if blocks:
+        print("By block:", dict(blocks))
     if args.verbose:
         for r in rows:
+            blk = f"  block={r.block}" if r.block else ""
             print(
-                f"  {r.run_id}  {r.task_id:24s}  cond={r.condition:4s}  "
-                f"prov={r.provider:6s}  model={r.model:18s}  mode={r.execution_mode}  rep={r.repeat}"
+                f"  {r.run_id}  {r.task_id:24s}  cond={r.condition:16s}  "
+                f"prov={r.provider:6s}  model={r.model:18s}  mode={r.execution_mode}  rep={r.repeat}{blk}"
             )
     return 0
 
@@ -178,6 +189,8 @@ def cmd_run(args: argparse.Namespace) -> int:
             limit=args.limit,
             only_task=args.task,
             only_provider=args.provider,
+            only_model=args.model,
+            only_block=args.block,
             retry_infra_errors=args.retry_infra_errors,
             notifier=notifier,
         )
@@ -369,6 +382,8 @@ def build_parser() -> argparse.ArgumentParser:
     rn.add_argument("--limit", type=int, default=None)
     rn.add_argument("--task", type=str, default=None)
     rn.add_argument("--provider", type=str, default=None)
+    rn.add_argument("--model", type=str, default=None)
+    rn.add_argument("--block", type=str, default=None)
     rn.add_argument("--notify-ntfy", type=str, default=None)
     rn.set_defaults(func=cmd_run)
 

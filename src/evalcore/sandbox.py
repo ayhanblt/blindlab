@@ -20,7 +20,7 @@ from evalcore.adapters.base import (
     provider_auth_lock,
 )
 from evalcore.adapters.registry import get_adapter
-from evalcore.config import load_study_spec, sha256_text
+from evalcore.config import load_experiment_plugin, load_study_spec, sha256_text
 from evalcore.injectors.base import InjectionContext, InjectionRecord
 from evalcore.injectors.registry import build_injector
 from evalcore.schemas import MatrixRow
@@ -156,7 +156,13 @@ class StagedWorkspace:
         self.image_id = image_id
         self.lock_dir = lock_dir
         self.git_env = git_env
-        self.ephemeral_session_dir = stage_dir / "ephemeral_session"
+        self._session_epoch = 1
+        self.ephemeral_session_dir = stage_dir / "ephemeral_session_1"
+
+    def reset_ephemeral_session(self) -> None:
+        """Start a completely fresh ephemeral session directory (for midpoint handoff)."""
+        self._session_epoch += 1
+        self.ephemeral_session_dir = self.stage_dir / f"ephemeral_session_{self._session_epoch}"
 
     def run_step(
         self,
@@ -407,6 +413,7 @@ def stage_workspace(
             check=True,
         )
 
+        load_experiment_plugin(root)
         injector = build_injector(row.condition_spec)
         inj_ctx = InjectionContext(
             root=root,

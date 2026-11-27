@@ -111,6 +111,8 @@ class ProviderScheduler:
         limit: int | None = None,
         only_task: str | None = None,
         only_provider: str | None = None,
+        only_model: str | None = None,
+        only_block: str | None = None,
         retry_infra_errors: bool = False,
         notifier: WebhookNotifier | None = None,
         now_fn: Callable[[], datetime] | None = None,
@@ -122,6 +124,8 @@ class ProviderScheduler:
         self.limit = limit
         self.only_task = only_task
         self.only_provider = only_provider
+        self.only_model = only_model
+        self.only_block = only_block
         self.retry_infra_errors = retry_infra_errors
         self.notifier = notifier or WebhookNotifier()
         self.now_fn = now_fn or (lambda: datetime.now().astimezone())
@@ -159,6 +163,10 @@ class ProviderScheduler:
             if self.only_task and row.task_id != self.only_task:
                 continue
             if self.only_provider and row.provider != self.only_provider:
+                continue
+            if self.only_model and row.model != self.only_model:
+                continue
+            if self.only_block and row.block != self.only_block:
                 continue
             slot = runs_dir / row.run_id
             if self._should_skip_slot(slot / "manifest.json"):
@@ -243,6 +251,11 @@ class ProviderScheduler:
                                 attempt_dir = slot / "attempts" / attempt_id
                                 attempt_dir.mkdir(parents=True, exist_ok=True)
                                 started = datetime.now(UTC)
+                                print(
+                                    f"[START] {row.run_id} | {provider}/{row.model} | "
+                                    f"{row.task_id} | cond={row.condition} | mode={row.execution_mode} | rep={row.repeat}",
+                                    flush=True,
+                                )
 
                                 if self.run_fn is not None:
                                     res = self.run_fn(root, row, attempt_dir)
@@ -409,6 +422,11 @@ class ProviderScheduler:
                                     manifest_path, manifest.model_dump_json(indent=2) + "\n"
                                 )
                                 completed_ids.append(row.run_id)
+                                print(
+                                    f"[DONE]  {row.run_id} | status={status} | {res.total_agent_seconds:.1f}s | "
+                                    f"turns={len(turn_manifests)}",
+                                    flush=True,
+                                )
                                 break
                         except (QuotaExhaustedError, AuthRequiredError, ActiveWindowClosedError):
                             raise

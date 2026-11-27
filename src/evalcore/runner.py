@@ -11,6 +11,7 @@ from typing import Any
 from evalcore.adapters.registry import get_adapter
 from evalcore.config import (
     build_matrix,
+    load_experiment_plugin,
     load_rubric_spec,
     load_study_spec,
     sha256_file,
@@ -37,7 +38,10 @@ def study_dir(root: Path, study_id: str) -> Path:
 
 def collect_study_hashes(root: Path) -> dict[str, str]:
     hashes: dict[str, str] = {}
-    for rel_dir in ("specs", "skills", "tasks", "docker", "rules", "hooks", "mcp", "probes"):
+    exp_py = root / "experiment.py"
+    if exp_py.is_file():
+        hashes["experiment.py"] = sha256_file(exp_py)
+    for rel_dir in ("specs", "skills", "tasks", "docker", "rules", "memory", "hooks", "mcp", "probes"):
         base = root / rel_dir
         if not base.is_dir():
             continue
@@ -133,11 +137,14 @@ def run_study(
     limit: int | None = None,
     only_task: str | None = None,
     only_provider: str | None = None,
+    only_model: str | None = None,
+    only_block: str | None = None,
     retry_infra_errors: bool = False,
     notifier: WebhookNotifier | None = None,
     skip_auth_check: bool = False,
 ) -> dict[str, int]:
     """Execute frozen matrix using ProviderScheduler with per-provider sequential auth safety."""
+    load_experiment_plugin(root)
     lock = load_or_verify_freeze(root, study_id)
     sdir = study_dir(root, study_id)
     image = resolve_docker_image(root)
@@ -149,6 +156,8 @@ def run_study(
                 for r in lock.matrix
                 if (not only_task or r.task_id == only_task)
                 and (not only_provider or r.provider == only_provider)
+                and (not only_model or r.model == only_model)
+                and (not only_block or r.block == only_block)
             }
         )
         for prov in providers:
@@ -169,6 +178,8 @@ def run_study(
         limit=limit,
         only_task=only_task,
         only_provider=only_provider,
+        only_model=only_model,
+        only_block=only_block,
         retry_infra_errors=retry_infra_errors,
         notifier=notifier,
     )
@@ -252,6 +263,7 @@ def _resolve_probes_path(root: Path, manifest: RunManifest) -> Path | None:
 
 def trace_study(root: Path, study_id: str) -> int:
     """Run trace analyzer + 3-layer mechanism probes on every captured run."""
+    load_experiment_plugin(root)
     runs_dir = study_dir(root, study_id) / "runs"
     if not runs_dir.is_dir():
         return 0

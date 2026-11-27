@@ -100,6 +100,7 @@ class MatrixRow(BaseModel):
     max_turns: int = 45
     timeout_seconds: int = 900
     stage2: dict[str, Any] | None = None
+    block: str | None = None
 
 
 class FreezeLock(BaseModel):
@@ -271,6 +272,7 @@ class TraceSummary(BaseModel):
     mcp_calls: list[str] = Field(default_factory=list)
     handoff_files: list[str] = Field(default_factory=list)
     probe_outcomes: list[ProbeOutcome] = Field(default_factory=list)
+    extra: dict[str, Any] = Field(default_factory=dict)
 
 
 class JudgePassAnswer(BaseModel):

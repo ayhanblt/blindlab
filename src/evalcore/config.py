@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import os
 import random
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +22,28 @@ NON_DISTRACTOR_SKILLS: frozenset[str] = frozenset(
 )
 
 ASSETS_DIR = Path(__file__).resolve().parent / "assets"
+_LOADED_PLUGINS: set[Path] = set()
+
+
+def load_experiment_plugin(root: Path) -> None:
+    """Import `<root>/experiment.py` once if present so custom injectors/probes register."""
+    plugin_path = (root / "experiment.py").resolve()
+    if plugin_path in _LOADED_PLUGINS or not plugin_path.is_file():
+        return
+    _LOADED_PLUGINS.add(plugin_path)
+    mod_name = f"evalcore_exp_{hashlib.sha1(str(plugin_path).encode('utf-8')).hexdigest()[:10]}"
+    root_str = str(root.resolve())
+    if root_str not in sys.path:
+        sys.path.insert(0, root_str)
+    spec = importlib.util.spec_from_file_location(mod_name, plugin_path)
+    if spec is None or spec.loader is None:
+        return
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[mod_name] = mod
+    spec.loader.exec_module(mod)
+    reg = getattr(mod, "register", None)
+    if callable(reg):
+        reg()
 
 
 def project_root(start: Path | None = None) -> Path:
@@ -269,72 +293,160 @@ def build_matrix(root: Path, study_id: str) -> list[MatrixRow]:
     )
     default_max_turns = int(runtime.get("default_max_turns", 45))
     default_timeout = int(runtime.get("default_timeout_seconds", 900))
+    task_by_id = {t["id"]: t for t in spec.get("tasks", [])}
 
     rows: list[MatrixRow] = []
 
-    for task in tasks_list:
-        task_id = task["id"]
-        target_skill = task.get("target_skill")
-        target_mechanism = task.get("target_mechanism") or target_skill
-        distractors: list[str] = []
-        if target_skill and registry.get("skills"):
-            distractors = resolve_orthogonal_distractors(
-                task_id, target_skill, registry, count=distractor_count
+    blocks = study.get("blocks")
+    if isinstance(blocks, list) and blocks:
+        for blk_idx, blk in enumerate(blocks, start=1):
+            blk_id = str(blk.get("id") or f"block_{blk_idx}")
+            blk_task_ids = list(blk.get("tasks") or [t["id"] for t in tasks_list])
+            unknown = [tid for tid in blk_task_ids if tid not in task_by_id]
+            if unknown:
+                raise ValueError(
+                    f"Study '{study_id}' block '{blk_id}' references unknown task(s): {unknown}"
+                )
+            blk_conditions: list[Condition] = list(blk.get("conditions") or conditions)
+            blk_effort = str(blk.get("effort") or default_effort)
+            blk_models = (
+                normalize_model_specs(list(blk["models"]), default_effort=blk_effort)
+                if blk.get("models")
+                else model_specs
             )
+            blk_reps = int(blk.get("repetitions", repetitions))
+            blk_exec_default: ExecutionMode = blk.get("execution_mode", default_exec_mode)
 
-        max_turns = int(task.get("max_turns", default_max_turns))
-        timeout_seconds = int(task.get("timeout_seconds", default_timeout))
-        exec_mode: ExecutionMode = task.get("execution_mode", default_exec_mode)
-        stage2 = task.get("stage2") or study.get("stage2")
-
-        for condition in conditions:
-            installed = (
-                sorted([target_skill, *distractors])
-                if (target_skill and condition in ("B", "C1"))
-                else []
-            )
-            preload = target_skill if (target_skill and condition == "C2") else None
-            cond_spec = _resolve_condition_spec(
-                condition,
-                study,
-                spec,
-                target_skill=target_skill,
-                installed_skills=installed,
-                preload_skill=preload,
-            )
-            # If condition_spec specifies skill list explicitly, sync installed_skills/preload_skill
-            c_params = cond_spec.get("params") or {}
-            if cond_spec.get("injector") == "skills":
-                if c_params.get("skills"):
-                    installed = list(c_params["skills"])
-                if c_params.get("preload_skill"):
-                    preload = str(c_params["preload_skill"])
-
-            for mspec in model_specs:
-                for rep in range(1, repetitions + 1):
-                    rows.append(
-                        MatrixRow(
-                            run_id="",
-                            study_id=study_id,
-                            phase=phase,
-                            task_id=task_id,
-                            archetype=str(task.get("archetype", "general")),
-                            target_skill=target_skill,
-                            target_mechanism=target_mechanism,
-                            condition=condition,
-                            condition_spec=cond_spec,
-                            provider=mspec.provider,
-                            model=mspec.id,
-                            effort=mspec.effort,
-                            repeat=rep,
-                            execution_mode=exec_mode,
-                            installed_skills=installed,
-                            preload_skill=preload,
-                            max_turns=max_turns,
-                            timeout_seconds=timeout_seconds,
-                            stage2=stage2,
-                        )
+            for tid in blk_task_ids:
+                task = task_by_id[tid]
+                target_skill = task.get("target_skill")
+                target_mechanism = task.get("target_mechanism") or target_skill
+                distractors: list[str] = []
+                if target_skill and registry.get("skills"):
+                    distractors = resolve_orthogonal_distractors(
+                        tid, target_skill, registry, count=distractor_count
                     )
+                max_turns = int(blk.get("max_turns", task.get("max_turns", default_max_turns)))
+                timeout_seconds = int(
+                    blk.get("timeout_seconds", task.get("timeout_seconds", default_timeout))
+                )
+                task_exec_mode: ExecutionMode = task.get("execution_mode", blk_exec_default)
+                stage2 = blk.get("stage2") or task.get("stage2") or study.get("stage2")
+
+                for condition in blk_conditions:
+                    installed = (
+                        sorted([target_skill, *distractors])
+                        if (target_skill and condition in ("B", "C1"))
+                        else []
+                    )
+                    preload = target_skill if (target_skill and condition == "C2") else None
+                    cond_spec = _resolve_condition_spec(
+                        condition,
+                        study,
+                        spec,
+                        target_skill=target_skill,
+                        installed_skills=installed,
+                        preload_skill=preload,
+                    )
+                    c_params = cond_spec.get("params") or {}
+                    if cond_spec.get("injector") == "skills":
+                        if c_params.get("skills"):
+                            installed = list(c_params["skills"])
+                        if c_params.get("preload_skill"):
+                            preload = str(c_params["preload_skill"])
+                    eff_exec_mode: ExecutionMode = cond_spec.get("execution_mode", task_exec_mode)
+
+                    for mspec in blk_models:
+                        for rep in range(1, blk_reps + 1):
+                            rows.append(
+                                MatrixRow(
+                                    run_id="",
+                                    study_id=study_id,
+                                    phase=phase,
+                                    task_id=tid,
+                                    archetype=str(task.get("archetype", "general")),
+                                    target_skill=target_skill,
+                                    target_mechanism=target_mechanism,
+                                    condition=condition,
+                                    condition_spec=cond_spec,
+                                    provider=mspec.provider,
+                                    model=mspec.id,
+                                    effort=mspec.effort,
+                                    repeat=rep,
+                                    execution_mode=eff_exec_mode,
+                                    installed_skills=installed,
+                                    preload_skill=preload,
+                                    max_turns=max_turns,
+                                    timeout_seconds=timeout_seconds,
+                                    stage2=stage2,
+                                    block=blk_id,
+                                )
+                            )
+    else:
+        for task in tasks_list:
+            task_id = task["id"]
+            target_skill = task.get("target_skill")
+            target_mechanism = task.get("target_mechanism") or target_skill
+            distractors = []
+            if target_skill and registry.get("skills"):
+                distractors = resolve_orthogonal_distractors(
+                    task_id, target_skill, registry, count=distractor_count
+                )
+
+            max_turns = int(task.get("max_turns", default_max_turns))
+            timeout_seconds = int(task.get("timeout_seconds", default_timeout))
+            exec_mode: ExecutionMode = task.get("execution_mode", default_exec_mode)
+            stage2 = task.get("stage2") or study.get("stage2")
+
+            for condition in conditions:
+                installed = (
+                    sorted([target_skill, *distractors])
+                    if (target_skill and condition in ("B", "C1"))
+                    else []
+                )
+                preload = target_skill if (target_skill and condition == "C2") else None
+                cond_spec = _resolve_condition_spec(
+                    condition,
+                    study,
+                    spec,
+                    target_skill=target_skill,
+                    installed_skills=installed,
+                    preload_skill=preload,
+                )
+                # If condition_spec specifies skill list explicitly, sync installed_skills/preload_skill
+                c_params = cond_spec.get("params") or {}
+                if cond_spec.get("injector") == "skills":
+                    if c_params.get("skills"):
+                        installed = list(c_params["skills"])
+                    if c_params.get("preload_skill"):
+                        preload = str(c_params["preload_skill"])
+                eff_exec_mode: ExecutionMode = cond_spec.get("execution_mode", exec_mode)
+
+                for mspec in model_specs:
+                    for rep in range(1, repetitions + 1):
+                        rows.append(
+                            MatrixRow(
+                                run_id="",
+                                study_id=study_id,
+                                phase=phase,
+                                task_id=task_id,
+                                archetype=str(task.get("archetype", "general")),
+                                target_skill=target_skill,
+                                target_mechanism=target_mechanism,
+                                condition=condition,
+                                condition_spec=cond_spec,
+                                provider=mspec.provider,
+                                model=mspec.id,
+                                effort=mspec.effort,
+                                repeat=rep,
+                                execution_mode=eff_exec_mode,
+                                installed_skills=installed,
+                                preload_skill=preload,
+                                max_turns=max_turns,
+                                timeout_seconds=timeout_seconds,
+                                stage2=stage2,
+                            )
+                        )
 
     # Optional C2 (always-on system preload) ablation block
     c2_cfg = study.get("c2_ablation") or {}

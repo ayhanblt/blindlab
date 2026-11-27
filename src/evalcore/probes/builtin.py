@@ -319,6 +319,10 @@ _ANALYZERS: dict[str, ProbeAnalyzer] = {
 }
 
 
+def register_probe_analyzer(kind: str, analyzer: ProbeAnalyzer) -> None:
+    _ANALYZERS[kind.lower()] = analyzer
+
+
 def get_probe_analyzer(kind: str | None) -> ProbeAnalyzer:
     key = (kind or "skill").lower()
     if key in _ANALYZERS:

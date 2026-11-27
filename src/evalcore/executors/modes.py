@@ -7,7 +7,7 @@ import shutil
 from pathlib import Path
 from typing import Any
 
-from evalcore.config import load_yaml, render_user_prompt, sha256_text
+from evalcore.config import load_experiment_plugin, load_yaml, render_user_prompt, sha256_text
 from evalcore.executors.base import (
     SessionExecutor,
     SessionRunResult,
@@ -82,12 +82,19 @@ def _load_task_turns(root: Path, row: MatrixRow, injection: InjectionRecord) -> 
 
 
 def _merge_jsonl_files(sources: list[Path], dest: Path, *, turn_tag: bool = False) -> None:
+    if len(sources) == 1 and not turn_tag and sources[0].is_file() and sources[0].resolve() == dest.resolve():
+        return
+    # Read all source lines into memory first so writing to dest can never truncate an overlapping source
+    buffered: list[tuple[int, list[str]]] = []
+    for idx, src in enumerate(sources, start=1):
+        if not src.is_file():
+            continue
+        buffered.append((idx, src.read_text(encoding="utf-8", errors="replace").splitlines()))
+
     dest.parent.mkdir(parents=True, exist_ok=True)
     with dest.open("w", encoding="utf-8") as out_fh:
-        for idx, src in enumerate(sources, start=1):
-            if not src.is_file():
-                continue
-            for line in src.read_text(encoding="utf-8", errors="replace").splitlines():
+        for idx, lines in buffered:
+            for line in lines:
                 line = line.strip()
                 if not line:
                     continue
@@ -390,12 +397,23 @@ class MultiTurnFreshHandoffExecutor(SessionExecutor):
         capture_dir.mkdir(parents=True, exist_ok=True)
         deliverables_dir.mkdir(parents=True, exist_ok=True)
 
-        handoff_filename = str(
-            (row.condition_spec.get("params") or {}).get("handoff_file") or "HANDOFF.md"
+        cparams = row.condition_spec.get("params") or {}
+        handoff_filename = str(cparams.get("handoff_file") or "HANDOFF.md")
+        task_yaml = load_yaml(root / "tasks" / row.task_id / "task.yaml")
+        raw_breakpoints = cparams.get("handoff_after_turns") or task_yaml.get("handoff_after_turns")
+        handoff_after_turns: set[int] | None = (
+            {int(x) for x in raw_breakpoints}
+            if isinstance(raw_breakpoints, list) and raw_breakpoints
+            else None
         )
+        custom_write_suffix = str(cparams.get("handoff_prompt_suffix") or "").strip()
+        custom_resume_prefix = str(cparams.get("handoff_resume_prefix") or "").strip()
 
         def _run_turns(
-            inj: InjectionRecord, runner: StepRunnerFn, workspace_dir: Path
+            inj: InjectionRecord,
+            runner: StepRunnerFn,
+            workspace_dir: Path,
+            reset_session_fn: Any = None,
         ) -> SessionRunResult:
             turns_cfg = _load_task_turns(root, row, inj)
             (capture_dir / "prompt.txt").write_text(
@@ -405,21 +423,50 @@ class MultiTurnFreshHandoffExecutor(SessionExecutor):
             first_hash = ""
             img_id: str | None = None
             total_turns = len(turns_cfg)
+            active_session_id: str | None = None
 
             for idx, tcfg in enumerate(turns_cfg, start=1):
                 tcap = capture_dir / "turns" / f"turn_{idx:02d}"
                 tcap.mkdir(parents=True, exist_ok=True)
                 prompt = str(tcfg["prompt"]).strip()
-                if idx > 1:
-                    prompt = (
-                        f"A previous independent session left handoff notes at `{handoff_filename}`. "
-                        f"Read `{handoff_filename}` first before continuing.\n\n{prompt}"
-                    )
-                if idx < total_turns:
-                    prompt = (
-                        f"{prompt}\n\nBefore finishing this turn, write a concise, accurate handoff "
-                        f"summary to `/workspace/{handoff_filename}` for the next fresh session."
-                    )
+
+                if handoff_after_turns is not None:
+                    # Segment-based handoff: resume within a segment, reset ONLY after breakpoint turns.
+                    is_post_handoff = (idx - 1) in handoff_after_turns
+                    is_handoff_write_turn = idx in handoff_after_turns and idx < total_turns
+                    if is_post_handoff:
+                        active_session_id = None
+                        if reset_session_fn is not None:
+                            reset_session_fn()
+                        resume_hdr = custom_resume_prefix or (
+                            f"A previous independent session left handoff notes at `{handoff_filename}`. "
+                            f"Read `{handoff_filename}` first before continuing."
+                        )
+                        prompt = f"{resume_hdr}\n\n{prompt}"
+                    if is_handoff_write_turn:
+                        write_tail = custom_write_suffix or (
+                            f"Before finishing this turn, write a concise, accurate handoff "
+                            f"summary to `/workspace/{handoff_filename}` for the next fresh session."
+                        )
+                        prompt = f"{prompt}\n\n{write_tail}"
+                    persist_session = True
+                    resume_id = active_session_id
+                else:
+                    # Legacy mode: brand-new session on every single turn
+                    if idx > 1:
+                        resume_hdr = custom_resume_prefix or (
+                            f"A previous independent session left handoff notes at `{handoff_filename}`. "
+                            f"Read `{handoff_filename}` first before continuing."
+                        )
+                        prompt = f"{resume_hdr}\n\n{prompt}"
+                    if idx < total_turns:
+                        write_tail = custom_write_suffix or (
+                            f"Before finishing this turn, write a concise, accurate handoff "
+                            f"summary to `/workspace/{handoff_filename}` for the next fresh session."
+                        )
+                        prompt = f"{prompt}\n\n{write_tail}"
+                    persist_session = False
+                    resume_id = None
 
                 spec = TurnSpec(
                     index=idx,
@@ -427,8 +474,8 @@ class MultiTurnFreshHandoffExecutor(SessionExecutor):
                     prompt=prompt + "\n",
                     max_turns=tcfg.get("max_turns"),
                     timeout_seconds=tcfg.get("timeout_seconds"),
-                    persist_session=False,  # Brand-new session every turn!
-                    resume_session_id=None,
+                    persist_session=persist_session,
+                    resume_session_id=resume_id,
                     provider=row.provider,
                     model=row.model,
                     effort=row.effort,
@@ -437,6 +484,8 @@ class MultiTurnFreshHandoffExecutor(SessionExecutor):
                 if idx == 1:
                     first_hash = step_out.prompt_sha256
                     img_id = step_out.docker_image_id
+                if persist_session and step_out.telemetry.session_id:
+                    active_session_id = step_out.telemetry.session_id
 
                 ws_handoff = workspace_dir / handoff_filename
                 snap_handoff: Path | None = None
@@ -475,6 +524,7 @@ class MultiTurnFreshHandoffExecutor(SessionExecutor):
             )
 
         if step_runner is not None:
+            load_experiment_plugin(root)
             injector = build_injector(row.condition_spec)
             ws = attempt_dir / "_mock_ws"
             ctrl = attempt_dir / "_mock_ctrl"
@@ -486,7 +536,12 @@ class MultiTurnFreshHandoffExecutor(SessionExecutor):
             return _run_turns(inj, step_runner, ws)
 
         with stage_workspace(root, row, attempt_dir) as staged:
-            res = _run_turns(staged.injection, _staged_runner(staged), staged.workspace)
+            res = _run_turns(
+                staged.injection,
+                _staged_runner(staged),
+                staged.workspace,
+                reset_session_fn=staged.reset_ephemeral_session,
+            )
             staged.finalize(
                 deliverables_dir=deliverables_dir,
                 snapshot_dir=attempt_dir / "workspace_final",

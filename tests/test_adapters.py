@@ -71,7 +71,7 @@ def test_claude_wrapper_syncs_only_credentials_and_merges_hooks(tmp_path: Path) 
 
 def test_codex_wrapper_commands_telemetry_and_normalization(tmp_path: Path) -> None:
     script = build_codex_ephemeral_wrapper(persist_session=False)
-    assert 'EPHEMERAL_CODEX_DIR="/tmp/codex-ephemeral-$$"' in script
+    assert 'EPHEMERAL_CODEX_DIR="/home/runner/.codex-ephemeral-$$"' in script
     assert 'mv -f "${TMP_AUTH}" /codex-auth-sync/auth.json' in script
     assert ".codex-global-state" not in script
 

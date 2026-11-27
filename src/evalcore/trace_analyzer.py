@@ -374,4 +374,5 @@ def analyze_trace(
         mcp_calls=list(exp_res.extra.get("mcp_calls", [])),
         handoff_files=handoff_files,
         probe_outcomes=probes,
+        extra=dict(exp_res.extra or {}),
     )

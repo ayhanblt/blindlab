@@ -45,7 +45,7 @@ if [ -f "/codex-auth-sync/auth.json" ] && [ ! -f "${EPHEMERAL_CODEX_DIR}/auth.js
   cp "/codex-auth-sync/auth.json" "${EPHEMERAL_CODEX_DIR}/auth.json" 2>/dev/null || true
 fi"""
     else:
-        codex_init = """EPHEMERAL_CODEX_DIR="/tmp/codex-ephemeral-$$"
+        codex_init = """EPHEMERAL_CODEX_DIR="/home/runner/.codex-ephemeral-$$"
 mkdir -p "${EPHEMERAL_CODEX_DIR}"
 if [ -f "/codex-auth-sync/auth.json" ]; then
   cp "/codex-auth-sync/auth.json" "${EPHEMERAL_CODEX_DIR}/auth.json" 2>/dev/null || true
@@ -118,9 +118,9 @@ class CodexAdapter(AgentAdapter):
                     f"{volume}:/codex-auth-sync:rw",
                     image,
                     "bash",
-                    "-lc",
+                    "-c",
                     (
-                        'TMP="/tmp/codex-auth-check-$$"; mkdir -p "$TMP"; '
+                        'TMP="/home/runner/.codex-auth-check-$$"; mkdir -p "$TMP"; '
                         'if [ -f "/codex-auth-sync/auth.json" ]; then cp /codex-auth-sync/auth.json "$TMP/auth.json"; fi; '
                         'BEFORE_SHA=""; '
                         'if [ -f "$TMP/auth.json" ]; then BEFORE_SHA="$(sha256sum "$TMP/auth.json" | awk \'{print $1}\' || true)"; fi; '
@@ -464,7 +464,9 @@ class CodexAdapter(AgentAdapter):
             for tok in (
                 "rate limit",
                 "rate_limit",
+                "usage limit",
                 "usage_limit",
+                "hit your usage limit",
                 "too many requests",
                 "429",
                 "quota",
