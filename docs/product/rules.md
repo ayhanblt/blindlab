@@ -1,0 +1,101 @@
+# Ürün kuralları
+
+İş bittikten sonra da geçerli kalan kararlar. Karar değişince eskisi silinir. Tırnak içindekiler Ayhan'ın 25 Aralık 2026'da iletilen kendi cümleleridir. Tırnaksız maddeler Neon'un aktardığı kapsam veya teknik tanımdır, Ayhan yol haritasıyla birlikte onaylar.
+
+Bu belgede **kol**, kıyaslanan seçeneklerden biridir (ör. "hook'lu" ve "hook'suz"). **Koşu**, bir kolun bir görevi bir kez yapmasıdır. **Geçerli koşu**, `infra` ve `provider` hatası yüzünden dışarıda kalmayan koşudur.
+
+## Ürün
+
+- Motor yalın bir çekirdektir, haftalık konunun ihtiyaçları deneyin kendi klasöründe durur. "core bir yapı olsun üzerine her hafta konumuzdaki ihtiyaçları ekleriz"
+- Açık kaynaktır, başkaları da kendi araştırmasında kullanabilir. "insanların da araştırmalarını kullanabilmesiydi"
+- Her şey kullanıcının bilgisayarında çalışır: yerel motor ve tarayıcıda açılan yerel Studio. github.io yalnızca durağan vitrindir, orada deney çalışmaz. "ok bana uygun."
+- Studio tek komutla açılır ve üç akışı vardır: Deney Kur, Çalıştır ve İzle, Sonuç ve Paylaş. Adım adım sihirbaz yapılmaz. "studioda her adımı oluştur vs zorlayıcı geldi sanki bana"
+- Ürün tek bir sağlayıcıya bağlı kalmaz. İlk sürümde Claude Code, Codex ve Gemini CLI vardır. Yeni ajan, çekirdek koda dokunmadan bir tanım dosyasıyla eklenir. "sonradan başka sağlayıcılar yerel modeller kolayca eklenecek şekilde"
+- Ürün adı kodda tek yerde durur ki kolay değişsin. `CriteriaLoop` adı yeni kodda ve belgede ürün adı olarak kullanılmaz. "Criterialoop ismini değiştireceğiz"
+
+## Ölçüm standardı
+
+Tek bir karma puan (8/2 gibi) yoktur ve deney sahibi ağırlık ayarlayamaz. "kanıtlanmış ölçüm birimleri üzerinden gitmek daha iyi" ve dört sütun için "Evet bu daha mantıklı bir yaklaşım."
+
+| Sütun | Ne gösterir | Nasıl hesaplanır |
+|---|---|---|
+| Başarı | `pass@1` | Her görevde başarılı koşu / geçerli koşu, sonra görevlerin ortalaması |
+| | `pass^k` (tutarlılık) | k tekrarın tamamı başarılı olan görev / k geçerli tekrarı olan görev. k planlanan tekrar sayısıdır, tek tekrarda gösterilmez |
+| | Kural ve güvenlik ihlali | İhlal görülen koşu / denetlenen koşu. Başarıya karıştırılmaz, yanında ayrı durur |
+| Kör AI hakemi | Kazanma oranı ve kısa gerekçe | (Kazanma + beraberliğin yarısı) / geçerli kıyas. Kazanma, beraberlik ve kaybetme sayıları da görünür |
+| Verimlilik | Başarı başına maliyet | Geçerli koşuların toplam maliyeti / başarılı koşu. Başarı yoksa "hesaplanamaz" |
+| | Ortanca süre | Geçerli koşuların ajan süresi. Zaman aşımı, sınır süresiyle sayılır |
+| Şeffaflık | Pay, payda, tekrar | Her oranın yanında sayıları, görev ve tekrar sayısı, dışarıda kalan koşular ve nedenleri |
+
+Ölçülemeyen değer "bilinmiyor" yazılır, sıfır sayılmaz. Abonelikle yapılan koşuda gösterilen maliyet API karşılığı tahmindir ve öyle etiketlenir. Hakemin maliyeti ayrı gösterilir.
+
+### Başarıyı kim belirler
+
+- Başarıyı yalnızca kesin sonuç veren testler belirler. Testler ajanın göremediği ve değiştiremediği ayrı bir yerde çalışır. Hakem test sonucunu değiştiremez.
+- AI hakemi varsayılan olarak açıktır ve ilk sıradaki nitelik değerlendirmesidir. "ai hakemliği ilk sırada"
+- Hakem iki teslimi kör kıyaslar: kolun adını, modeli, maliyeti, süreyi ve test sonucunu görmez. Aynı çift iki sırayla sorulur, iki cevap çelişirse beraberlik sayılır.
+- Hakeme log, ekran görüntüsü ve video gibi yerel kanıtlar da verilebilir. Hakemin okuyamadığı kanıt raporda "hakem görmedi" diye yazar.
+- Jev isteğe bağlı eklentidir, başlangıçta kapalıdır. Sonucu ayrı gösterilir. "jevi opsiyonel düşünmüştüm"
+- İnsan hakemi isteğe bağlıdır ve yalnızca kör A/B karşılaştırması yapar. Puan veya form doldurmaz. "insan hakeminde yalnızca A/B karşılaştırması tercih ederim"
+
+### Hata ayrımı
+
+Ayhan: "Calibra'dan alıp bizim standarda katabileceğimiz 3 iyi fikir bunlar ıalalım". Üç fikir: aşağıdaki beş sınıf, Pareto görünümü ve durağan HTML raporu.
+
+| Sınıf | Anlamı | Tekrar denenir mi | Başarı paydasına girer mi |
+|---|---|---|---|
+| `infra` | Docker, disk veya motorun kendi hatası | Geçiciyse evet | Hayır |
+| `provider` | Kota, hız sınırı, sunucu hatası, giriş sorunu | Geçiciyse evet. Kota ve giriş sorununda durur | Hayır |
+| `tool` | Kolun ajan programı, hook'u, MCP'si veya aracı bozuldu | Hayır | Evet, başarısız |
+| `timeout` | Süre sınırı aşıldı | Hayır | Evet, başarısız |
+| `task` | Ajan işi bitirdi ama test geçmedi | Hayır | Evet, başarısız |
+
+Tekrar denenen koşunun ilk kaydı silinmez. Paydadan çıkan koşular kol kol gösterilir, çünkü bir kolda fazlaysa kıyas yanıltıcı olur.
+
+### Pareto görünümü
+
+Yatayda koşu başına ortalama maliyet, dikeyde `pass@1`. Bir kol, başka bir kol iki eksende de en az onun kadar iyi ve birinde daha iyiyse geride sayılır. Maliyeti bilinmeyen kol grafiğe girmez, altında listelenir. "pareto görünümünü ben de beğenmiştim"
+
+### Dayanaklar
+
+Sütunları ve üç Calibra fikrini Ayhan seçti. Formül, payda ve beraberlik ayrıntıları bu kaynaklara göre teknik olarak seçildi:
+
+- `pass^k`: [tau-bench](https://arxiv.org/abs/2406.12045). `pass@1` ve temiz ortam: [Anthropic, ajan değerlendirme rehberi](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents)
+- İki sırayla sorma ve çelişkide beraberlik: [MT-Bench](https://arxiv.org/abs/2306.05685)
+- Farklı ölçümleri keyfî birleştirmeme, maliyeti başarıyla birlikte raporlama: [NIST AI 800-2, ilk kamu taslağı](https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.800-2.ipd.pdf)
+- Hata sınıflarının adları, Pareto, HTML raporu: [Calibra](https://github.com/Swival/calibra) (MIT). Hangi sınıfın paydaya girdiği bizim tanımımızdır
+
+## Güvenlik ve gizlilik
+
+- Her koşu temiz bir Docker kabında başlar. Bitince kap, geçici ev klasörü ve çalışma kopyası silinir, yalnızca deney kaydı kalır.
+- Ajanın ürettiği hiçbir şey bilgisayarda doğrudan çalıştırılmaz. Ajanın klasöründe `git` çalıştırmak da buna dahildir, çünkü ajan git ayarına komut yazabilir.
+- Giriş, her ajanın kendi resmî giriş akışıyla yapılır. Motor şifre veya anahtar istemez, loga ve rapora yazmaz.
+- Paylaşılan HTML raporu kendi başına açılır. İçinde anahtar, kişisel klasör yolu ve ham oturum kaydı bulunmaz.
+
+## Eski çalışmaların korunması
+
+"eval-core-minimal i koruyalım" ve "geçmiş deneyleri koruruz hatta gptnin müdahalelerini temizleriz"
+
+- Yeni çekirdeğe GPT ile yazılan motorun kodu taşınmaz. Yeni çekirdek `main` dalına geçince o kod `main`'in güncel halinde kalmaz, yalnızca geçmişinde durur.
+- Eski dallar silinmez ve geçmişleri yeniden yazılmaz. Yayımlanmış deneyler motoru commit numarasıyla indiriyor:
+  - `hooks-guardrails-eval` ve `context-rules-memory-eval`: `criterialoop/criterialoop` deposunda `1ed914d`
+  - `sdd-artifacts-planning-eval`: `ayhanblt/agent-eval-core` adresinde `514c384`. Bu adres şu an yönlendirmeyle çalışıyor. Aynı adla yeni depo açılırsa yönlendirme biter ve deney kurulamaz
+- `514c384` GitHub'daki hiçbir dalda yok, yalnızca bu bilgisayardaki `eval-regression` dalında duruyor. O dal silinmemeli.
+
+## Bilerek yapmadıklarımız (v1)
+
+- Vaka bankası. "vaka bankası oluştur [...] zorlayıcı geldi sanki bana"
+- Chrome eklentisi. "ilk etapta chrome eklentisine bence de gerek yok"
+- Bulutta deney çalıştırma, merkezi hesap ve veritabanı.
+- 60 binlik sentetik simülasyonlar ve karmaşık istatistik sihirbazları.
+- Çekirdeğe gömülü haftalık konu kodu (SDD, hook gibi).
+- Çekirdeğe gömülü tarayıcı veya video aracı. Gerekirse deney kendi klasöründe getirir.
+
+## Henüz karar verilmedi
+
+- **Gemini erişimi:** Gemini CLI, 18 Haziran 2026'dan beri [bireysel Google hesaplarında çalışmıyor](https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/), yalnızca ücretli API anahtarı veya kurumsal lisansla çalışıyor. Bireysel aboneliğin yeni aracı Antigravity CLI (`agy`) ve Google, onun [başka bir araçtan ekransız çalıştırılmasına izin veriyor](https://antigravity.google/docs/faq). Öneri: Google tarafında yerleşik ajan `agy` olsun, Gemini CLI isteyen için API anahtarıyla kalsın.
+- **Ürün adı.** "isme daha var"
+- **Depo ve vitrin adresi:** Ayhan'ın ilk tercihi kişisel GitHub hesabı, kesinleşmedi. Yukarıdaki yönlendirme sorunu bu seçimi etkiler.
+- **GPT temizliğinin kapsamı:** `eval-core-minimal` dalının da temizlenip temizlenmeyeceği. Öneri: ona dokunmamak, temizliği yalnızca `main`'de yapmak.
+- **Hakem modeli ve kıyas kapsamı:** Hangi modelin varsayılan hakem olacağı ve testi geçemeyen teslimlerin de kıyaslanıp kıyaslanmayacağı.
+- **Belirsizlik aralığı:** NIST taslağı oranların yanında belirsizliğin de verilmesini öneriyor. Öneri: `pass@1` yanında tek bir güven aralığı göstermek, ayrı ayar veya sihirbaz eklememek.
