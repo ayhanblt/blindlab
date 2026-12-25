@@ -6,11 +6,13 @@ import os
 import shutil
 import subprocess
 import tarfile
+from contextlib import nullcontext
 
 import pytest
 
 from evalcore.core.engine import run_experiment
 from evalcore.core.experiment import load_experiment
+from evalcore.errors import EvalError
 
 pytestmark = pytest.mark.docker
 
@@ -104,6 +106,20 @@ def test_timeout_stops_the_agent_and_keeps_its_work(folder):
     assert 1 < record["agent_seconds"] < 20
     assert _delivered(folder.attempts()[0], "is.txt") == "yarim\n"
     assert folder.containers() == []
+
+
+@pytest.mark.parametrize(("last", "failure"), [(">&2", "provider"), ("", "timeout")])
+def test_timeout_blames_the_provider_only_if_its_error_came_last(folder, last, failure):
+    """Gemini CLI hatayı yalnızca stderr'e yazar, sırayı iki çıktının yazılma anı belirler."""
+    folder.experiment(timeout_seconds=2)
+    folder.task()
+    retry = "echo 'Attempt 1 failed. Retrying with backoff... quota'"
+    script = f"{retry} >&2; sleep 0.3; echo '{{}}'; sleep 0.3; {retry} {last}; sleep 300"
+    folder.agent(script, extra='output = "gemini"\n')
+    with pytest.raises(EvalError, match="Deney durdu") if last else nullcontext():
+        _run(folder)
+    record = json.loads((folder.attempts()[0] / "record.json").read_text())
+    assert record["failure"]["class"] == failure
 
 
 def test_unusual_names_and_prompt_arrive_intact(folder):

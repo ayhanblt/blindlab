@@ -92,6 +92,34 @@ def test_provider_problems_are_recognized(output, event, problem):
     assert report.tokens is None or problem is None
 
 
+GEMINI_RETRY = (
+    'Attempt 1 failed with status 503. Retrying with backoff... _ApiError: {"x"\n'
+    "    at y {\n  status: 503\n}\n[STARTUP] Cannot measure phase\n"
+)
+
+
+@pytest.mark.parametrize(
+    ("output", "event", "errors", "waiting"),
+    [
+        ("claude", {"subtype": "api_retry", "error": "x", "error_status": 529}, "", "TEMPORARY"),
+        ("claude", {"subtype": "api_retry", "error": "unknown"}, "", "TEMPORARY"),
+        ("claude", {"subtype": "api_retry", "error_status": 401, "error": "x"}, "", "LOGIN"),
+        ("claude", {"type": "assistant"}, "Attempt to read failed", None),
+        ("codex", {"type": "error", "message": "Reconnecting... 2/5 (x)"}, "", "TEMPORARY"),
+        ("codex", {"type": "item.started"}, "", None),
+        ("agy", {"step_update": {"step_type": "error_message"}}, "", "TEMPORARY"),
+        ("agy", {"step_update": {"step_type": "tool"}}, "", None),
+        ("gemini", {"type": "tool_result"}, GEMINI_RETRY, "TEMPORARY"),
+        ("gemini", {"type": "tool_result"}, "", None),
+        ("gemini", {"type": "tool_result"}, GEMINI_RETRY + "Error executing tool x: y\n", None),
+    ],
+)
+def test_unfinished_agent_waiting_for_the_provider(output, event, errors, waiting):
+    report = read_output(output, [json.dumps(event)], errors)
+    assert (report.waiting and report.waiting.name) == waiting
+    assert report.problem is None
+
+
 def test_recovered_errors_do_not_fail_the_run():
     retry = {"type": "system", "subtype": "api_retry", "error_status": 429}
     assert _read("claude", retry, _claude()).problem is None

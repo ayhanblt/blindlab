@@ -118,7 +118,7 @@ def _run_with_retries(
         record = _describe(run, job, digest, attempt, setup)
         try:
             outcome = jobs.run_job(job, attempt, setup.owner)
-            report = _read_report(run, attempt)
+            report = _read_report(run, attempt, outcome.errors_last)
         except DockerError as exc:
             record["failure"] = {"class": Failure.INFRA, "detail": mask_text(str(exc), job.secrets)}
             write_record(attempt, record)
@@ -134,7 +134,8 @@ def _run_with_retries(
         failure = record["failure"]
         if failure is None or Failure(failure["class"]).counts:
             break
-        if report.problem in (Problem.LOGIN, Problem.QUOTA):
+        stops = (report.problem or report.waiting) in (Problem.LOGIN, Problem.QUOTA)
+        if stops and failure["class"] == Failure.PROVIDER:
             raise EvalError(
                 f"{run.label}: {failure['detail']}\n"
                 "Deney durdu. Sorun çözülünce aynı komutla kaldığı yerden devam eder."
@@ -142,9 +143,10 @@ def _run_with_retries(
     return record
 
 
-def _read_report(run: Run, attempt: Path) -> Report:
+def _read_report(run: Run, attempt: Path, errors_last: bool) -> Report:
+    errors = (attempt / "stderr.log").read_text(errors="replace") if errors_last else ""
     with (attempt / "stdout.log").open(encoding="utf-8", errors="replace") as lines:
-        return read_output(run.arm.agent.output, lines)
+        return read_output(run.arm.agent.output, lines, errors)
 
 
 def _describe(run: Run, job: jobs.Job, digest: str, attempt: Path, setup: _Setup) -> dict:
@@ -186,7 +188,11 @@ def _observe(job: jobs.Job, outcome: jobs.Outcome, report: Report) -> dict:
 
 def _failure(job: jobs.Job, outcome: jobs.Outcome, report: Report) -> dict | None:
     if outcome.timed_out:
-        return {"class": Failure.TIMEOUT, "detail": f"{job.timeout_seconds} saniye sınırı aşıldı"}
+        limit = f"{job.timeout_seconds} saniye sınırı aşıldı"
+        if problem := report.problem or report.waiting:
+            detail = f"{problem.value}, {limit}: {report.detail}"
+            return {"class": Failure.PROVIDER, "detail": detail}
+        return {"class": Failure.TIMEOUT, "detail": limit}
     if outcome.output_cut or (report.cut and outcome.exit_code == 0):
         return {"class": Failure.INFRA, "detail": "Ajanın ekran çıktısı yarıda koptu"}
     if report.problem:

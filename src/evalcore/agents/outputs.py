@@ -36,6 +36,8 @@ class Report:
     cost_usd: float | None = None
     models: tuple[str, ...] = ()
     problem: Problem | None = None
+    # Ajan bitmedi ve son işareti, yeniden denediği bir sağlayıcı hatasıydı.
+    waiting: Problem | None = None
     detail: str = ""
     cut: bool = False  # son satır yarım: çıktı kopmuş
 
@@ -56,10 +58,14 @@ _TEMPORARY = re.compile(
     r"|connection (error|refused|reset|closed)|network error|econn|etimedout",
     re.I,
 )
+_GEMINI_RETRY = re.compile(r"Attempt \d+ failed")
+# Hatanın devam satırları (yığın dökümü) ve açılış ölçümü, ajanın yeni bir işareti değildir.
+_GEMINI_NOISE = (" ", "\t", "}", "[STARTUP]")
 _STATUS = re.compile(r"\b(?:status|error|code)\b\W{0,3}([45]\d\d)\b", re.I)
 
 
-def read_output(output: str | None, lines: Iterable[str]) -> Report:
+def read_output(output: str | None, lines: Iterable[str], last_errors: str = "") -> Report:
+    """`last_errors`, yalnızca ajan en son oraya yazdıysa stderr metnidir."""
     if output is None:
         return Report()
     events, last = [], None
@@ -70,8 +76,33 @@ def read_output(output: str | None, lines: Iterable[str]) -> Report:
                 events.append(last)
     report = FORMATS[output](events)
     if report is None:
-        return Report(cut=bool(events) and last is None)
+        waiting, detail = _waiting(events[-1] if events else {}, last_errors)
+        return Report(waiting=waiting, detail=detail, cut=bool(events) and last is None)
     return report
+
+
+def _waiting(event: dict, last_errors: str) -> tuple[Problem | None, str]:
+    """Ajan kendi yeniden denemesinde mi kaldı? Atlatılmış eski hatalar sayılmaz."""
+    step = _dict(event.get("step_update"))
+    message, status = "", None
+    if event.get("subtype") == "api_retry":  # Claude Code
+        message, status = event.get("error") or "unknown", event.get("error_status")
+    elif event.get("type") == "error":  # Codex
+        message = event.get("message")
+    elif step.get("step_type") == "error_message":  # agy, nedenini yazmaz
+        message = "model isteği hata verdi, yeniden deneniyor"
+    else:
+        message = _gemini_retry(last_errors)
+    if not message:
+        return None, ""
+    problem, detail = _provider(message, status)
+    return problem or Problem.TEMPORARY, detail
+
+
+def _gemini_retry(errors: str) -> str:
+    """Son satır yeniden deneme değilse ajan o hatayı atlatmış, sonra başka şey yazmıştır."""
+    signs = [ln for ln in errors.splitlines() if ln.strip() and not ln.startswith(_GEMINI_NOISE)]
+    return signs[-1] if signs and _GEMINI_RETRY.match(signs[-1]) else ""
 
 
 def _event(line: str) -> dict | None:

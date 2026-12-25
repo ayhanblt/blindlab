@@ -5,6 +5,7 @@ Kaba bilgisayardan hiçbir klasör bağlanmaz. Dosyalar paket olarak girer ve ç
 
 from __future__ import annotations
 
+import os
 import tarfile
 import tempfile
 from collections.abc import Iterator
@@ -47,6 +48,7 @@ class Outcome:
     timed_out: bool
     out_of_memory: bool
     output_cut: bool
+    errors_last: bool  # ajan en son stderr'e yazdı
     started_at: str
     finished_at: str
     seconds: float
@@ -76,6 +78,7 @@ def run_job(job: Job, folder: Path, owner: str) -> Outcome:
         with _masked_log(folder / "stdout.log", job) as out:
             with _masked_log(folder / "stderr.log", job) as err:
                 timed_out, client_code = _start(container, job, out, err)
+                errors_last = _written_at(err) > _written_at(out)
         state = docker.state(container)
         delivery, skipped = _collect(container, folder / "delivery.tar", job.secrets)
     started, finished = _time(state["StartedAt"]), _time(state["FinishedAt"])
@@ -85,6 +88,7 @@ def run_job(job: Job, folder: Path, owner: str) -> Outcome:
         out_of_memory=state["OOMKilled"],
         # Docker kabın kodunu aynen iletir. Farklıysa bağlantı, dolayısıyla çıktı yarıda kopmuştur.
         output_cut=not timed_out and client_code != state["ExitCode"],
+        errors_last=errors_last,
         started_at=started.isoformat(),
         finished_at=finished.isoformat(),
         seconds=round((finished - started).total_seconds(), 3),
@@ -167,6 +171,10 @@ def _collect(
     except BaseException:
         target.unlink(missing_ok=True)  # yarım teslim kalmasın, dolu diskte de yer açılsın
         raise
+
+
+def _written_at(log: IO[bytes]) -> int:
+    return os.fstat(log.fileno()).st_mtime_ns
 
 
 def _time(value: str) -> datetime:

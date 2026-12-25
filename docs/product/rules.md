@@ -51,6 +51,8 @@ Ayhan: "Calibra'dan alıp bizim standarda katabileceğimiz 3 iyi fikir bunlar ı
 | `timeout` | Süre sınırı aşıldı | Hayır | Evet, başarısız |
 | `task` | Ajan işi bitirdi ama test geçmedi | Hayır | Evet, başarısız |
 
+Süre dolduğunda ajanın son işareti, yeniden denediği bir sağlayıcı hatasıysa koşu `timeout` değil `provider` sayılır. Yolda atlatılmış hata bunu değiştirmez. Ayhan, 25 Aralık 2026: "Say, Gemini'yi de dene"
+
 Tekrar denenen koşunun ilk kaydı silinmez. Paydadan çıkan koşular kol kol gösterilir, çünkü bir kolda fazlaysa kıyas yanıltıcı olur.
 
 ### Pareto görünümü

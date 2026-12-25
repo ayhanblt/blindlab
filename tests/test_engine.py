@@ -17,6 +17,7 @@ def _outcome(**changes):
         "timed_out": False,
         "out_of_memory": False,
         "output_cut": False,
+        "errors_last": False,
         "started_at": "2026-01-01T00:00:00+00:00",
         "finished_at": "2026-01-01T00:00:01+00:00",
         "seconds": 1.0,
@@ -147,8 +148,28 @@ def test_quota_and_login_problems_stop_the_experiment(codex_like, runner, messag
     assert all(record["failure"] is None for record in _run(codex_like))
 
 
+def test_time_lost_to_the_provider_is_not_the_agents_failure(codex_like, runner):
+    slow = _outcome(exit_code=137, timed_out=True)
+    stuck = json.dumps({"type": "error", "message": "Reconnecting... 2/5 (status 503)"})
+    recovered = json.dumps({"type": "item.completed", "item": {"type": "agent_message"}})
+    runner.steps = [(stuck, slow)]
+    [record] = _run(codex_like)
+    assert record["failure"] is None and record["attempt"] == 2
+    first = json.loads((codex_like.attempts()[0] / "record.json").read_text())
+    assert first["failure"]["class"] == "provider" and "sınırı aşıldı" in first["failure"]["detail"]
+
+    codex_like.task("g2")
+    runner.steps = [(f"{stuck}\n{recovered}", slow)]
+    assert _run(codex_like)[1]["failure"]["class"] == "timeout"
+
+
 @pytest.mark.parametrize(
-    "cut", [("", _outcome(output_cut=True)), ('{"type":"turn.started"}\n{"type":"tu', _outcome())]
+    "cut",
+    [
+        ("", _outcome(output_cut=True)),
+        ('{"type":"turn.started"}\n{"type":"tu', _outcome()),
+        ('{"type":"error","message":"quota exceeded"}', _outcome(output_cut=True)),
+    ],
 )
 def test_cut_output_is_an_infra_error_and_retried(codex_like, runner, cut):
     runner.steps = [cut]
