@@ -1,0 +1,13 @@
+# Kota harcamayan örnek deney. Ajan sahtedir: küçük bir kabuk betiği.
+image = "ubuntu:24.04"
+repeats = 2
+timeout_seconds = 60
+
+[[arms]]
+id = "kuralsiz"
+agent = "sahte"
+
+[[arms]]
+id = "kuralli"
+agent = "sahte"
+files = "arms/kuralli" # KURALLAR.md yalnızca bu kolda bulunur

@@ -1,0 +1,142 @@
+"""Dosyaları kaba paket (tar) olarak sokar ve çıkarır.
+
+Ajanın bıraktığı klasör bilgisayarda hiç açılmaz. İçindeki git ayarı, bağlantı veya program
+böylece yalnızca veri olarak kalır.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import io
+import os
+import tarfile
+from pathlib import Path
+from typing import IO
+
+WORKSPACE = "workspace"
+HOME = "home/agent"
+AGENT_UID = 1000
+_MTIME = 1_600_000_000
+
+# Yol → içeriğin özeti
+Manifest = dict[str, str]
+
+
+class Bundle:
+    """Bir koşunun başlangıç dosyaları. Sonra eklenen klasör aynı adlı dosyanın yerini alır."""
+
+    def __init__(self, *folders: Path | None) -> None:
+        self._entries: dict[str, Path] = {}
+        for folder in folders:
+            if folder is not None:
+                self._add(folder)
+        self.manifest: Manifest = {
+            name: _digest(path) for name, path in self._entries.items() if not _is_dir(path)
+        }
+
+    def _add(self, folder: Path) -> None:
+        for base, dirs, files in os.walk(folder, followlinks=False):
+            dirs.sort()
+            for name in sorted(dirs + files):
+                path = Path(base) / name
+                if name == ".DS_Store" or not (path.is_symlink() or path.exists()):
+                    continue
+                key = path.relative_to(folder).as_posix()
+                if not _is_dir(path):  # klasörün yerine dosya geldiyse eski içeriği kalmasın
+                    for old in [k for k in self._entries if k.startswith(f"{key}/")]:
+                        del self._entries[old]
+                self._entries[key] = path
+
+    def write(self, stream: IO[bytes]) -> None:
+        with tarfile.open(fileobj=stream, mode="w|") as tar:
+            for name, mode in ((WORKSPACE, 0o755), (HOME, 0o700)):
+                tar.addfile(_header(name, tarfile.DIRTYPE, mode))
+            for name, path in sorted(self._entries.items()):
+                self._write_entry(tar, f"{WORKSPACE}/{name}", path)
+
+    @staticmethod
+    def _write_entry(tar: tarfile.TarFile, name: str, path: Path) -> None:
+        if path.is_symlink():
+            entry = _header(name, tarfile.SYMTYPE, 0o777)
+            entry.linkname = os.readlink(path)
+            tar.addfile(entry)
+        elif path.is_dir():
+            tar.addfile(_header(name, tarfile.DIRTYPE, 0o755))
+        else:
+            data = path.read_bytes()
+            entry = _header(name, tarfile.REGTYPE, 0o755 if _executable(path) else 0o644)
+            entry.size = len(data)
+            tar.addfile(entry, io.BytesIO(data))
+
+
+def store_delivery(source: IO[bytes], target: IO[bytes]) -> tuple[Manifest, list[str]]:
+    """Kaptan gelen paketi süzerek saklar. Dosya özetlerini ve atlanan girdileri döndürür."""
+    manifest: Manifest = {}
+    skipped: list[str] = []
+    with (
+        tarfile.open(fileobj=source, mode="r|") as incoming,
+        tarfile.open(fileobj=target, mode="w|") as stored,
+    ):
+        for entry in incoming:
+            name = entry.name.removeprefix(WORKSPACE).lstrip("/")
+            if not name:
+                continue
+            if entry.isreg():
+                reader = _HashingReader(incoming.extractfile(entry))
+                stored.addfile(entry, reader)
+                manifest[name] = f"file:{bool(entry.mode & 0o100)}:{reader.hexdigest()}"
+                continue
+            if entry.isdir() or entry.issym() or entry.islnk():
+                stored.addfile(entry)
+                if entry.issym():
+                    manifest[name] = f"link:{entry.linkname}"
+                elif entry.islnk():
+                    linked = entry.linkname.removeprefix(WORKSPACE).lstrip("/")
+                    manifest[name] = manifest.get(linked, f"hardlink:{linked}")
+            else:
+                skipped.append(name)
+    return manifest, skipped
+
+
+def changes(before: Manifest, after: Manifest) -> dict[str, list[str]]:
+    shared = before.keys() & after.keys()
+    return {
+        "added": sorted(after.keys() - before.keys()),
+        "changed": sorted(name for name in shared if before[name] != after[name]),
+        "deleted": sorted(before.keys() - after.keys()),
+    }
+
+
+class _HashingReader:
+    def __init__(self, source: IO[bytes]) -> None:
+        self._source = source
+        self._hash = hashlib.sha256()
+
+    def read(self, size: int = -1) -> bytes:
+        data = self._source.read(size)
+        self._hash.update(data)
+        return data
+
+    def hexdigest(self) -> str:
+        return self._hash.hexdigest()
+
+
+def _header(name: str, kind: bytes, mode: int) -> tarfile.TarInfo:
+    entry = tarfile.TarInfo(name)
+    entry.type, entry.mode, entry.mtime = kind, mode, _MTIME
+    entry.uid = entry.gid = AGENT_UID
+    return entry
+
+
+def _is_dir(path: Path) -> bool:
+    return path.is_dir() and not path.is_symlink()
+
+
+def _executable(path: Path) -> bool:
+    return bool(path.stat().st_mode & 0o100)
+
+
+def _digest(path: Path) -> str:
+    if path.is_symlink():
+        return f"link:{os.readlink(path)}"
+    return f"file:{_executable(path)}:{hashlib.sha256(path.read_bytes()).hexdigest()}"

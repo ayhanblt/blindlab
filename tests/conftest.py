@@ -1,0 +1,55 @@
+"""Testlerde kullanılan deney klasörünü kurar."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from evalcore.runner.docker import owner_label
+
+IMAGE = "ubuntu:24.04"
+
+
+class Folder:
+    def __init__(self, root: Path) -> None:
+        self.root = root.resolve()
+        self.results = self.root / "results"
+
+    def write(self, relative: str, text: str) -> Path:
+        path = self.root / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def experiment(self, arms: str = '[[arms]]\nid = "a"\nagent = "sahte"\n', **settings) -> None:
+        values = {"image": IMAGE, "repeats": 1, "timeout_seconds": 60} | settings
+        head = "".join(f"{key} = {json.dumps(value)}\n" for key, value in values.items())
+        self.write("experiment.toml", f"{head}\n{arms}")
+
+    def task(self, name: str = "g1", prompt: str = "yap", **start: str) -> None:
+        self.write(f"tasks/{name}/prompt.md", prompt)
+        for file, text in start.items():
+            self.write(f"tasks/{name}/start/{file}", text)
+
+    def agent(self, script: str, name: str = "sahte", *args: str) -> None:
+        command = json.dumps(["sh", "-c", script, "sh", *args])
+        version = json.dumps(["sh", "-c", "echo sahte 1"])
+        self.write(
+            f"agents/{name}.toml", f"command = {command}\nversion = {version}\nnetwork = false\n"
+        )
+
+    def attempts(self, task: str = "g1", arm: str = "a") -> list[Path]:
+        return sorted((self.results / task / arm).glob("r*/attempt-*"))
+
+    def containers(self) -> list[str]:
+        label = owner_label(self.results)
+        command = ["docker", "ps", "--all", "--quiet", "--filter", f"label={label}"]
+        return subprocess.check_output(command, text=True).split()
+
+
+@pytest.fixture
+def folder(tmp_path: Path) -> Folder:
+    return Folder(tmp_path / "deney")

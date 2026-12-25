@@ -7,7 +7,12 @@ Kodlama ajanlarının çalışma düzenlerini (kural, hook, hafıza, yöntem) ve
 
 ## Komutlar
 
-Bu dalda henüz kod yok. Kurma, açma ve test komutları ilk aşamayla birlikte buraya yazılır.
+- Kur: `uv sync` (Docker açık olmalı)
+- Örnek deney, kota harcamaz: `uv run evalcore run examples/merhaba`
+- Test: `scripts/test.sh` (izolasyon testleri gerçek Docker kabı açar)
+- Commit kontrolü: `node scripts/commit-check.mjs --staged` (commit sırasında kendisi çalışır, Docker testlerini çalıştırmaz)
+
+Yeni kopyada bir kez: `node scripts/commit-check.mjs --install`
 
 ## Dallar
 

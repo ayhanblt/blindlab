@@ -1,17 +1,17 @@
 # Yol haritası
 
-**Durum: Ayhan'ın onayını bekliyor.** Üç katman Neon'un aktardığı sıradır, adımların içi öneridir. Onaylanmadan motor kodu yazılmaz.
+Ayhan'ın kabul ettiği işler, onun sırasıyla. Ayhan, 25 Aralık 2026: "Onayla, agy ile"
 
 | Sıra | İş | Kullanıcının göreceği sonuç | Durum |
 |---|---|---|---|
-| 1a | İzole koşucu, sahte ajanla | Tek komutla küçük bir deney baştan sona çalışır, model kotası harcanmaz | Onay bekliyor |
-| 1b | Ajan tanımları: Claude Code, Codex, Gemini CLI | Aynı görev farklı ajanlarla koşar, süre, token ve maliyet kaydı görünür | Onay bekliyor |
-| 2a | Gizli test ve sayılar | Terminalde başarı, tutarlılık, ihlal, maliyet, süre ve pay/payda çıkar | Onay bekliyor |
-| 2b | Kör AI hakemi | Kazanma oranı ve kısa gerekçeler eklenir | Onay bekliyor |
-| 2c | HTML raporu | Pareto görünümlü, sunucusuz açılan ve paylaşılabilen rapor dosyası | Onay bekliyor |
-| 3 | İnce Studio | Tek komutla tarayıcıda Deney Kur, Çalıştır ve İzle, Sonuç ve Paylaş | Onay bekliyor |
-| 4 | Eklentiler: Jev ve insan hakemi (kör A/B) | İstenirse açılan iki ek değerlendirme | Onay bekliyor |
-| 5 | İsim, depo, vitrin ve `main` dalına taşıma | Proje yeni adıyla yayında, GPT ile yazılan eski motor `main`'in güncel halinden kalkmış, eski deneyler çalışmaya devam eder | Onay bekliyor |
+| 1a | İzole koşucu, sahte ajanla | Tek komutla küçük bir deney baştan sona çalışır, model kotası harcanmaz | Bitti |
+| 1b | Ajan tanımları: Claude Code, Codex, `agy` ve API anahtarıyla Gemini CLI | Aynı görev farklı ajanlarla koşar, süre, token ve maliyet kaydı görünür | Sırada |
+| 2a | Gizli test ve sayılar | Terminalde başarı, tutarlılık, ihlal, maliyet, süre ve pay/payda çıkar | Bekliyor |
+| 2b | Kör AI hakemi | Kazanma oranı ve kısa gerekçeler eklenir | Bekliyor |
+| 2c | HTML raporu | Pareto görünümlü, sunucusuz açılan ve paylaşılabilen rapor dosyası | Bekliyor |
+| 3 | İnce Studio | Tek komutla tarayıcıda Deney Kur, Çalıştır ve İzle, Sonuç ve Paylaş | Bekliyor |
+| 4 | Eklentiler: Jev ve insan hakemi (kör A/B) | İstenirse açılan iki ek değerlendirme | Bekliyor |
+| 5 | İsim, depo, vitrin ve `main` dalına taşıma | Proje yeni adıyla yayında, GPT ile yazılan eski motor `main`'in güncel halinden kalkmış, eski deneyler çalışmaya devam eder | Bekliyor |
 
 ## Katman ne zaman bitmiş sayılır
 

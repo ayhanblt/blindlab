@@ -1,6 +1,6 @@
 # Ürün kuralları
 
-İş bittikten sonra da geçerli kalan kararlar. Karar değişince eskisi silinir. Tırnak içindekiler Ayhan'ın 25 Aralık 2026'da iletilen kendi cümleleridir. Tırnaksız maddeler Neon'un aktardığı kapsam veya teknik tanımdır, Ayhan yol haritasıyla birlikte onaylar.
+İş bittikten sonra da geçerli kalan kararlar. Karar değişince eskisi silinir. Tırnak içindekiler Ayhan'ın 25 Aralık 2026'da iletilen kendi cümleleridir. Tırnaksız maddeler Neon'un aktardığı kapsam veya teknik tanımdır. Ayhan bunları aynı gün yol haritasıyla birlikte onayladı.
 
 Bu belgede **kol**, kıyaslanan seçeneklerden biridir (ör. "hook'lu" ve "hook'suz"). **Koşu**, bir kolun bir görevi bir kez yapmasıdır. **Geçerli koşu**, `infra` ve `provider` hatası yüzünden dışarıda kalmayan koşudur.
 
@@ -10,7 +10,8 @@ Bu belgede **kol**, kıyaslanan seçeneklerden biridir (ör. "hook'lu" ve "hook'
 - Açık kaynaktır, başkaları da kendi araştırmasında kullanabilir. "insanların da araştırmalarını kullanabilmesiydi"
 - Her şey kullanıcının bilgisayarında çalışır: yerel motor ve tarayıcıda açılan yerel Studio. github.io yalnızca durağan vitrindir, orada deney çalışmaz. "ok bana uygun."
 - Studio tek komutla açılır ve üç akışı vardır: Deney Kur, Çalıştır ve İzle, Sonuç ve Paylaş. Adım adım sihirbaz yapılmaz. "studioda her adımı oluştur vs zorlayıcı geldi sanki bana"
-- Ürün tek bir sağlayıcıya bağlı kalmaz. İlk sürümde Claude Code, Codex ve Gemini CLI vardır. Yeni ajan, çekirdek koda dokunmadan bir tanım dosyasıyla eklenir. "sonradan başka sağlayıcılar yerel modeller kolayca eklenecek şekilde"
+- Ürün tek bir sağlayıcıya bağlı kalmaz. İlk sürümde Claude Code, Codex ve Google tarafında Antigravity CLI (`agy`) yerleşiktir. Gemini CLI, API anahtarı olanlar için kalır. Yeni ajan, çekirdek koda dokunmadan bir tanım dosyasıyla eklenir. "sonradan başka sağlayıcılar yerel modeller kolayca eklenecek şekilde", "Onayla, agy ile"
+  - Nedeni: Gemini CLI 18 Haziran 2026'dan beri [bireysel Google hesaplarında çalışmıyor](https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/). Google, `agy`'nin [başka bir araçtan ekransız çalıştırılmasına izin veriyor](https://antigravity.google/docs/faq).
 - Ürün adı kodda tek yerde durur ki kolay değişsin. `CriteriaLoop` adı yeni kodda ve belgede ürün adı olarak kullanılmaz. "Criterialoop ismini değiştireceğiz"
 
 ## Ölçüm standardı
@@ -93,7 +94,6 @@ Sütunları ve üç Calibra fikrini Ayhan seçti. Formül, payda ve beraberlik a
 
 ## Henüz karar verilmedi
 
-- **Gemini erişimi:** Gemini CLI, 18 Haziran 2026'dan beri [bireysel Google hesaplarında çalışmıyor](https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/), yalnızca ücretli API anahtarı veya kurumsal lisansla çalışıyor. Bireysel aboneliğin yeni aracı Antigravity CLI (`agy`) ve Google, onun [başka bir araçtan ekransız çalıştırılmasına izin veriyor](https://antigravity.google/docs/faq). Öneri: Google tarafında yerleşik ajan `agy` olsun, Gemini CLI isteyen için API anahtarıyla kalsın.
 - **Ürün adı.** "isme daha var"
 - **Depo ve vitrin adresi:** Ayhan'ın ilk tercihi kişisel GitHub hesabı, kesinleşmedi. Yukarıdaki yönlendirme sorunu bu seçimi etkiler.
 - **GPT temizliğinin kapsamı:** `eval-core-minimal` dalının da temizlenip temizlenmeyeceği. Öneri: ona dokunmamak, temizliği yalnızca `main`'de yapmak.

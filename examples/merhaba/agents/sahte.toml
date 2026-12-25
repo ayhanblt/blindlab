@@ -1,0 +1,13 @@
+# İstemi stdin'den okuyan sahte ajan. Kural dosyası varsa selamın sonuna onu da ekler.
+command = [
+    "sh",
+    "-c",
+    '''
+set -e
+echo "istem: $(cat)"
+isim=$(cat isim.txt)
+{ echo "Merhaba $isim"; if [ -f KURALLAR.md ]; then cat KURALLAR.md; fi; } > selam.txt
+''',
+]
+version = ["sh", "-c", "echo sahte-ajan 1"]
+network = false

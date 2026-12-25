@@ -9,3 +9,5 @@ build/
 .env
 .env.*
 .DS_Store
+.import_linter_cache/
+examples/*/results/

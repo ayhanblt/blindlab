@@ -1,0 +1,51 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "agent-eval-core"
+version = "0.0.1"
+description = "Lean local engine for A/B evaluation of coding agents in isolated containers."
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dev = ["import-linter>=2.1", "pytest>=8.3", "ruff>=0.7"]
+
+[project.scripts]
+evalcore = "evalcore.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/evalcore"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+markers = ["docker: gerçek Docker kabı açar"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S602", "S604", "S605", "TID251"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"subprocess".msg = "Yalnızca runner/docker.py program çalıştırabilir. runner.docker işlevlerini kullan."
+"os.system".msg = "Kabuk komutu çalıştırma. runner.docker işlevlerini kullan."
+"os.popen".msg = "Kabuk komutu çalıştırma. runner.docker işlevlerini kullan."
+
+[tool.ruff.lint.per-file-ignores]
+"src/evalcore/runner/docker.py" = ["TID251"]
+"tests/*" = ["TID251"]
+
+[tool.importlinter]
+root_package = "evalcore"
+
+[[tool.importlinter.contracts]]
+name = "Koşucu ve ajan tanımları çekirdeği bilmez, çekirdek komut satırını bilmez"
+type = "layers"
+layers = ["evalcore.cli", "evalcore.core", "evalcore.runner | evalcore.agents", "evalcore.errors"]
