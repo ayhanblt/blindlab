@@ -1,0 +1,122 @@
+"""Ajan çıktısını okuma. Örnekler, gerçek CLI'ların sahte model sunucusuna verdiği çıktıdan."""
+
+import json
+
+import pytest
+
+from evalcore.agents.definition import _BUILTIN, find_agent
+from evalcore.agents.outputs import Problem, Report, Tokens, read_output
+
+CLAUDE_USAGE = {
+    "claude-sonnet-5-6": {
+        "inputTokens": 100,
+        "outputTokens": 7,
+        "cacheReadInputTokens": 30,
+        "cacheCreationInputTokens": 20,
+        "costUSD": 0.0003,
+    }
+}
+
+
+def _claude(**changes):
+    result = {"type": "result", "is_error": False, "total_cost_usd": 0.0003}
+    return result | {"modelUsage": CLAUDE_USAGE} | changes
+
+
+def _claude_error(text, status, **changes):
+    error = {"is_error": True, "terminal_reason": "api_error", "modelUsage": {}}
+    return _claude(**error, result=text, api_error_status=status, total_cost_usd=0, **changes)
+
+
+def _codex_error(message):
+    return {"type": "turn.failed", "error": {"message": message}}
+
+
+def _gemini(status="success", models=("gemini-x",), message=""):
+    used = {"total_tokens": 109}
+    stats = {"total_tokens": 109, "input_tokens": 100, "output_tokens": 7, "cached": 30}
+    return {
+        "type": "result",
+        "status": status,
+        "error": {"type": "Error", "message": message},
+        "stats": stats | {"models": {name: used for name in models}},
+    }
+
+
+def _agy(status="SUCCESS", error="", **usage):
+    return {"event": "result", "result": {"status": status, "error": error, "usage": usage}}
+
+
+def _read(output, *events):
+    return read_output(output, [json.dumps(event) + "\n" for event in events])
+
+
+def test_successful_output_of_each_agent():
+    assert _read("claude", {"type": "system"}, _claude()) == Report(
+        Tokens(input=150, cached_input=30, output=7), 0.0003, ("claude-sonnet-5-6",)
+    )
+    usage = {"input_tokens": 100, "cached_input_tokens": 30, "output_tokens": 7}
+    assert _read("codex", {"type": "turn.completed", "usage": usage}) == Report(Tokens(100, 30, 7))
+    assert _read("gemini", _gemini()) == Report(Tokens(100, 30, 9), None, ("gemini-x",))
+    usage = {"input_tokens": 70, "cache_read_tokens": 30, "output_tokens": 9, "total_tokens": 79}
+    start = {"event": "init", "init": {"model": "gemini-y"}}
+    assert _read("agy", start, _agy(**usage)) == Report(Tokens(100, 30, 9), None, ("gemini-y",))
+
+
+@pytest.mark.parametrize(
+    ("output", "event", "problem"),
+    [
+        ("claude", _claude_error("Failed to authenticate. API Error: 401 x", 401), Problem.LOGIN),
+        ("claude", _claude_error("Not logged in", None, api_error="no_credential"), Problem.LOGIN),
+        ("claude", _claude_error("You've hit your limit · resets 7pm", 429), Problem.QUOTA),
+        ("claude", _claude_error("API Error: Request rejected (429)", 429), Problem.TEMPORARY),
+        ("claude", _claude_error("API Error: 529 overloaded_error.", 529), Problem.TEMPORARY),
+        ("claude", _claude_error("API Error: 404 model: yok", 404), None),
+        ("claude", _claude(is_error=True, subtype="error_max_turns"), None),
+        ("codex", _codex_error("unexpected status 401 Unauthorized: x"), Problem.LOGIN),
+        ("codex", _codex_error("Quota exceeded. Check your plan."), Problem.QUOTA),
+        ("codex", _codex_error("retry limit, last status: 429 Too Many"), Problem.TEMPORARY),
+        ("codex", _codex_error("The 'yok' model is not supported"), None),
+        ("gemini", _gemini("error", (), "[API Error: x UNAUTHENTICATED]"), Problem.LOGIN),
+        ("gemini", _gemini("error", (), "[API Error: API key not valid.]"), Problem.LOGIN),
+        ("agy", _agy("ERROR", "Error 401, Message: x"), Problem.LOGIN),
+        ("agy", _agy("ERROR", "authentication failed or timed out"), Problem.LOGIN),
+        ("agy", _agy("ERROR", "Error 500, Message: x"), Problem.TEMPORARY),
+        ("agy", _agy("ERROR", "Error 429, Status: RESOURCE_EXHAUSTED"), Problem.QUOTA),
+        ("agy", _agy("ERROR", "invalid model selection"), None),
+    ],
+)
+def test_provider_problems_are_recognized(output, event, problem):
+    report = _read(output, event)
+    assert report.problem is problem
+    assert report.tokens is None or problem is None
+
+
+def test_recovered_errors_do_not_fail_the_run():
+    retry = {"type": "system", "subtype": "api_retry", "error_status": 429}
+    assert _read("claude", retry, _claude()).problem is None
+
+
+@pytest.mark.parametrize("output", ["claude", "codex", "gemini", "agy"])
+def test_unexpected_output_is_unknown_and_never_zero(output):
+    empty = [
+        {"type": "result"},
+        {"type": "turn.completed"},
+        {"event": "result", "result": {"a": 1}},
+    ]
+    for lines in ([], ["düz yazı\n"], ["[1]\n", "null\n"], [json.dumps(e) for e in empty]):
+        report = read_output(output, lines)
+        assert (report.tokens, report.cost_usd, report.models) == (None, None, ())
+    assert read_output(output, ['{"type":"init"}\n', '{"type":"res']).cut
+    assert read_output(None, ["serbest çıktı"]) == Report()
+
+
+def test_builtin_agents_load_and_the_experiment_can_replace_them(folder):
+    names = {path.stem for path in _BUILTIN.glob("*.toml")}
+    assert names == {"claude", "codex", "agy", "gemini"}
+    for name in names:
+        agent = find_agent(folder.root / "agents", name)
+        assert agent.output == name and agent.needs_model
+        assert agent.login or agent.credentials
+    folder.agent("true", "claude")
+    assert find_agent(folder.root / "agents", "claude").command[0] == "sh"

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -34,11 +36,12 @@ class Folder:
         for file, text in start.items():
             self.write(f"tasks/{name}/start/{file}", text)
 
-    def agent(self, script: str, name: str = "sahte", *args: str) -> None:
+    def agent(self, script: str, name: str = "sahte", *args: str, extra: str = "") -> None:
         command = json.dumps(["sh", "-c", script, "sh", *args])
         version = json.dumps(["sh", "-c", "echo sahte 1"])
+        network = "" if "network" in extra else "network = false\n"
         self.write(
-            f"agents/{name}.toml", f"command = {command}\nversion = {version}\nnetwork = false\n"
+            f"agents/{name}.toml", f"command = {command}\nversion = {version}\n{network}{extra}"
         )
 
     def attempts(self, task: str = "g1", arm: str = "a") -> list[Path]:
@@ -48,6 +51,20 @@ class Folder:
         label = owner_label(self.results)
         command = ["docker", "ps", "--all", "--quiet", "--filter", f"label={label}"]
         return subprocess.check_output(command, text=True).split()
+
+
+@pytest.fixture
+def docker_calls(tmp_path: Path, monkeypatch) -> Path:
+    """Motorun başlattığı her Docker komutunun argümanlarını bir dosyaya yazar.
+
+    Bilgisayardaki işlem listesi tam olarak bu argümanları gösterir.
+    """
+    real, log, shim = shutil.which("docker"), tmp_path / "komutlar", tmp_path / "ara" / "docker"
+    shim.parent.mkdir()
+    shim.write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" >> "{log}"\nexec "{real}" "$@"\n')
+    shim.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{shim.parent}:{os.environ['PATH']}")
+    return log
 
 
 @pytest.fixture

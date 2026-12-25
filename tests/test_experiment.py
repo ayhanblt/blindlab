@@ -28,6 +28,13 @@ def test_prompt_is_one_argument_and_its_braces_stay(folder):
     assert stdin is None
 
 
+def test_arm_environment_overrides_the_agent_environment(folder):
+    folder.experiment('[[arms]]\nid = "a"\nagent = "sahte"\nenv = { B = "kol" }\n')
+    folder.task()
+    folder.agent("true", extra='[env]\nA = "ajan"\nB = "ajan"\n')
+    assert load_experiment(folder.root).arms[0].env == {"A": "ajan", "B": "kol"}
+
+
 def test_every_combination_runs_and_first_arm_alternates(folder):
     folder.experiment(TWO_ARMS, repeats=2)
     folder.task("g1")
@@ -47,6 +54,7 @@ def test_every_combination_runs_and_first_arm_alternates(folder):
         ('[[arms]]\nid = "a"\nagent = "sahte"\nfiles = "../.."\n', {}, "dışına"),
         ('[[arms]]\nid = "a"\nagent = "sahte"\nfile = "x"\n', {}, "bilinmeyen alan: file"),
         ('[[arms]]\nid = "a"\nagent = "sahte"\nmodel = "m"\n', {}, "etkisiz"),
+        ('[[arms]]\nid = "a"\nagent = "sahte"\nenv = { "A B" = "x" }\n', {}, "'env'"),
         (TWO_ARMS, {"repeats": 0}, "repeats"),
         (TWO_ARMS, {"image": "--privileged"}, "image"),
     ],

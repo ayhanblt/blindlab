@@ -13,6 +13,8 @@ import tarfile
 from pathlib import Path
 from typing import IO
 
+from evalcore.runner.masking import MaskingReader, mask_text
+
 WORKSPACE = "workspace"
 HOME = "home/agent"
 AGENT_UID = 1000
@@ -69,7 +71,9 @@ class Bundle:
             tar.addfile(entry, io.BytesIO(data))
 
 
-def store_delivery(source: IO[bytes], target: IO[bytes]) -> tuple[Manifest, list[str]]:
+def store_delivery(
+    source: IO[bytes], target: IO[bytes], secrets: tuple[bytes, ...] = ()
+) -> tuple[Manifest, list[str]]:
     """Kaptan gelen paketi süzerek saklar. Dosya özetlerini ve atlanan girdileri döndürür."""
     manifest: Manifest = {}
     skipped: list[str] = []
@@ -78,11 +82,12 @@ def store_delivery(source: IO[bytes], target: IO[bytes]) -> tuple[Manifest, list
         tarfile.open(fileobj=target, mode="w|") as stored,
     ):
         for entry in incoming:
+            _mask_names(entry, secrets)
             name = entry.name.removeprefix(WORKSPACE).lstrip("/")
             if not name:
                 continue
             if entry.isreg():
-                reader = _HashingReader(incoming.extractfile(entry))
+                reader = _HashingReader(MaskingReader(incoming.extractfile(entry), secrets))
                 stored.addfile(entry, reader)
                 manifest[name] = f"file:{bool(entry.mode & 0o100)}:{reader.hexdigest()}"
                 continue
@@ -96,6 +101,15 @@ def store_delivery(source: IO[bytes], target: IO[bytes]) -> tuple[Manifest, list
             else:
                 skipped.append(name)
     return manifest, skipped
+
+
+def _mask_names(entry: tarfile.TarInfo, secrets: tuple[bytes, ...]) -> None:
+    names = mask_text(entry.name, secrets), mask_text(entry.linkname, secrets)
+    if names != (entry.name, entry.linkname):
+        entry.name, entry.linkname = names
+        # Uzun adların aslı burada da durur ve yazılırken öncelik alır.
+        for key in ("path", "linkpath"):
+            entry.pax_headers.pop(key, None)
 
 
 def changes(before: Manifest, after: Manifest) -> dict[str, list[str]]:

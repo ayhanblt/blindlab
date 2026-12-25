@@ -1,0 +1,14 @@
+# Codex, ekransız: https://learn.chatgpt.com/docs/non-interactive-mode
+# `--trust` ve `--dangerously-bypass-hook-trust` olmazsa Codex, kolun getirdiği ayar ve hook'ları
+# sessizce yok sayar. Kabın kendisi zaten yalıtılmış olduğu için Codex'in iç kum havuzu kapalıdır.
+command = [
+    "codex", "exec", "--json", "--skip-git-repo-check", "--trust",
+    "--dangerously-bypass-hook-trust", "--dangerously-bypass-approvals-and-sandbox",
+    "--model", "{model}", "-",
+]
+version = ["codex", "--version"]
+output = "codex"
+login = ["codex", "login", "--device-auth"]
+
+[credentials]
+CODEX_API_KEY = "OpenAI API anahtarı"

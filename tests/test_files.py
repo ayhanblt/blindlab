@@ -4,6 +4,7 @@ import io
 import tarfile
 
 from evalcore.runner.files import Bundle, changes, store_delivery
+from evalcore.runner.masking import MaskingReader, secrets_in_home
 
 
 def _pack(entries):
@@ -78,3 +79,22 @@ def test_delivery_keeps_contents_and_reports_what_it_skips():
         "changed": ["a.txt"],
         "deleted": ["eski.txt"],
     }
+
+
+def test_secret_is_found_wherever_the_read_boundary_falls():
+    data = b"a-SIFRE-b-SIFRESI-SIFR"
+    for size in range(1, len(data) + 1):
+        reader = MaskingReader(io.BytesIO(data), [b"SIFRE", b"SIFRESI"])
+        parts = list(iter(lambda reader=reader, size=size: reader.read(size), b""))
+        assert b"".join(parts) == b"a-*****-b-*******-SIFR"
+        assert all(len(part) == size for part in parts[:-1])
+
+
+def test_only_keys_are_collected_from_a_login():
+    key = b"ya29.A0aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789"
+    text = (
+        b"-" * 60 + b' {"t":"' + key + b'","u":"https://www.googleapis.com/auth/cloud-platform1"}'
+    )
+    path = b" /home/agent/.gemini/antigravity-cli/builtin/skills/memory "
+    package = _pack([("agent/oturum", tarfile.REGTYPE, text + path, "")])
+    assert secrets_in_home(package.getvalue()) == (key,)

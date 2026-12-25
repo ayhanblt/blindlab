@@ -7,12 +7,11 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from evalcore.agents.definition import Agent, load_agent
+from evalcore.agents.definition import Agent, find_agent, read_env
 from evalcore.errors import EvalError
 
 DEFAULT_TIMEOUT_SECONDS = 900
 _ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
-_ENV = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _EXPERIMENT_KEYS = {"image", "repeats", "timeout_seconds", "arms"}
 _ARM_KEYS = {"id", "agent", "model", "files", "prompt_before", "prompt_after", "env"}
 
@@ -88,17 +87,12 @@ def _arm(raw: object, root: Path) -> Arm:
     arm_id = _identifier(raw.get("id"), "Kol kimliği")
     where = f"Kol '{arm_id}'"
     _known(raw, _ARM_KEYS, where)
-    agent = load_agent(root / "agents" / f"{_identifier(raw.get('agent'), where + ' ajanı')}.toml")
+    agent = find_agent(root / "agents", _identifier(raw.get("agent"), f"{where} ajanı"))
     model = _text(raw, "model", where) or None
     if agent.needs_model and not model:
         raise EvalError(f"{where}: '{agent.name}' ajanı 'model' istiyor")
     if model and not agent.needs_model:
         raise EvalError(f"{where}: '{agent.name}' ajanının komutunda {{model}} yok, seçim etkisiz")
-    env = raw.get("env", {})
-    if not isinstance(env, dict) or not all(
-        _ENV.fullmatch(key) and isinstance(value, str) for key, value in env.items()
-    ):
-        raise EvalError(f"{where}: 'env' ad = \"metin\" çiftlerinden oluşmalı")
     files = _text(raw, "files", where)
     return Arm(
         id=arm_id,
@@ -107,7 +101,7 @@ def _arm(raw: object, root: Path) -> Arm:
         files=_folder(root, files, where) if files else None,
         prompt_before=_text(raw, "prompt_before", where),
         prompt_after=_text(raw, "prompt_after", where),
-        env=env,
+        env=agent.env | read_env(raw, "env", where),
     )
 
 

@@ -1,0 +1,9 @@
+# Antigravity CLI, ekransız: https://antigravity.google/docs/cli/headless
+# Kişisel Google hesabıyla çalışır. API anahtarı olanlar için `gemini` ajanı var.
+command = [
+    "agy", "--output-format", "stream-json", "--dangerously-skip-permissions",
+    "--model", "{model}",
+]
+version = ["agy", "--version"]
+output = "agy"
+login = ["agy", "login", "--no-browser"]

@@ -8,7 +8,7 @@ from evalcore.core.engine import run_experiment
 from evalcore.core.experiment import load_experiment
 from evalcore.core.records import results_lock, write_record
 from evalcore.errors import DockerError, DockerUnavailable, EvalError
-from evalcore.runner import docker
+from evalcore.runner import docker, jobs
 
 
 def _outcome(**changes):
@@ -16,13 +16,14 @@ def _outcome(**changes):
         "exit_code": 0,
         "timed_out": False,
         "out_of_memory": False,
+        "output_cut": False,
         "started_at": "2026-01-01T00:00:00+00:00",
         "finished_at": "2026-01-01T00:00:01+00:00",
         "seconds": 1.0,
         "delivery": {},
         "skipped": [],
     }
-    return docker.Outcome(**(values | changes))
+    return jobs.Outcome(**(values | changes))
 
 
 @pytest.fixture
@@ -38,13 +39,15 @@ def runner(monkeypatch):
         step = Runner.steps.pop(0) if Runner.steps else _outcome()
         if isinstance(step, Exception):
             raise step
-        return step
+        said, outcome = step if isinstance(step, tuple) else ("", step)
+        (folder / "stdout.log").write_text(said)
+        return outcome
 
     Runner.steps, Runner.calls = [], 0
     monkeypatch.setattr(docker, "resolve_image", lambda image: "sha256:1")
     monkeypatch.setattr(docker, "remove_leftovers", lambda owner: 0)
-    monkeypatch.setattr(docker, "program_version", lambda *args: "sahte 1")
-    monkeypatch.setattr(docker, "run_job", run_job)
+    monkeypatch.setattr(jobs, "program_version", lambda *args: "sahte 1")
+    monkeypatch.setattr(jobs, "run_job", run_job)
     return Runner
 
 
@@ -93,7 +96,7 @@ def test_docker_shutdown_stops_the_experiment(ready, runner, monkeypatch):
         monkeypatch.setattr(docker, "resolve_image", closed)
         raise DockerError("bağlantı koptu")
 
-    monkeypatch.setattr(docker, "run_job", run_job)
+    monkeypatch.setattr(jobs, "run_job", run_job)
     with pytest.raises(DockerUnavailable):
         _run(ready)
     assert len(ready.attempts()) == 1
@@ -108,6 +111,77 @@ def test_agent_failures_are_not_retried(ready, runner, outcome, expected):
     assert _run(ready)[0]["failure"]["class"] == expected
     assert _run(ready)[0]["failure"]["class"] == expected
     assert runner.calls == 1
+
+
+def _failed_turn(message):
+    said = json.dumps({"type": "turn.failed", "error": {"message": message}})
+    return said, _outcome(exit_code=1)
+
+
+@pytest.fixture
+def codex_like(ready):
+    ready.agent("true", extra='output = "codex"\n')
+    return ready
+
+
+def test_temporary_provider_error_is_retried_and_leaves_the_denominator(codex_like, runner):
+    runner.steps = [_failed_turn("exceeded retry limit, last status: 429 Too Many Requests")] * 3
+    [record] = _run(codex_like)
+    assert record["failure"]["class"] == "provider" and runner.calls == 3
+    [record] = _run(codex_like)
+    assert record["failure"] is None and record["attempt"] == 4
+
+
+@pytest.mark.parametrize(
+    "message", ["Quota exceeded. Check your plan.", "unexpected status 401 Unauthorized: x"]
+)
+def test_quota_and_login_problems_stop_the_experiment(codex_like, runner, message):
+    codex_like.task("g2")
+    runner.steps = [_failed_turn(message)]
+    with pytest.raises(EvalError, match="Deney durdu"):
+        _run(codex_like)
+    [attempt] = codex_like.attempts()
+    failure = json.loads((attempt / "record.json").read_text())["failure"]
+    assert failure["class"] == "provider" and message in failure["detail"]
+    assert runner.calls == 1
+    assert all(record["failure"] is None for record in _run(codex_like))
+
+
+@pytest.mark.parametrize(
+    "cut", [("", _outcome(output_cut=True)), ('{"type":"turn.started"}\n{"type":"tu', _outcome())]
+)
+def test_cut_output_is_an_infra_error_and_retried(codex_like, runner, cut):
+    runner.steps = [cut]
+    [record] = _run(codex_like)
+    assert record["failure"] is None and record["attempt"] == 2
+    first = json.loads((codex_like.attempts()[0] / "record.json").read_text())
+    assert first["failure"]["class"] == "infra"
+
+
+def test_unknown_usage_is_null_and_reported_usage_is_recorded(codex_like, runner):
+    codex_like.experiment(repeats=2)
+    usage = {"input_tokens": 100, "cached_input_tokens": 30, "output_tokens": 7}
+    runner.steps = [(json.dumps({"type": "turn.completed", "usage": usage}), _outcome())]
+    known, unknown = _run(codex_like)
+    assert known["tokens"] == {"input": 100, "cached_input": 30, "output": 7}
+    assert unknown["tokens"] is None
+    assert known["cost_usd"] is None and known["models"] is None
+
+
+def test_missing_credential_is_told_before_any_run(ready, runner, monkeypatch):
+    monkeypatch.delenv("SAHTE_ANAHTAR", raising=False)
+    ready.agent("true", extra='[credentials]\nSAHTE_ANAHTAR = "deneme anahtarı"\n')
+    with pytest.raises(EvalError, match="SAHTE_ANAHTAR ortam değişkenini ayarla"):
+        _run(ready)
+    assert runner.calls == 0 and ready.attempts() == []
+
+
+def test_changing_the_credential_does_not_repeat_finished_runs(ready, runner, monkeypatch):
+    ready.agent("true", extra='[credentials]\nSAHTE_ANAHTAR = ""\n')
+    for value in ("birinci-anahtar", "ikinci-anahtar"):
+        monkeypatch.setenv("SAHTE_ANAHTAR", value)
+        [record] = _run(ready)
+    assert runner.calls == 1 and record["access"] == "SAHTE_ANAHTAR"
 
 
 def test_only_changed_inputs_run_again(ready, runner):

@@ -1,0 +1,15 @@
+# Gemini CLI, ekransız: https://geminicli.com/docs/cli/headless
+# Bireysel Google hesabıyla çalışmaz, yalnızca API anahtarıyla.
+command = [
+    "gemini", "--output-format", "stream-json", "--yolo", "--skip-trust",
+    "--model", "{model}",
+]
+version = ["gemini", "--version"]
+output = "gemini"
+
+# `--skip-trust` tek başına yetmez: kolun getirdiği hook'lar bu değişken olmadan yüklenmez.
+[env]
+GEMINI_CLI_TRUST_WORKSPACE = "true"
+
+[credentials]
+GEMINI_API_KEY = "Google AI Studio API anahtarı"

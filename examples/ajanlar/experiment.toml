@@ -1,0 +1,25 @@
+# Dört yerleşik ajan aynı küçük görevde. GERÇEK MODEL ÇALIŞTIRIR, KOTA HARCAR.
+# Önce imajı kur: docker build --tag evalcore-agents images/agents
+image = "evalcore-agents"
+repeats = 1
+timeout_seconds = 300
+
+[[arms]]
+id = "claude"
+agent = "claude"
+model = "claude-haiku-5-5"
+
+[[arms]]
+id = "codex"
+agent = "codex"
+model = "gpt-6-luna"
+
+[[arms]]
+id = "agy"
+agent = "agy"
+model = "gemini-3.8-flash-medium"
+
+[[arms]]
+id = "gemini"
+agent = "gemini"
+model = "gemini-3.8-flash"

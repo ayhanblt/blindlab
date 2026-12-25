@@ -1,0 +1,13 @@
+# Claude Code, ekransız: https://code.claude.com/docs/en/headless
+# Anthropic, başka araçların Claude girişini saklamasına izin vermiyor. Bu yüzden `login` yok,
+# anahtarı kullanıcı kendi ortamında tutar, motor yalnızca koşan kaba iletir.
+command = [
+    "claude", "--print", "--output-format", "stream-json", "--verbose",
+    "--dangerously-skip-permissions", "--model", "{model}",
+]
+version = ["claude", "--version"]
+output = "claude"
+
+[credentials]
+CLAUDE_CODE_OAUTH_TOKEN = "abonelik için `claude setup-token` komutunun verdiği anahtar"
+ANTHROPIC_API_KEY = "Claude Console API anahtarı"

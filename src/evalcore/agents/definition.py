@@ -4,13 +4,16 @@ from __future__ import annotations
 
 import re
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
+from evalcore.agents.outputs import FORMATS
 from evalcore.errors import EvalError
 
+_ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+_BUILTIN = Path(__file__).parent / "builtin"
 _PLACEHOLDER = re.compile(r"\{(prompt|model)\}")
-_KEYS = {"command", "version", "network"}
+_KEYS = {"command", "version", "network", "output", "login", "env", "credentials"}
 
 
 @dataclass(frozen=True)
@@ -19,6 +22,11 @@ class Agent:
     command: tuple[str, ...]
     version: tuple[str, ...]
     network: bool = True
+    output: str | None = None
+    login: tuple[str, ...] | None = None
+    env: dict[str, str] = field(default_factory=dict)
+    # Ortam değişkeninin adı → kullanıcıya gösterilen açıklaması. Biri yeterlidir.
+    credentials: dict[str, str] = field(default_factory=dict)
 
     @property
     def needs_model(self) -> bool:
@@ -36,6 +44,12 @@ class Agent:
         return argv, None if inline else prompt
 
 
+def find_agent(folder: Path, name: str) -> Agent:
+    """Deneyin kendi tanımını, yoksa yerleşik tanımı okur."""
+    own, builtin = folder / f"{name}.toml", _BUILTIN / f"{name}.toml"
+    return load_agent(builtin if builtin.is_file() and not own.exists() else own)
+
+
 def load_agent(path: Path) -> Agent:
     try:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
@@ -48,7 +62,28 @@ def load_agent(path: Path) -> Agent:
     network = data.get("network", True)
     if not isinstance(network, bool):
         raise EvalError(f"{path}: 'network' true veya false olmalı")
-    return Agent(path.stem, _argv(data, "command", path), _argv(data, "version", path), network)
+    output = data.get("output")
+    if output is not None and output not in FORMATS:
+        raise EvalError(f"{path}: 'output' şunlardan biri olmalı: {', '.join(sorted(FORMATS))}")
+    return Agent(
+        name=path.stem,
+        command=_argv(data, "command", path),
+        version=_argv(data, "version", path),
+        network=network,
+        output=output,
+        login=_argv(data, "login", path) if "login" in data else None,
+        env=read_env(data, "env", str(path)),
+        credentials=read_env(data, "credentials", str(path)),
+    )
+
+
+def read_env(data: dict, key: str, where: str) -> dict[str, str]:
+    value = data.get(key, {})
+    if not isinstance(value, dict) or not all(
+        _ENV_NAME.fullmatch(name) and isinstance(text, str) for name, text in value.items()
+    ):
+        raise EvalError(f"{where}: '{key}' ad = \"metin\" çiftlerinden oluşmalı")
+    return value
 
 
 def _argv(data: dict, key: str, path: Path) -> tuple[str, ...]:
