@@ -17,7 +17,7 @@ model = "gpt-6-luna"
 [[arms]]
 id = "agy"
 agent = "agy"
-model = "gemini-3.8-flash-medium"
+model = "gemini-4-hydrogen-low"
 
 [[arms]]
 id = "gemini"
