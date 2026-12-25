@@ -67,11 +67,11 @@ def load_agent(path: Path) -> Agent:
         raise EvalError(f"{path}: 'output' şunlardan biri olmalı: {', '.join(sorted(FORMATS))}")
     return Agent(
         name=path.stem,
-        command=_argv(data, "command", path),
-        version=_argv(data, "version", path),
+        command=read_argv(data, "command", str(path)),
+        version=read_argv(data, "version", str(path)),
         network=network,
         output=output,
-        login=_argv(data, "login", path) if "login" in data else None,
+        login=read_argv(data, "login", str(path)) if "login" in data else None,
         env=read_env(data, "env", str(path)),
         credentials=read_env(data, "credentials", str(path)),
     )
@@ -86,10 +86,10 @@ def read_env(data: dict, key: str, where: str) -> dict[str, str]:
     return value
 
 
-def _argv(data: dict, key: str, path: Path) -> tuple[str, ...]:
+def read_argv(data: dict, key: str, where: str) -> tuple[str, ...]:
     value = data.get(key)
     if not isinstance(value, list) or not value or not all(isinstance(v, str) for v in value):
-        raise EvalError(f"{path}: '{key}' metinlerden oluşan bir argüman listesi olmalı")
+        raise EvalError(f"{where}: '{key}' metinlerden oluşan bir argüman listesi olmalı")
     if not value[0]:
-        raise EvalError(f"{path}: '{key}' boş bir komutla başlıyor")
+        raise EvalError(f"{where}: '{key}' boş bir komutla başlıyor")
     return tuple(value)

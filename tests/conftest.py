@@ -36,6 +36,15 @@ class Folder:
         for file, text in start.items():
             self.write(f"tasks/{name}/start/{file}", text)
 
+    def hidden_tests(self, task: str = "g1", **scripts: str) -> None:
+        """Her betik bir testtir. Adı `kural` ile başlayan, kural denetimi olur."""
+        parts = []
+        for name, script in scripts.items():
+            self.write(f"tasks/{task}/tests/{name}.sh", script)
+            kind = "rules" if name.startswith("kural") else "tests"
+            parts.append(f'[[{kind}]]\nid = "{name}"\ncheck = ["sh", "{name}.sh"]\n')
+        self.write(f"tasks/{task}/tests/tests.toml", "\n".join(parts))
+
     def agent(self, script: str, name: str = "sahte", *args: str, extra: str = "") -> None:
         command = json.dumps(["sh", "-c", script, "sh", *args])
         version = json.dumps(["sh", "-c", "echo sahte 1"])

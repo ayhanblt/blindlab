@@ -18,6 +18,7 @@ from evalcore.runner.masking import MaskingReader, mask_text
 WORKSPACE = "workspace"
 HOME = "home/agent"
 AGENT_UID = 1000
+ROOT_UID = 0  # ajanın ve testin değiştiremeyeceği dosyaların sahibi
 _MTIME = 1_600_000_000
 
 # Yol → içeriğin özeti
@@ -51,24 +52,35 @@ class Bundle:
 
     def write(self, stream: IO[bytes]) -> None:
         with tarfile.open(fileobj=stream, mode="w|") as tar:
-            for name, mode in ((WORKSPACE, 0o755), (HOME, 0o700)):
-                tar.addfile(_header(name, tarfile.DIRTYPE, mode))
-            for name, path in sorted(self._entries.items()):
-                self._write_entry(tar, f"{WORKSPACE}/{name}", path)
+            add_home(tar)
+            self.add_to(tar, WORKSPACE, AGENT_UID)
 
-    @staticmethod
-    def _write_entry(tar: tarfile.TarFile, name: str, path: Path) -> None:
-        if path.is_symlink():
-            entry = _header(name, tarfile.SYMTYPE, 0o777)
-            entry.linkname = os.readlink(path)
-            tar.addfile(entry)
-        elif path.is_dir():
-            tar.addfile(_header(name, tarfile.DIRTYPE, 0o755))
-        else:
-            data = path.read_bytes()
-            entry = _header(name, tarfile.REGTYPE, 0o755 if _executable(path) else 0o644)
-            entry.size = len(data)
-            tar.addfile(entry, io.BytesIO(data))
+    def add_to(self, tar: tarfile.TarFile, root: str, uid: int) -> None:
+        add_folder(tar, root, uid)
+        for name, path in sorted(self._entries.items()):
+            add_path(tar, f"{root}/{name}", path, uid)
+
+
+def add_home(tar: tarfile.TarFile) -> None:
+    add_folder(tar, HOME, AGENT_UID, 0o700)
+
+
+def add_folder(tar: tarfile.TarFile, name: str, uid: int, mode: int = 0o755) -> None:
+    tar.addfile(_header(name, tarfile.DIRTYPE, mode, uid))
+
+
+def add_path(tar: tarfile.TarFile, name: str, path: Path, uid: int) -> None:
+    if path.is_symlink():
+        entry = _header(name, tarfile.SYMTYPE, 0o777, uid)
+        entry.linkname = os.readlink(path)
+        tar.addfile(entry)
+    elif path.is_dir():
+        add_folder(tar, name, uid)
+    else:
+        data = path.read_bytes()
+        entry = _header(name, tarfile.REGTYPE, 0o755 if _executable(path) else 0o644, uid)
+        entry.size = len(data)
+        tar.addfile(entry, io.BytesIO(data))
 
 
 def store_delivery(
@@ -135,10 +147,10 @@ class _HashingReader:
         return self._hash.hexdigest()
 
 
-def _header(name: str, kind: bytes, mode: int) -> tarfile.TarInfo:
+def _header(name: str, kind: bytes, mode: int, uid: int) -> tarfile.TarInfo:
     entry = tarfile.TarInfo(name)
     entry.type, entry.mode, entry.mtime = kind, mode, _MTIME
-    entry.uid = entry.gid = AGENT_UID
+    entry.uid = entry.gid = uid
     return entry
 
 

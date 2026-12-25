@@ -65,3 +65,26 @@ def test_wrong_definition_is_rejected(folder, arms, settings, message):
     folder.agent("true")
     with pytest.raises(EvalError, match=message):
         load_experiment(folder.root)
+
+
+@pytest.mark.parametrize(
+    ("definition", "message"),
+    [
+        (None, "tests.toml yok"),
+        ("", "en az bir"),
+        ('[[test]]\nid = "a"\ncheck = ["x"]\n', "bilinmeyen alan: test"),
+        ('[[tests]]\nid = "a"\nrun = ["x"]\n', "'check'"),
+        ('[[tests]]\nid = "a"\ncheck = "x y"\n', "'check'"),
+        ('[[tests]]\nid = "../a"\ncheck = ["x"]\n', "test kimliği"),
+        ('[[tests]]\nid = "a"\ncheck = ["x"]\n[[rules]]\nid = "a"\ncheck = ["x"]\n', "birden çok"),
+    ],
+)
+def test_wrong_hidden_test_is_rejected(folder, definition, message):
+    folder.experiment()
+    folder.task()
+    folder.agent("true")
+    folder.write("tasks/g1/tests/not.txt", "x")
+    if definition is not None:
+        folder.write("tasks/g1/tests/tests.toml", definition)
+    with pytest.raises(EvalError, match=message):
+        load_experiment(folder.root)

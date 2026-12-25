@@ -2,6 +2,8 @@
 
 from enum import StrEnum
 
+RETRIES = 2  # geçici hatada
+
 
 class Failure(StrEnum):
     INFRA = "infra"

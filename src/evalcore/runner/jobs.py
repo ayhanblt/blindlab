@@ -13,7 +13,7 @@ from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path, PurePosixPath
-from typing import IO
+from typing import IO, Protocol
 
 from evalcore.errors import DockerError, EvalError
 from evalcore.runner import docker, network
@@ -23,14 +23,21 @@ from evalcore.runner.masking import copy_masked
 _VERSION_TIMEOUT_SECONDS = 60
 
 
+class Package(Protocol):
+    """Kap başlamadan içine konacak dosyalar."""
+
+    def write(self, stream: IO[bytes]) -> None: ...
+
+
 @dataclass(frozen=True)
 class Job:
     image_id: str
     argv: tuple[str, ...]
     stdin: str | None
-    bundle: Bundle
+    bundle: Package
     timeout_seconds: int
     network: bool = True
+    workdir: str = WORKSPACE
     env: dict[str, str] = field(default_factory=dict)
     # Giriş bilgisi. Sonucu değiştirmediği için girdi özetine girmez, kayıtlardan silinir.
     credentials: dict[str, str] = field(default_factory=dict, repr=False)
@@ -60,8 +67,8 @@ def program_version(image_id: str, argv: tuple[str, ...], owner: str) -> str:
     """Ajanın imajda gerçekten çalıştığını, deney başlamadan, ağa kapalı bir kapta dener."""
     job = Job(image_id, argv, None, Bundle(), _VERSION_TIMEOUT_SECONDS, network=False)
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
-        with _container(job, owner) as container:
-            timed_out, _ = _start(container, job, out, err)
+        with container_for(job, owner) as container:
+            timed_out, _ = start(container, job, out, err)
             state = docker.state(container)
         out.seek(0)
         err.seek(0)
@@ -74,10 +81,10 @@ def program_version(image_id: str, argv: tuple[str, ...], owner: str) -> str:
 
 def run_job(job: Job, folder: Path, owner: str) -> Outcome:
     """Ajanı çalıştırır, çıktısını ve teslimini `folder` içine yazar, kabı siler."""
-    with _container(job, owner) as container:
+    with container_for(job, owner) as container:
         with _masked_log(folder / "stdout.log", job) as out:
             with _masked_log(folder / "stderr.log", job) as err:
-                timed_out, client_code = _start(container, job, out, err)
+                timed_out, client_code = start(container, job, out, err)
                 errors_last = _written_at(err) > _written_at(out)
         state = docker.state(container)
         delivery, skipped = _collect(container, folder / "delivery.tar", job.secrets)
@@ -105,7 +112,7 @@ def base_options(job: Job, label: str, net: str) -> list[str]:
         f"--user={AGENT_UID}:{AGENT_UID}",
         "--cap-drop=ALL",
         "--security-opt=no-new-privileges",
-        f"--workdir=/{WORKSPACE}",
+        f"--workdir=/{job.workdir}",
         f"--network={net}",
         f"--entrypoint={job.argv[0]}",
     ]
@@ -122,7 +129,7 @@ def fill(container: str, job: Job) -> None:
 
 
 @contextmanager
-def _container(job: Job, owner: str) -> Iterator[str]:
+def container_for(job: Job, owner: str) -> Iterator[str]:
     with network.guarded(owner) if job.network else nullcontext("none") as net:
         options = base_options(job, owner, net)
         if job.stdin is not None:
@@ -135,7 +142,7 @@ def _container(job: Job, owner: str) -> Iterator[str]:
             docker.remove(container)
 
 
-def _start(container: str, job: Job, out: IO[bytes], err: IO[bytes]) -> tuple[bool, int]:
+def start(container: str, job: Job, out: IO[bytes], err: IO[bytes]) -> tuple[bool, int]:
     if job.stdin is None:
         return docker.attach(container, None, out, err, job.timeout_seconds)
     with tempfile.TemporaryFile() as prompt:

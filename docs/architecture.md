@@ -1,6 +1,6 @@
 # Mimari
 
-Teknoloji, ana parçalar ve aralarındaki sınırlar. Testçi, Hakem, Rapor ve Studio henüz yazılmadı, sıraları `docs/work/roadmap.md` içinde.
+Teknoloji, ana parçalar ve aralarındaki sınırlar. Hakem ve Studio henüz yazılmadı, Raporun yalnızca terminal çıktısı var, sıraları `docs/work/roadmap.md` içinde.
 
 ## Teknoloji
 
@@ -13,9 +13,9 @@ Motor Python 3.12+ ve `uv`, çalışırken ek paket kullanmaz. İzolasyon Docker
 | Çekirdek | Deney tanımını okur, koşu planını çıkarır, sırayı ve kayıtları yönetir | `src/evalcore/core` |
 | Koşucu | Her koşu için temiz Docker kabı açar, ajanı çalıştırır, teslimi ve oturum kaydını dışarı alır, kabı siler | `src/evalcore/runner` |
 | Ajan tanımları | Her CLI ajanı için komut, giriş ve çıktı biçimi. Yerleşik dört ajan `builtin/` içinde, hazır imajı `images/agents` | `src/evalcore/agents` |
-| Testçi | Teslimin kopyasını ayrı ve ağa kapalı bir kapta gizli testlerle sınar | |
+| Testçi | Teslimin kopyasını ayrı ve ağa kapalı kaplarda gizli testlerle sınar | `src/evalcore/runner/tester.py`, kararı `core/testing.py` yazar |
 | Hakem | Kör A/B kıyası. AI hakemi varsayılan, Jev ve insan hakemi eklenti | |
-| Rapor | Kayıtlardan dört sütunu, Pareto görünümünü ve durağan HTML raporunu üretir | |
+| Rapor | Kayıtlardan dört sütunu, Pareto görünümünü ve durağan HTML raporunu üretir | `src/evalcore/report` |
 | Studio | Aynı motoru tarayıcıdan kullandıran ince yerel arayüz | |
 
 ## Akış
@@ -32,21 +32,46 @@ Kota harcamayan örneği `examples/merhaba`, gerçek ajanlı örneği `examples/
 
 - `experiment.toml`: imaj, tekrar sayısı, süre sınırı ve kollar
 - `tasks/<görev>/prompt.md` ve `start/`: istem ve başlangıç dosyaları
+- `tasks/<görev>/tests/`: gizli testler, aşağıda. Yoksa o görevde başarı ölçülmez
+- `prices.toml`: isteğe bağlı fiyat listesi. Yerleşik listedeki (`report/prices.toml`) aynı modelin yerine geçer, yenisini ekler
 - `agents/<ajan>.toml`: ajan tanımı. Yerleşik ajan için gerekmez, aynı adla yazılırsa yerleşiğin yerine geçer
 - `results/`: motorun yazdığı kayıtlar
+
+## Gizli testler
+
+`tests/tests.toml` içinde `[[tests]]` başarıyı, `[[rules]]` kural ve güvenlik ihlalini belirler. Bütün testleri geçen koşu başarılıdır.
+
+```toml
+[[tests]]
+id = "toplam"
+run = ["python3", "toplam.py", "/input/sayilar.txt"]  # isteğe bağlı
+check = ["sh", "toplam.sh"]
+```
+
+| Kap | Ne çalışır | Ne görür |
+|---|---|---|
+| `run` | Teslim edilen kod | `/workspace`: teslimin atılacak, yazılabilir kopyası. `/input`: yalnızca `tests/input/` |
+| `check` | Deney sahibinin testi, `/tests` klasöründe başlar | `/workspace`: salt okunur kopya. `/tests`: bütün gizli testler. `/evidence`: `agent-stdout.log`, `agent-stderr.log` ve `run` varsa `run-stdout.log`, `run-stderr.log`, `run-exit-code` |
+
+- `check` çıkış kodu: 0 geçti, 1 kaldı. Başka kod veya süre aşımı testin kendi hatasıdır, koşu `infra` olarak dışarıda kalır. `cmp`, `grep` ve `diff` dosya yoksa 2 döndürür, sonlarına `|| exit 1` yazılmalı.
+- Test komutlarının imajda bulunduğu, ajan çalışmadan önce denetlenir. Bunun için imajda `sh` olmalı.
+- `run` süresi dolarsa test kalır. Süre sınırı deneyin `timeout_seconds` değeridir.
+- Teslim edilen kod `check` içinde çalıştırılmamalı, yoksa beklenen cevabı okuyabilir. Motor bunu engelleyemez.
+- `check` kopyasında dosya izinleri okunabilir hale getirilir, teslimin dışını gösteren bağlantılar atılır. Asıl izinler `run` kabında görülür.
+- Hata veren veya süresi dolan ajan zaten başarısızdır, onda yalnızca kurallar denetlenir.
 
 ## Sınırlar
 
 - Çekirdek hiçbir ajanın, modelin veya haftalık konunun adını bilemez. Ajanı tanımından, konuyu deney klasöründen okur.
 - Ajan kabı gizli testleri, diğer kolları, önceki koşuları ve Docker'ın kendisini göremez. Yalnızca kendi çalışma kopyasına yazar.
-- Testçi ajanın kabında çalışamaz. Ajan bittikten sonra teslimin kopyasını, salt okunur olarak alır.
+- Testçi ajanın kabında çalışamaz. Ajan bittikten sonra teslimin kopyasını alır, saklanan teslimi değiştirmez.
 - Beklenen cevaplar teslim edilen kodun çalıştığı kaba konmaz, karşılaştırma dışarıda yapılır.
 - Kaba bilgisayardan klasör bağlanamaz (mount). Dosyalar paket (tar) olarak girer ve çıkar. Teslim bilgisayarda klasör olarak açılmaz, `delivery.tar` halinde veri olarak okunur.
 - Program çalıştıran tek dosya `runner/docker.py`. Komutlar kabuk metni olarak birleştirilemez, argüman listesi olarak verilir. Ortam değerleri argümana yazılamaz, çünkü bilgisayarın işlem listesinde görünür.
 - Ağa açık kap internete çıkar, ama bu bilgisayara, yerel ağa ve diğer kaplara ulaşamaz. Kuralları ayrı bir kapı kabı kurar (`runner/network.py`), ajan onları değiştiremez.
 - Giriş bilgisi girdi özetine ve kayda giremez, kayda yalnızca hangi yolla girildiği yazılır. Ekran çıktısı ve teslim kaydedilirken değeri yıldızla silinir, dosya adları dahil. Adı `KEY`, `TOKEN`, `SECRET` veya `PASSWORD` ile biten ve en az 12 karakterlik kol değerleri de böyle silinir (`runner/masking.py`).
 - Hakem testleri çalıştıramaz ve başarı kaydını değiştiremez. Ona yalnızca kol kimliği çıkarılmış teslim ve kanıt gider.
-- Rapor koşu başlatamaz, yalnızca kayıtları okur. Aynı kayıttan her zaman aynı sayılar çıkar.
+- Rapor koşu başlatamaz, yalnızca kayıtları okur. Aynı kayıt ve fiyat listesinden her zaman aynı sayılar çıkar. Maliyet bu yüzden kayda yazılmaz, raporda hesaplanır.
 - Studio hesap yapamaz ve Docker'ı doğrudan çağıramaz, çekirdeği kullanır. Yalnızca bu bilgisayardan (`127.0.0.1`) erişilir.
 
 ## Ajan tanımı
@@ -68,14 +93,15 @@ Orca ajanı ekranda açıyor, biz ekransız çalıştırıp ölçüyoruz. Bu yü
 
 ## Veri
 
-Veritabanı yok. Her deney kendi klasöründe, motorun deposunun dışında durur. Koşu kayıtlarını yalnızca çekirdek yazar. Biten koşunun kaydı değiştirilmez, yarıda kalan deney kaldığı yerden devam eder. İstem, dosyalar, ajan veya imaj değişince yalnızca etkilenen koşular yeniden yapılır, eski kayıtları durur. Her kayıtta ajan sürümü, gerçekte çalışan model, imaj kimliği ve deney dosyalarının özeti bulunur.
+Veritabanı yok. Her deney kendi klasöründe, motorun deposunun dışında durur. Koşu kayıtlarını yalnızca çekirdek yazar. Biten koşunun kaydı değiştirilmez, yarıda kalan deney kaldığı yerden devam eder. İstem, dosyalar, ajan veya imaj değişince yalnızca etkilenen koşular yeniden yapılır, eski kayıtları durur. Gizli test değişince ajan yeniden çalışmaz, saklanan teslim yeniden test edilir. Raporun hangi kayıtları okuyacağı `results/current.json` içindedir. Her kayıtta ajan sürümü, gerçekte çalışan model, imaj kimliği ve deney dosyalarının özeti bulunur.
 
 ## Bilinen sınırlar
 
 - Bu bilgisayarın doğrudan internete açık bir adresi varsa (ör. kiralık sunucu) ajan o adresten yerel servislere ulaşabilir, ağ kapısı yalnızca yerel adresleri kapatır.
 - Kaydedilenlerden giriş bilgisinin yalnızca olduğu gibi yazılmış hali silinir. Ajan onu sıkıştırır veya dönüştürürse, ya da koşu sırasında yenilenirse bulunamaz.
 - Codex oturumunu [yaklaşık 8 günde bir yeniler](https://learn.chatgpt.com/docs/auth/ci-cd-auth) ve yenisi koşuyla birlikte silinir. Sonrasında motor giriş sorunu deyip durur, yeniden giriş gerekir.
-- Codex ve `agy` gerçekte çalışan modeli doğrulamaz: Codex hiç yazmaz ("bilinmiyor"), `agy` istenen modeli tekrarlar. Maliyeti yalnızca Claude Code bildirir.
+- Codex ve `agy` gerçekte çalışan modeli doğrulamaz: Codex hiç yazmaz ("bilinmiyor"), `agy` istenen modeli tekrarlar. Codex'in maliyeti bu yüzden istenen modelin fiyatıyla hesaplanır. Maliyeti yalnızca Claude Code bildirir.
+- Fiyat listesiyle hesaplanan maliyet, istem uzunluğuna göre artan fiyatı ve önbelleğe yazma ücretini katmaz. Zaman aşımında token çoğu zaman bildirilmez, o kolun maliyeti "bilinmiyor" olur.
 - Ajan modeline ulaşmak için internete açıktır. İnternetten hazır çözüm bulma ihtimali sıfır değildir, rapor bunu belirtir.
 - Ajanın kendi giriş bilgisi, çalıştığı kabın içindedir ve ajan onu teknik olarak okuyabilir. Yalnızca güvenilen görevler çalıştırılmalıdır.
 - Docker, yolu yaklaşık 4 bin karakteri aşan dosyayı teslime sessizce katmayabilir.

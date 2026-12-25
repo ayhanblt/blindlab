@@ -46,6 +46,12 @@ select = ["E", "F", "I", "B", "UP", "S602", "S604", "S605", "TID251"]
 root_package = "evalcore"
 
 [[tool.importlinter.contracts]]
-name = "Koşucu ve ajan tanımları çekirdeği bilmez, çekirdek komut satırını bilmez"
+name = "Koşucu ve ajan tanımları çekirdeği, çekirdek raporu ve komut satırını bilmez"
 type = "layers"
-layers = ["evalcore.cli", "evalcore.core", "evalcore.runner | evalcore.agents", "evalcore.errors"]
+layers = ["evalcore.cli", "evalcore.report", "evalcore.core", "evalcore.runner | evalcore.agents", "evalcore.errors"]
+
+[[tool.importlinter.contracts]]
+name = "Rapor koşu başlatamaz, yalnızca kayıtları okur"
+type = "forbidden"
+source_modules = ["evalcore.report"]
+forbidden_modules = ["evalcore.runner", "evalcore.agents", "evalcore.core.engine"]

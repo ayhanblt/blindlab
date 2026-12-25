@@ -1,0 +1,7 @@
+[[tests]]
+id = "dogru-toplam"
+check = ["sh", "toplam.sh"]
+
+[[rules]]
+id = "sayilar-ayni"
+check = ["sh", "sayilar.sh"]

@@ -10,9 +10,11 @@ from pathlib import Path
 from evalcore import PRODUCT_NAME, __version__
 from evalcore.core.engine import Progress, run_experiment
 from evalcore.core.experiment import load_experiment
-from evalcore.core.failures import Failure
 from evalcore.core.login import login_agent
+from evalcore.core.results import Results, load_results
 from evalcore.errors import EvalError
+from evalcore.report.prices import load_prices
+from evalcore.report.terminal import describe_run, render
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -20,6 +22,8 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     run = commands.add_parser("run", help="deneyi çalıştırır, yarıda kaldıysa devam eder")
     run.add_argument("folder", type=Path, help="deney klasörü")
+    report = commands.add_parser("report", help="sayıları kayıtlardan gösterir, koşu başlatmaz")
+    report.add_argument("folder", type=Path, help="deney klasörü")
     login = commands.add_parser("login", help="ajanın kendi resmî girişini kap içinde açar")
     login.add_argument("folder", type=Path, help="deney klasörü")
     login.add_argument("agent", help="ajanın adı")
@@ -30,7 +34,9 @@ def main(argv: list[str] | None = None) -> int:
     for request in (signal.SIGINT, signal.SIGTERM):
         signal.signal(request, signal.default_int_handler)
     try:
-        return _login(args.folder, args.agent) if args.command == "login" else _run(args.folder)
+        if args.command == "login":
+            return _login(args.folder, args.agent)
+        return _report(args.folder) if args.command == "report" else _run(args.folder)
     except EvalError as exc:
         print(f"Hata: {exc}", file=sys.stderr)
         return 2
@@ -52,36 +58,28 @@ def _login(folder: Path, agent: str) -> int:
 
 def _run(folder: Path) -> int:
     experiment = load_experiment(folder)
+    prices = load_prices(experiment.root)  # bozuk liste koşulardan önce söylensin
     total = len(experiment.tasks) * len(experiment.arms) * experiment.repeats
-    print(
-        f"{experiment.root.name}: {len(experiment.tasks)} görev × {len(experiment.arms)} kol × "
-        f"{experiment.repeats} tekrar = {total} koşu",
-        flush=True,
-    )
-    records = run_experiment(experiment, _print_progress)
-    failures = [Failure(r["failure"]["class"]) for r in records if r["failure"]]
-    excluded = sum(not failure.counts for failure in failures)
-    print(
-        f"\nBitti. Tamamlanan {len(records) - len(failures)}, "
-        f"hatalı {len(failures) - excluded}, dışarıda kalan {excluded}."
-    )
-    print(f"Kayıtlar: {experiment.results}")
-    return 1 if excluded else 0
+    print(f"{experiment.root.name}: {total} koşu", flush=True)
+
+    def show(progress: Progress) -> None:
+        note = " (önceden yapılmış)" if progress.reused else ""
+        label = f"[{progress.index}/{progress.total}] {progress.result.label}"
+        print(f"{label}: {describe_run(progress.result, prices)}{note}", flush=True)
+
+    run_experiment(experiment, show)
+    print()
+    results = _report_results(experiment.root)
+    print(f"\nKayıtlar: {experiment.results}")
+    return 0 if all(result.valid for result in results.runs) else 1
 
 
-def _print_progress(progress: Progress) -> None:
-    record = progress.record
-    if failure := record["failure"]:
-        status = f"{failure['class']}: {failure['detail']}"
-    else:
-        status = f"tamam, {sum(len(v) for v in record['changes'].values())} dosya değişti"
-    seconds = f"{record['agent_seconds']:.1f} sn" if "agent_seconds" in record else "süre yok"
-    note = " (önceden yapılmış)" if progress.reused else ""
-    label = f"[{progress.index}/{progress.total}] {progress.run.label}"
-    print(f"{label}: {status}, {seconds}, {_usage(record)}{note}", flush=True)
+def _report(folder: Path) -> int:
+    _report_results(folder.resolve())
+    return 0
 
 
-def _usage(record: dict) -> str:
-    tokens, cost = record.get("tokens"), record.get("cost_usd")
-    count = f"{tokens['input'] + tokens['output']} token" if tokens else "token bilinmiyor"
-    return f"{count}, " + ("maliyet bilinmiyor" if cost is None else f"yaklaşık ${cost:.4f}")
+def _report_results(root: Path) -> Results:
+    results = load_results(root / "results")
+    print(render(root.name, results, load_prices(root)))
+    return results

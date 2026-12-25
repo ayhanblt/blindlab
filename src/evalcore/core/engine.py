@@ -12,15 +12,21 @@ from evalcore import PRODUCT_NAME, __version__
 from evalcore.agents.outputs import Problem, Report, read_output
 from evalcore.core.access import Access, resolve_access
 from evalcore.core.experiment import Experiment
-from evalcore.core.failures import Failure
+from evalcore.core.failures import RETRIES, Failure
 from evalcore.core.plan import Run, plan_runs
-from evalcore.core.records import RunFolder, results_lock, write_record
+from evalcore.core.records import (
+    Attempts,
+    read_record,
+    results_lock,
+    write_current,
+    write_record,
+)
+from evalcore.core.results import Result, load_result
+from evalcore.core.testing import examine, tests_folder
 from evalcore.errors import DockerError, EvalError
-from evalcore.runner import docker, jobs, network
+from evalcore.runner import docker, jobs, network, tester
 from evalcore.runner.files import Bundle, changes
 from evalcore.runner.masking import mask_text
-
-RETRIES = 2
 
 
 @dataclass(frozen=True)
@@ -29,8 +35,7 @@ class Progress:
 
     index: int
     total: int
-    run: Run
-    record: dict
+    result: Result
     reused: bool
 
 
@@ -44,34 +49,79 @@ class _Setup:
 
 
 def run_experiment(experiment: Experiment, report: Callable[[Progress], None]) -> list[dict]:
-    """Eksik koşuları yapar, bitmiş olanları kayıttan alır. Her koşunun son kaydını döndürür."""
+    """Eksik koşuları ve testleri yapar. Her koşunun son ajan kaydını döndürür."""
     with results_lock(experiment.results):
-        image_id = docker.resolve_image(experiment.image)
-        owner = docker.owner_label(experiment.results)
-        docker.remove_leftovers(owner)
-        access = resolve_access(experiment)
-        agents = {arm.agent.name: arm.agent for arm in experiment.arms}
-        versions = {
-            name: jobs.program_version(image_id, agent.version, owner)
-            for name, agent in agents.items()
+        setup = _prepare(experiment)
+        runs = plan_runs(experiment)
+        current = {
+            "schema": 1,
+            "repeats": experiment.repeats,
+            "tasks": [task.id for task in experiment.tasks],
+            "arms": [arm.id for arm in experiment.arms],
+            "runs": [_entry(experiment, run, setup, _job(experiment, run, setup)) for run in runs],
         }
-        if any(agent.network for agent in agents.values()):
-            network.prepare()
-        setup = _Setup(experiment.image, image_id, versions, access, owner)
+        write_current(experiment.results, current)
 
         records = []
-        runs = plan_runs(experiment)
-        for index, run in enumerate(runs, start=1):
+        for index, run in enumerate(runs):
+            # Dosyalar deney sürerken değişmiş olabilir, özet koşudan hemen önce yeniden alınır.
             job = _job(experiment, run, setup)
-            digest = _input_digest(job)
-            folder = RunFolder(experiment.results, run, digest)
-            record = folder.valid_record()
-            reused = record is not None
-            if record is None:
-                record = _run_with_retries(run, job, digest, folder, setup)
-            records.append(record)
-            report(Progress(index, len(runs), run, record, reused))
+            entry = _entry(experiment, run, setup, job)
+            if entry != current["runs"][index]:
+                current["runs"][index] = entry
+                write_current(experiment.results, current)
+            attempts = Attempts(experiment.results / entry["folder"])
+            attempt = attempts.finished()
+            reused = attempt is not None
+            if attempt is None:
+                attempt = _run_with_retries(run, job, attempts, setup)
+            if run.task.tests and attempts.finished():
+                bench = tester.Bench(
+                    image_id=setup.image_id,
+                    owner=setup.owner,
+                    timeout_seconds=experiment.timeout_seconds,
+                    tests=run.task.tests.folder,
+                    attempt=attempt,
+                )
+                examine(run.task.tests, entry["tests"]["folder"], bench)
+            records.append(read_record(attempt))
+            result = load_result(experiment.results, entry)
+            report(Progress(index + 1, len(runs), result, reused))
         return records
+
+
+def _prepare(experiment: Experiment) -> _Setup:
+    """Eksik imaj, giriş, ajan veya test programı hiçbir koşu başlamadan söylenir."""
+    image_id = docker.resolve_image(experiment.image)
+    owner = docker.owner_label(experiment.results)
+    docker.remove_leftovers(owner)
+    access = resolve_access(experiment)
+    checks = [check for task in experiment.tasks if task.tests for check in task.tests.checks]
+    tester.require_programs(image_id, checks, owner)
+    agents = {arm.agent.name: arm.agent for arm in experiment.arms}
+    versions = {
+        name: jobs.program_version(image_id, agent.version, owner) for name, agent in agents.items()
+    }
+    if any(agent.network for agent in agents.values()):
+        network.prepare()
+    return _Setup(experiment.image, image_id, versions, access, owner)
+
+
+def _entry(experiment: Experiment, run: Run, setup: _Setup, job: jobs.Job) -> dict:
+    """Koşunun current.json içindeki yeri: sonucu hangi klasörde, hangi testlerle ölçülüyor."""
+    tests = run.task.tests
+    return {
+        "task": run.task.id,
+        "arm": run.arm.id,
+        "repeat": run.repeat,
+        "folder": f"{run.task.id}/{run.arm.id}/r{run.repeat:02d}-{_input_digest(job)[:12]}",
+        "tests": tests
+        and {
+            "folder": tests_folder(tests, setup.image_id, experiment.timeout_seconds),
+            "tests": tests.ids(rule=False),
+            "rules": tests.ids(rule=True),
+        },
+    }
 
 
 def _job(experiment: Experiment, run: Run, setup: _Setup) -> jobs.Job:
@@ -105,17 +155,15 @@ def _input_digest(job: jobs.Job) -> str:
     return hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
 
 
-def _run_with_retries(
-    run: Run, job: jobs.Job, digest: str, folder: RunFolder, setup: _Setup
-) -> dict:
+def _run_with_retries(run: Run, job: jobs.Job, attempts: Attempts, setup: _Setup) -> Path:
     """Yalnızca Docker'ın ve sağlayıcının geçici hatasını yeniden dener. Her kayıt kalır.
 
     Bilgisayardaki dosya hatası (ör. dolu disk) kendiliğinden geçmez, ajanı boşuna
     çalıştırmamak için yeniden denenmez. Kota ve giriş sorunu bütün deneyi durdurur.
     """
     for left in range(RETRIES, -1, -1):
-        attempt = folder.new_attempt()
-        record = _describe(run, job, digest, attempt, setup)
+        attempt = attempts.new_attempt()
+        record = _describe(run, job, attempt, setup)
         try:
             outcome = jobs.run_job(job, attempt, setup.owner)
             report = _read_report(run, attempt, outcome.errors_last)
@@ -140,7 +188,7 @@ def _run_with_retries(
                 f"{run.label}: {failure['detail']}\n"
                 "Deney durdu. Sorun çözülünce aynı komutla kaldığı yerden devam eder."
             )
-    return record
+    return attempt
 
 
 def _read_report(run: Run, attempt: Path, errors_last: bool) -> Report:
@@ -149,7 +197,7 @@ def _read_report(run: Run, attempt: Path, errors_last: bool) -> Report:
         return read_output(run.arm.agent.output, lines, errors)
 
 
-def _describe(run: Run, job: jobs.Job, digest: str, attempt: Path, setup: _Setup) -> dict:
+def _describe(run: Run, job: jobs.Job, attempt: Path, setup: _Setup) -> dict:
     agent = run.arm.agent
     return {
         "schema": 1,
@@ -158,7 +206,7 @@ def _describe(run: Run, job: jobs.Job, digest: str, attempt: Path, setup: _Setup
         "arm": run.arm.id,
         "repeat": run.repeat,
         "attempt": int(attempt.name.removeprefix("attempt-")),
-        "input_digest": digest,
+        "input_digest": _input_digest(job),
         "agent": {"name": agent.name, "version": setup.versions[agent.name]},
         "access": setup.access[run.arm.id].source,
         "requested_model": run.arm.model,

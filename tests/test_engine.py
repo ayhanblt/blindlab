@@ -7,8 +7,9 @@ import pytest
 from evalcore.core.engine import run_experiment
 from evalcore.core.experiment import load_experiment
 from evalcore.core.records import results_lock, write_record
+from evalcore.core.results import load_results
 from evalcore.errors import DockerError, DockerUnavailable, EvalError
-from evalcore.runner import docker, jobs
+from evalcore.runner import docker, jobs, tester
 
 
 def _outcome(**changes):
@@ -205,9 +206,11 @@ def test_changing_the_credential_does_not_repeat_finished_runs(ready, runner, mo
     assert runner.calls == 1 and record["access"] == "SAHTE_ANAHTAR"
 
 
-def test_only_changed_inputs_run_again(ready, runner):
+def test_only_changed_inputs_run_again(ready, runner, monkeypatch):
+    monkeypatch.setattr(tester, "require_programs", lambda *args: None)
+    monkeypatch.setattr(tester, "run_check", lambda *args: tester.Verdict(True))
     _run(ready)
-    ready.write("tasks/g1/tests/gizli.py", "gizli test ajanın girdisi değildir")
+    ready.hidden_tests(gizli="gizli test ajanın girdisi değildir")
     ready.experiment(repeats=2)
     _run(ready)
     assert runner.calls == 2
@@ -215,6 +218,25 @@ def test_only_changed_inputs_run_again(ready, runner):
     _run(ready)
     assert runner.calls == 4
     assert len(ready.attempts()) == 4
+
+
+def test_interrupted_testing_resumes_without_running_the_agent_again(ready, runner, monkeypatch):
+    monkeypatch.setattr(tester, "require_programs", lambda *args: None)
+    ready.hidden_tests(gizli="")
+
+    def stopped(*args):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(tester, "run_check", stopped)
+    with pytest.raises(KeyboardInterrupt):
+        _run(ready)
+    [result] = load_results(ready.results).runs
+    assert not result.done and result.passed is None
+
+    monkeypatch.setattr(tester, "run_check", lambda *args: tester.Verdict(True))
+    _run(ready)
+    [result] = load_results(ready.results).runs
+    assert result.passed is True and runner.calls == 1
 
 
 def test_environment_values_are_not_recorded(ready, runner):

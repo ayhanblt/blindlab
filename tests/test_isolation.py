@@ -34,7 +34,7 @@ def test_agent_sees_only_its_own_inputs(folder, monkeypatch):
         '[[arms]]\nid = "a"\nagent = "sahte"\n[[arms]]\nid = "b"\nagent = "bos"\nfiles = "arms/b"\n'
     )
     folder.task(acik="GORUNUR-dosya")
-    folder.write("tasks/g1/tests/gizli.py", "SIZINTI-gizli-test")
+    folder.hidden_tests(gizli="exit 0 # SIZINTI-gizli-test")
     folder.write("arms/b/kural.md", "SIZINTI-diger-kol")
     folder.write("results/g1/a/eski/not.txt", "SIZINTI-onceki-kosu")
     folder.agent("true", "bos")

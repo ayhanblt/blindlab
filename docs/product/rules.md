@@ -28,7 +28,9 @@ Tek bir karma puan (8/2 gibi) yoktur ve deney sahibi ağırlık ayarlayamaz. "ka
 | | Ortanca süre | Geçerli koşuların ajan süresi. Zaman aşımı, sınır süresiyle sayılır |
 | Şeffaflık | Pay, payda, tekrar | Her oranın yanında sayıları, görev ve tekrar sayısı, dışarıda kalan koşular ve nedenleri |
 
-Ölçülemeyen değer "bilinmiyor" yazılır, sıfır sayılmaz. Abonelikle yapılan koşuda gösterilen maliyet API karşılığı tahmindir ve öyle etiketlenir. Hakemin maliyeti ayrı gösterilir.
+Ölçülemeyen değer "bilinmiyor" yazılır, sıfır sayılmaz. Gösterilen her maliyet API karşılığı tahmindir ve öyle etiketlenir, Claude Code'un bildirdiği de [kendi belgesine göre tahmindir](https://code.claude.com/docs/en/agent-sdk/cost-tracking). Hakemin maliyeti ayrı gösterilir.
+
+Maliyet bildirmeyen ajanın maliyeti, kullanıcının da güncelleyebildiği sade bir fiyat listesinden hesaplanır. Listede olmayan modelde "bilinmiyor" yazar. Ayhan, 26 Aralık 2026: "evet önerindeki gibi uygun."
 
 ### Başarıyı kim belirler
 

@@ -2,16 +2,16 @@
 
 from __future__ import annotations
 
-import re
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from evalcore.agents.definition import Agent, find_agent, read_env
+from evalcore.core.fields import identifier, known, unique
+from evalcore.core.hidden_tests import HiddenTests, load_tests
 from evalcore.errors import EvalError
 
 DEFAULT_TIMEOUT_SECONDS = 900
-_ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 _EXPERIMENT_KEYS = {"image", "repeats", "timeout_seconds", "arms"}
 _ARM_KEYS = {"id", "agent", "model", "files", "prompt_before", "prompt_after", "env"}
 
@@ -21,6 +21,7 @@ class Task:
     id: str
     prompt: str
     start: Path | None
+    tests: HiddenTests | None = None
 
 
 @dataclass(frozen=True)
@@ -61,7 +62,7 @@ def load_experiment(root: Path) -> Experiment:
         raise EvalError(f"Deney klasöründe experiment.toml yok: {root}") from None
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
         raise EvalError(f"experiment.toml okunamadı: {exc}") from None
-    _known(data, _EXPERIMENT_KEYS, "experiment.toml")
+    known(data, _EXPERIMENT_KEYS, "experiment.toml")
 
     image = _text(data, "image", "experiment.toml", required=True)
     if image.startswith("-"):
@@ -70,7 +71,7 @@ def load_experiment(root: Path) -> Experiment:
     if not isinstance(raw_arms, list) or not raw_arms:
         raise EvalError("experiment.toml: en az bir [[arms]] gerekli")
     arms = tuple(_arm(raw, root) for raw in raw_arms)
-    _unique([arm.id for arm in arms], "kol")
+    unique([arm.id for arm in arms], "kol")
     return Experiment(
         root=root,
         image=image,
@@ -84,10 +85,10 @@ def load_experiment(root: Path) -> Experiment:
 def _arm(raw: object, root: Path) -> Arm:
     if not isinstance(raw, dict):
         raise EvalError("experiment.toml: 'arms' [[arms]] bölümlerinden oluşmalı")
-    arm_id = _identifier(raw.get("id"), "Kol kimliği")
+    arm_id = identifier(raw.get("id"), "Kol kimliği")
     where = f"Kol '{arm_id}'"
-    _known(raw, _ARM_KEYS, where)
-    agent = find_agent(root / "agents", _identifier(raw.get("agent"), f"{where} ajanı"))
+    known(raw, _ARM_KEYS, where)
+    agent = find_agent(root / "agents", identifier(raw.get("agent"), f"{where} ajanı"))
     model = _text(raw, "model", where) or None
     if agent.needs_model and not model:
         raise EvalError(f"{where}: '{agent.name}' ajanı 'model' istiyor")
@@ -112,7 +113,7 @@ def _tasks(root: Path) -> tuple[Task, ...]:
         raise EvalError(f"Deneyde görev yok: {base}")
     tasks = []
     for folder in folders:
-        task_id = _identifier(folder.name, "Görev klasörü adı")
+        task_id = identifier(folder.name, "Görev klasörü adı")
         try:
             prompt = (folder / "prompt.md").read_text(encoding="utf-8")
         except FileNotFoundError:
@@ -122,7 +123,9 @@ def _tasks(root: Path) -> tuple[Task, ...]:
         start = folder / "start"
         where = f"Görev '{task_id}'"
         start = _folder(root, f"tasks/{task_id}/start", where) if start.exists() else None
-        tasks.append(Task(task_id, prompt, start))
+        tests = folder / "tests"
+        tests = _folder(root, f"tasks/{task_id}/tests", where) if tests.exists() else None
+        tasks.append(Task(task_id, prompt, start, load_tests(tests, where) if tests else None))
     return tuple(tasks)
 
 
@@ -133,17 +136,6 @@ def _folder(root: Path, relative: str, where: str) -> Path:
     if not path.is_dir():
         raise EvalError(f"{where}: klasör bulunamadı: {relative}")
     return path
-
-
-def _identifier(value: object, what: str) -> str:
-    if not isinstance(value, str) or not _ID.fullmatch(value):
-        raise EvalError(f"{what} küçük harf, rakam, '-' ve '_' içerebilir: {value!r}")
-    return value
-
-
-def _known(data: dict, keys: set[str], where: str) -> None:
-    if unknown := sorted(set(data) - keys):
-        raise EvalError(f"{where}: bilinmeyen alan: {', '.join(unknown)}")
 
 
 def _text(data: dict, key: str, where: str, *, required: bool = False) -> str:
@@ -158,8 +150,3 @@ def _positive(data: dict, key: str, default: int) -> int:
     if type(value) is not int or value < 1:
         raise EvalError(f"experiment.toml: '{key}' 1 veya daha büyük bir tam sayı olmalı")
     return value
-
-
-def _unique(ids: list[str], what: str) -> None:
-    if repeated := sorted({i for i in ids if ids.count(i) > 1}):
-        raise EvalError(f"Aynı {what} kimliği birden çok kez kullanılmış: {', '.join(repeated)}")
