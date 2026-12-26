@@ -9,7 +9,7 @@ from evalcore.core.comparisons import Comparison, State
 from evalcore.core.results import Results
 from evalcore.report.prices import Prices
 from evalcore.report.summary import ArmSummary
-from evalcore.report.text import ESTIMATE, clean, details, dollars, pair, share
+from evalcore.report.text import ESTIMATE, clean, dollars, pair, share
 from evalcore.report.verdicts import Score, count_states, judge_cost, score
 
 
@@ -24,7 +24,7 @@ def announce(judge: dict) -> str:
             "Uyarı: Testi geçemeyen teslimler de hakeme gidecek (compare_failed)."
             " Bu, hakem maliyetini artırır."
         )
-    return "\n".join([*lines, *_bias(judge)])
+    return "\n".join([*lines, *bias(judge)])
 
 
 def rows(results: Results) -> list[tuple[str, Callable[[ArmSummary], str]]]:
@@ -40,47 +40,71 @@ def rows(results: Results) -> list[tuple[str, Callable[[ArmSummary], str]]]:
     return [("Hakem: kazanma oranı", rate), ("Hakem: kazanma/beraberlik/kaybetme", counts)]
 
 
-def render(results: Results, prices: Prices) -> str:
-    if not results.judge:
-        return ""
+def overview(results: Results, prices: Prices) -> list[str]:
+    """Hakemin adı, çiftlerin durumu ve maliyeti."""
     comparisons = results.comparisons
-    head = [f"Hakem: {_name(results.judge)}"]
-    head += [f"  {state.value}: {count}" for state, count in count_states(comparisons).items()]
-    head.append(f"  Hakem maliyeti: {_cost(comparisons, prices)}")
+    lines = [f"Hakem: {_name(results.judge)}"]
+    lines += [f"{state.value}: {count}" for state, count in count_states(comparisons).items()]
+    lines.append(f"Hakem maliyeti: {_cost(comparisons, prices)}")
     if results.judge["compare_failed"]:
-        head.append("  Testi geçemeyen teslimler de kıyaslandı (compare_failed).")
-    parts = [
-        "\n".join([*head, *_bias(results.judge)]),
-        details("Hakem, çift çift", _pairs(results)),
-        details("Hakem gerekçeleri", [describe(c) for c in comparisons if c.answers]),
-        details("Hakem karar veremedi", [describe(c) for c in comparisons if c.problems]),
-        details("Hakem görmedi", _unseen(comparisons)),
-    ]
-    return "\n\n".join(part for part in parts if part)
+        lines.append("Testi geçemeyen teslimler de kıyaslandı (compare_failed).")
+    return lines
 
 
-def describe(comparison: Comparison) -> str:
+def outcome(comparison: Comparison) -> tuple[str, list[str]]:
+    """Kıyasın sonucu ve gerekçeleri. Çelişkide iki yanıtın da gerekçesi verilir."""
     if comparison.state is not State.DECIDED:
-        reason = "; ".join(comparison.problems)
-        status = comparison.state.value + (f": {reason}" if reason else "")
-        return clean(f"{comparison.label}: {status}")
+        return comparison.state.value, comparison.problems
     first, second = comparison.arms
     if winner := comparison.winner:
         status = f"{winner} kazandı"
     else:
         status = "beraberlik" + (", iki sırada farklı yanıt" if comparison.contradictory else "")
     texts = [text for _, text in comparison.answers]
-    reasons = f"(A: {first}, B: {second}) {texts[0]}"
+    reasons = [f"(A: {first}, B: {second}) {texts[0]}"]
     if comparison.contradictory:
-        reasons += f" | (A: {second}, B: {first}) {texts[1]}"
-    return clean(f"{comparison.label}: {status}. {reasons}")
+        reasons.append(f"(A: {second}, B: {first}) {texts[1]}")
+    return status, reasons
+
+
+def describe(comparison: Comparison) -> str:
+    status, reasons = outcome(comparison)
+    if comparison.state is State.DECIDED:
+        return clean(f"{comparison.label}: {status}. {' | '.join(reasons)}")
+    reason = "; ".join(reasons)
+    return clean(f"{comparison.label}: {status}" + (f": {reason}" if reason else ""))
+
+
+def pairs(results: Results) -> list[str]:
+    """İkiden çok kolda toplam oran, kimin kiminle kıyaslandığını göstermez."""
+    if len(results.arms) < 3:
+        return []
+    lines = []
+    for arms in combinations(results.arms, 2):
+        between = score([c for c in results.comparisons if c.arms == arms], arms[0])
+        lines.append(f"{arms[0]} - {arms[1]}: {arms[0]} {_rate(between)}, {_counts(between)}")
+    return lines
+
+
+def undecided(results: Results) -> list[Comparison]:
+    return [comparison for comparison in results.comparisons if comparison.problems]
+
+
+def unseen(results: Results) -> list[str]:
+    found = {
+        f"{comparison.task} / {arm} / {comparison.repeat}: {item}": None
+        for comparison in results.comparisons
+        for arm, items in comparison.unseen.items()
+        for item in items
+    }
+    return list(found)
 
 
 def _name(judge: dict) -> str:
     return f"{judge['model']} ({judge['agent']})" if judge["model"] else judge["agent"]
 
 
-def _bias(judge: dict) -> list[str]:
+def bias(judge: dict) -> list[str]:
     if not (arms := judge["related_arms"]):
         return []
     family = f" ({judge['family']})" if judge["family"] else ""
@@ -97,27 +121,6 @@ def _cost(comparisons: tuple[Comparison, ...], prices: Prices) -> str:
     if cost.total is None:
         return f"bilinmiyor ({pair(cost.known)} çağrıda biliniyor)"
     return f"{dollars(cost.total)}, {cost.known.whole} çağrı ({ESTIMATE}, ajan maliyetinden ayrı)"
-
-
-def _pairs(results: Results) -> list[str]:
-    """İkiden çok kolda toplam oran, kimin kiminle kıyaslandığını göstermez."""
-    if len(results.arms) < 3:
-        return []
-    lines = []
-    for arms in combinations(results.arms, 2):
-        between = score([c for c in results.comparisons if c.arms == arms], arms[0])
-        lines.append(f"{arms[0]} - {arms[1]}: {arms[0]} {_rate(between)}, {_counts(between)}")
-    return lines
-
-
-def _unseen(comparisons: tuple[Comparison, ...]) -> list[str]:
-    found = {
-        f"{comparison.task} / {arm} / {comparison.repeat}: {item}": None
-        for comparison in comparisons
-        for arm, items in comparison.unseen.items()
-        for item in items
-    }
-    return list(found)
 
 
 def _rate(found: Score) -> str:

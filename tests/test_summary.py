@@ -9,25 +9,8 @@ from evalcore.errors import EvalError
 from evalcore.report.prices import Price, load_prices, run_cost
 from evalcore.report.summary import Ratio, summarize
 from evalcore.report.terminal import render
-
-LIMIT = 60
-OK, WRONG, BROKEN = (
-    {"passed": True, "detail": ""},
-    {"passed": False, "detail": "yanlış"},
-    {"passed": None, "detail": "test hata verdi"},
-)
-
-
-def _run(task, repeat, *, arm="a", failure=None, test=OK, rule=OK, seconds=1.0, cost=None):
-    record = {
-        "failure": failure and {"class": failure, "detail": "neden"},
-        "agent_seconds": seconds,
-        "timeout_seconds": LIMIT,
-        "cost_usd": cost,
-    }
-    excluded = failure in ("infra", "provider")
-    verdicts = None if excluded else {"kural": rule} | ({} if failure else {"test": test})
-    return Result(task, arm, repeat, record, ("test",), ("kural",), verdicts)
+from fake_runs import BROKEN, OK, WRONG
+from fake_runs import run as _run
 
 
 def _summary(*runs, repeats=2):

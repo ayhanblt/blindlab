@@ -15,7 +15,7 @@ from evalcore.core.judging import describe
 from evalcore.core.login import login_agent
 from evalcore.core.results import Results, load_results
 from evalcore.errors import EvalError
-from evalcore.report import judge
+from evalcore.report import judge, page
 from evalcore.report.prices import load_prices
 from evalcore.report.terminal import describe_run, render
 
@@ -25,7 +25,7 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     run = commands.add_parser("run", help="deneyi çalıştırır, yarıda kaldıysa devam eder")
     run.add_argument("folder", type=Path, help="deney klasörü")
-    report = commands.add_parser("report", help="sayıları kayıtlardan gösterir, koşu başlatmaz")
+    report = commands.add_parser("report", help="kayıtlardan raporu çıkarır, koşu başlatmaz")
     report.add_argument("folder", type=Path, help="deney klasörü")
     login = commands.add_parser("login", help="ajanın kendi resmî girişini kap içinde açar")
     login.add_argument("folder", type=Path, help="deney klasörü")
@@ -89,6 +89,8 @@ def _report(folder: Path) -> int:
 
 
 def _report_results(root: Path) -> Results:
-    results = load_results(root / "results")
-    print(render(root.name, results, load_prices(root)))
+    folder = root / "results"
+    results, prices = load_results(folder), load_prices(root)
+    print(render(root.name, results, prices))
+    print(f"\nHTML raporu: {page.save(folder, root.name, results, prices)}")
     return results

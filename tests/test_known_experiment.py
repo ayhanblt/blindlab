@@ -1,9 +1,10 @@
-"""Sonucu önceden bilinen deney baştan sona: beş hata sınıfı ve terminaldeki her sayı."""
+"""Sonucu önceden bilinen deney baştan sona: beş hata sınıfı, terminal ve HTML sayıları."""
 
 import pytest
 
 from evalcore.cli import main
 from evalcore.core.results import load_results
+from evalcore.report import page
 
 pytestmark = pytest.mark.docker
 
@@ -58,6 +59,12 @@ def test_five_failure_classes_and_every_number_in_the_terminal(folder, capsys):
     assert "Tutarlılık" not in shown and "API karşılığı tahmin" in shown
     assert "gecer / a / 1: geçti, 1 dosya değişti" in shown
     assert "kalir / a / 1: task: cevap: cevap 42 degil" in shown
+
+    # Paylaşılacak dosya da aynı sayıları taşır, deneyin bu bilgisayardaki yerini taşımaz.
+    html = (folder.results / page.FILE).read_text(encoding="utf-8")
+    for value in ("%25.0 <small>(1/4 koşu)", "$6.5600 <small>($6.5600 / 1)", "<td>4/6</td>"):
+        assert value in html
+    assert str(folder.root) not in html and str(folder.root) in shown
 
     # Rapor aynı kayıtlardan, koşu başlatmadan aynı sayıları verir.
     for _ in range(2):

@@ -31,8 +31,22 @@ class Cost:
     """Başarısı ölçülen geçerli koşuların maliyeti."""
 
     known: Ratio  # maliyeti bilinen koşu / ölçülen koşu
-    total: float | None  # tek koşununki bile bilinmiyorsa None
-    per_success: float | None
+    known_total: float | None  # bilinen koşuların toplamı. Eksik koşu varsa yalnızca alt sınırdır
+    successes: int
+
+    @property
+    def total(self) -> float | None:
+        """Tek koşununki bile bilinmiyorsa None."""
+        return self.known_total if self.known.part == self.known.whole else None
+
+    @property
+    def mean(self) -> float | None:
+        """Koşu başına ortalama."""
+        return None if self.total is None else self.total / self.known.whole
+
+    @property
+    def per_success(self) -> float | None:
+        return self.total / self.successes if self.total is not None and self.successes else None
 
 
 @dataclass(frozen=True)
@@ -99,12 +113,10 @@ def _successes(valid: list[Result]) -> Ratio:
 def _cost(measured: list[Result], prices: Prices) -> Cost:
     costs = [run_cost(run.record, prices) for run in measured]
     known = [cost for cost in costs if cost is not None]
-    total = math.fsum(known) if known and len(known) == len(costs) else None
-    successes = _successes(measured).part
     return Cost(
         known=Ratio(len(known), len(costs)),
-        total=total,
-        per_success=total / successes if total is not None and successes else None,
+        known_total=math.fsum(known) if known else None,
+        successes=_successes(measured).part,
     )
 
 

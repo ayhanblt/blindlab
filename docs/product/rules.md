@@ -34,7 +34,7 @@ Maliyet bildirmeyen ajanın maliyeti, kullanıcının da güncelleyebildiği sad
 
 Ayhan'ın 26 Aralık 2026'da onayladığı iki öneri ("tamam 2 konuda hem fikirim"):
 
-- Bir koşunun maliyeti bile bilinmiyorsa kolun maliyeti "bilinmiyor" çıkar. Bilinen koşuların toplamı alt sınır olarak 2c'de yanına eklenecek.
+- Bir koşunun maliyeti bile bilinmiyorsa kolun maliyeti "bilinmiyor" çıkar ve kol Pareto grafiğine girmez. Bilinen koşuların toplamı yanında alt sınır olarak yazar.
 - `pass@1` yanında güven aralığı v1'de gösterilmez, ham pay ve payda yeterlidir.
 
 ### Başarıyı kim belirler

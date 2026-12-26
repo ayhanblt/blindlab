@@ -9,7 +9,7 @@ Kodlama ajanlarının çalışma düzenlerini (kural, hook, hafıza, yöntem) ve
 
 - Kur: `uv sync` (Docker açık olmalı)
 - Örnek deney, kota harcamaz: `uv run evalcore run examples/merhaba`
-- Sayıları kayıtlardan yeniden göster, koşu başlatmaz: `uv run evalcore report examples/merhaba`
+- Raporu kayıtlardan yeniden çıkar, koşu başlatmaz: `uv run evalcore report examples/merhaba` (paylaşılacak dosya: `results/report.html`)
 - Gerçek ajanlar (kota harcar): `docker build --tag evalcore-agents images/agents`, girişler için `docs/architecture.md` "Giriş", sonra `uv run evalcore run examples/ajanlar`
 - Test: `scripts/test.sh` (izolasyon testleri gerçek Docker kabı açar)
 - Commit kontrolü: `node scripts/commit-check.mjs --staged` (commit sırasında kendisi çalışır, Docker testlerini çalıştırmaz)

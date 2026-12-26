@@ -1,4 +1,4 @@
-"""Terminaldeki sayı ve metinlerin ortak yazımı."""
+"""Rapordaki sayı ve metinlerin ortak yazımı."""
 
 from __future__ import annotations
 
@@ -10,7 +10,11 @@ ESTIMATE = "API karşılığı tahmin"
 
 
 def share(value: Fraction | None, counts: str) -> str:
-    return "hesaplanamaz" if value is None else f"%{float(value * 100):.1f} ({counts})"
+    return "hesaplanamaz" if value is None else f"{percent(value)} ({counts})"
+
+
+def percent(value: Fraction) -> str:
+    return f"%{float(value * 100):.1f}"
 
 
 def pair(ratio: Ratio) -> str:

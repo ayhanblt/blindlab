@@ -1,6 +1,6 @@
 # Mimari
 
-Teknoloji, ana parçalar ve aralarındaki sınırlar. Studio henüz yazılmadı, Raporun yalnızca terminal çıktısı var, sıraları `docs/work/roadmap.md` içinde.
+Teknoloji, ana parçalar ve aralarındaki sınırlar. Studio henüz yazılmadı, sırası `docs/work/roadmap.md` içinde.
 
 ## Teknoloji
 
@@ -15,7 +15,7 @@ Motor Python 3.12+ ve `uv`, çalışırken ek paket kullanmaz. İzolasyon Docker
 | Ajan tanımları | Her CLI ajanı için komut, giriş ve çıktı biçimi. Yerleşik dört ajan `builtin/` içinde, hazır imajı `images/agents` | `src/evalcore/agents` |
 | Testçi | Teslimin kopyasını ayrı ve ağa kapalı kaplarda gizli testlerle sınar | `src/evalcore/runner/tester.py`, kararı `core/testing.py` yazar |
 | Hakem | Kör A/B kıyası. AI hakemi varsayılan, Jev ve insan hakemi sonra eklenti olacak | `core/judging.py`, göreceği dosyaları `runner/materials.py` hazırlar, sayıları `report/verdicts.py` hesaplar |
-| Rapor | Kayıtlardan dört sütunu, Pareto görünümünü ve durağan HTML raporunu üretir | `src/evalcore/report` |
+| Rapor | Kayıtlardan dört sütunu ve Pareto görünümünü çıkarır. Terminal ve HTML aynı içeriği (`report/content.py`) yazar, sayıları ayrı hesaplamaz | `src/evalcore/report` |
 | Studio | Aynı motoru tarayıcıdan kullandıran ince yerel arayüz | |
 
 ## Akış
@@ -36,6 +36,7 @@ Kota harcamayan örneği `examples/merhaba`, gerçek ajanlı örneği `examples/
 - `prices.toml`: isteğe bağlı fiyat listesi. Yerleşik listedeki (`report/prices.toml`) aynı modelin yerine geçer, yenisini ekler
 - `agents/<ajan>.toml`: ajan tanımı. Yerleşik ajan için gerekmez, aynı adla yazılırsa yerleşiğin yerine geçer
 - `results/`: motorun yazdığı kayıtlar
+- `results/report.html`: paylaşılabilen rapor. `run` ve `report` her seferinde yeniden yazar
 
 ## Gizli testler
 
@@ -102,6 +103,7 @@ compare_failed = true      # testi geçemeyen teslimler de kıyaslanır, maliyet
 - Giriş bilgisi girdi özetine ve kayda giremez, kayda yalnızca hangi yolla girildiği yazılır. Ekran çıktısı ve teslim kaydedilirken değeri yıldızla silinir, dosya adları dahil. Adı `KEY`, `TOKEN`, `SECRET` veya `PASSWORD` ile biten ve en az 12 karakterlik kol değerleri de böyle silinir (`runner/masking.py`).
 - Hakem testleri çalıştıramaz ve başarı kaydını değiştiremez. Ona yalnızca kol kimliği çıkarılmış teslim ve kanıt gider.
 - Rapor koşu başlatamaz, yalnızca kayıtları okur. Aynı kayıt ve fiyat listesinden her zaman aynı sayılar çıkar. Maliyet bu yüzden kayda yazılmaz, raporda hesaplanır.
+- HTML raporu tek dosyadır: betik, dış adres ve bağlantı içeremez. Sayfaya giren her metin `report/page.py` içindeki `text` süzgecinden geçer: kişisel klasör yolu ve anahtara benzeyen değer silinir (`report/privacy.py`), HTML işaretleri yazıya çevrilir.
 - Studio hesap yapamaz ve Docker'ı doğrudan çağıramaz, çekirdeği kullanır. Yalnızca bu bilgisayardan (`127.0.0.1`) erişilir.
 
 ## Ajan tanımı
@@ -129,6 +131,7 @@ Veritabanı yok. Her deney kendi klasöründe, motorun deposunun dışında duru
 
 - Bu bilgisayarın doğrudan internete açık bir adresi varsa (ör. kiralık sunucu) ajan o adresten yerel servislere ulaşabilir, ağ kapısı yalnızca yerel adresleri kapatır.
 - Kaydedilenlerden giriş bilgisinin yalnızca olduğu gibi yazılmış hali silinir. Ajan onu sıkıştırır veya dönüştürürse, ya da koşu sırasında yenilenirse bulunamaz.
+- HTML raporundaki süzgeç biçime bakar: tanınan anahtar biçimlerini, `API_KEY=...` gibi yazımları ve ev klasörü yollarını siler. Hakem gerekçesinde veya hata mesajında geçen kişi adı, e-posta gibi bilgileri tanımaz. Tırnaksız yazılmış bir yol boşluklu adla bitiyorsa son kelimeleri (`/Users/ali/Yeni Proje` yazısında `Proje`), klasör adında iki nokta veya tırnak varsa yolun devamı kalabilir. Deneyin kendi klasörü bunun dışındadır. Paylaşmadan önce bu bölümlere göz atılmalı.
 - Codex oturumunu [yaklaşık 8 günde bir yeniler](https://learn.chatgpt.com/docs/auth/ci-cd-auth) ve yenisi koşuyla birlikte silinir. Sonrasında motor giriş sorunu deyip durur, yeniden giriş gerekir.
 - Codex ve `agy` gerçekte çalışan modeli doğrulamaz: Codex hiç yazmaz ("bilinmiyor"), `agy` istenen modeli tekrarlar. Codex'in maliyeti bu yüzden istenen modelin fiyatıyla hesaplanır. Maliyeti yalnızca Claude Code bildirir.
 - Fiyat listesiyle hesaplanan maliyet, istem uzunluğuna göre artan fiyatı ve önbelleğe yazma ücretini katmaz. Zaman aşımında token çoğu zaman bildirilmez, o kolun maliyeti "bilinmiyor" olur.

@@ -10,7 +10,8 @@ from evalcore.core.experiment import load_experiment
 from evalcore.core.judging import describe, read_answer
 from evalcore.core.results import Result, Results
 from evalcore.errors import EvalError
-from evalcore.report.judge import announce, render
+from evalcore.report.judge import announce
+from evalcore.report.terminal import render
 from evalcore.report.verdicts import count_states, judge_cost, score
 
 
@@ -192,7 +193,7 @@ def test_report_shows_reasons_unseen_evidence_and_the_warning():
         "family": "F",
         "related_arms": ["x"],
     }
-    text = render(Results(3, ("g",), ("x", "y"), (), judge, pairs), {})
+    text = render("deney", Results(3, ("g",), ("x", "y"), (), judge, pairs), {})
     assert "testten geçmediği için kıyaslanmadı: 1" in text
     assert "g / 1 / x - y: x kazandı. (A: x, B: y) A dedi" in text
     assert "g / 2 / x - y: beraberlik, iki sırada farklı yanıt. (A: x, B: y) A dedi | (A: y" in text
