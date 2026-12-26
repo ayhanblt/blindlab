@@ -8,6 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from evalcore.core.comparisons import Comparison, eligible, judged_state
 from evalcore.core.failures import Failure
 from evalcore.core.records import Attempts, read_current, read_record
 
@@ -82,16 +83,41 @@ class Results:
     tasks: tuple[str, ...]
     arms: tuple[str, ...]
     runs: tuple[Result, ...]
+    judge: dict | None = None  # None: hakem kapalı
+    comparisons: tuple[Comparison, ...] = ()
 
 
 def load_results(folder: Path) -> Results:
     current = read_current(folder)
+    runs = tuple(load_result(folder, entry) for entry in current["runs"])
+    judge = current.get("judge")
+    entries = current.get("comparisons", [])
     return Results(
         repeats=current["repeats"],
         tasks=tuple(current["tasks"]),
         arms=tuple(current["arms"]),
-        runs=tuple(load_result(folder, entry) for entry in current["runs"]),
+        runs=runs,
+        judge=judge,
+        comparisons=tuple(load_comparison(folder, entry, judge, runs) for entry in entries),
     )
+
+
+def load_comparison(folder: Path, entry: dict, judge: dict, runs: tuple[Result, ...]) -> Comparison:
+    """`entry`, current.json içindeki bir kıyastır."""
+    task, repeat, arms = entry["task"], entry["repeat"], tuple(entry["arms"])
+    found = {run.arm: run for run in runs if (run.task, run.repeat) == (task, repeat)}
+    state = eligible(found[arms[0]], found[arms[1]], judge["compare_failed"])
+    if state:
+        return Comparison(task, repeat, arms, state)
+    if not entry["folders"]:
+        return Comparison(task, repeat, arms, judged_state((None, None)))
+    attempts = [Attempts(folder / path, failures_final=False) for path in entry["folders"]]
+    asks = tuple((path := found.latest()) and read_record(path) for found in attempts)
+    records = [
+        record for found in attempts for path in found.all() if (record := read_record(path))
+    ]
+    calls = tuple(r for r in records if not r["failure"] or Failure(r["failure"]["class"]).counts)
+    return Comparison(task, repeat, arms, judged_state(asks), asks, calls)
 
 
 def load_result(folder: Path, entry: dict) -> Result:

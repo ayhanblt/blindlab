@@ -7,6 +7,7 @@ results/<görev>/<kol>/r01-<girdi özeti>/attempt-1/
     tests-<test özeti>/attempt-1/
         <test>/              testin çıktıları
         record.json          testlerin kararı
+results/_judge/               hakemin yanıtları, düzeni `core/judging.py` içinde
 results/current.json         son başlatılan deneyin koşuları ve klasörleri, rapor buradan okur
 
 Girdi özeti klasör adındadır: istem, dosyalar, ajan veya imaj değişince koşu yeniden yapılır,
@@ -45,10 +46,15 @@ def results_lock(results: Path) -> Iterator[None]:
 
 
 class Attempts:
-    """Bir koşunun veya bir teslimin testlerinin denemeleri."""
+    """Bir koşunun, bir teslimin testlerinin veya bir hakem sorusunun denemeleri.
 
-    def __init__(self, path: Path) -> None:
+    Kolun hatası onun sonucudur. Hakemin hatası sonuç değildir: `failures_final` False ise
+    karar vermeyen deneme bitmiş sayılmaz, deney yeniden başlatılınca bir daha sorulur.
+    """
+
+    def __init__(self, path: Path, *, failures_final: bool = True) -> None:
         self.path = path
+        self._failures_final = failures_final
 
     def all(self) -> list[Path]:
         if not self.path.is_dir():
@@ -61,7 +67,9 @@ class Attempts:
         for attempt in self.all():
             if record := read_record(attempt):
                 failure = record["failure"]
-                if failure is None or Failure(failure["class"]).counts:
+                if failure is None:
+                    return attempt
+                if self._failures_final and Failure(failure["class"]).counts:
                     return attempt
         return None
 

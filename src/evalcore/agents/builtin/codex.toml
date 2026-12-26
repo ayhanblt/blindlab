@@ -8,6 +8,14 @@ command = [
 ]
 version = ["codex", "--version"]
 output = "codex"
+provider = "OpenAI"
+# Hakemken kolun ayarlarına güvenmez ve internette arama yapmaz.
+judge = [
+    "codex", "exec", "--json", "--skip-git-repo-check", "--ephemeral", "--ignore-user-config",
+    "--ignore-rules", "--web-search", "disabled",
+    "--dangerously-bypass-approvals-and-sandbox", "--model", "{model}", "-",
+]
+media = ["png", "jpg", "jpeg", "gif", "webp"]
 login = ["codex", "login", "--device-auth"]
 
 [credentials]

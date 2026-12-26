@@ -1,0 +1,17 @@
+# Kota harcamayan sahte hakem: iki selam aynıysa beraberlik, değilse uzun olanı seçer.
+# Gerçek bir model kullanmak için experiment.toml içindeki [judge] bölümünü değiştir.
+command = [
+    "sh",
+    "-c",
+    '''
+cat > /dev/null
+a=$(wc -c < A/delivery/selam.txt)
+b=$(wc -c < B/delivery/selam.txt)
+kazanan=tie
+[ "$a" -gt "$b" ] && kazanan=A
+[ "$b" -gt "$a" ] && kazanan=B
+echo "{\"winner\": \"$kazanan\", \"reason\": \"A $a bayt, B $b bayt.\"}"
+''',
+]
+version = ["sh", "-c", "echo sahte-hakem 1"]
+network = false

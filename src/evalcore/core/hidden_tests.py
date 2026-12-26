@@ -1,6 +1,7 @@
 """Görevin gizli testlerini okur: tasks/<görev>/tests/tests.toml.
 
 [[tests]] başarıyı belirler, [[rules]] kural ve güvenlik ihlalini arar. İkisi ayrı sayılır.
+[[evidence]] hakeme gidecek ekran görüntüsü gibi kanıtları üretir.
 """
 
 from __future__ import annotations
@@ -13,13 +14,19 @@ from evalcore.agents.definition import read_argv
 from evalcore.core.fields import identifier, known, unique
 from evalcore.errors import EvalError
 from evalcore.runner.files import Bundle, Manifest
-from evalcore.runner.tester import Check
+from evalcore.runner.tester import Check, Evidence
 
 
 @dataclass(frozen=True)
 class HiddenTests:
     folder: Path
     checks: tuple[Check, ...]
+    evidence: tuple[Evidence, ...] = ()
+
+    @property
+    def commands(self) -> list[tuple[str, ...]]:
+        steps = (*self.checks, *self.evidence)
+        return [step.run for step in steps if step.run] + [check.check for check in self.checks]
 
     @property
     def manifest(self) -> Manifest:
@@ -37,14 +44,15 @@ def load_tests(folder: Path, where: str) -> HiddenTests:
         raise EvalError(f"{where}: tests klasöründe tests.toml yok") from None
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
         raise EvalError(f"{where}: tests.toml okunamadı: {exc}") from None
-    known(data, {"tests", "rules"}, f"{where}, tests.toml")
+    known(data, {"tests", "rules", "evidence"}, f"{where}, tests.toml")
     checks = tuple(
         _check(raw, key == "rules", where) for key in ("tests", "rules") for raw in _list(data, key)
     )
-    if not checks:
+    evidence = tuple(_evidence(raw, where) for raw in _list(data, "evidence"))
+    if not checks and not evidence:
         raise EvalError(f"{where}: tests.toml içinde en az bir [[tests]] veya [[rules]] gerekli")
-    unique([check.id for check in checks], "test")
-    return HiddenTests(folder, checks)
+    unique([step.id for step in (*checks, *evidence)], "test")
+    return HiddenTests(folder, checks, evidence)
 
 
 def _list(data: dict, key: str) -> list[dict]:
@@ -52,6 +60,13 @@ def _list(data: dict, key: str) -> list[dict]:
     if not isinstance(value, list) or not all(isinstance(raw, dict) for raw in value):
         raise EvalError(f"tests.toml: '{key}' [[{key}]] bölümlerinden oluşmalı")
     return value
+
+
+def _evidence(raw: dict, where: str) -> Evidence:
+    step_id = identifier(raw.get("id"), f"{where}: kanıt kimliği")
+    where = f"{where}, kanıt '{step_id}'"
+    known(raw, {"id", "run"}, where)
+    return Evidence(step_id, read_argv(raw, "run", where))
 
 
 def _check(raw: dict, rule: bool, where: str) -> Check:

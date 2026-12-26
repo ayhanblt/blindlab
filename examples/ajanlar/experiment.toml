@@ -23,3 +23,10 @@ model = "gemini-4-hydrogen-low"
 id = "gemini"
 agent = "gemini"
 model = "gemini-3.8-flash"
+
+# Hakem bütün ikilileri iki kez kıyaslar: dört kolda 6 kıyas, 12 çağrı. Hangi aileden seçilirse
+# seçilsin kollardan biriyle akraba olur, motor bunu uyarır.
+# Kapatmak için bu bölümü sil, dosyanın başına `judge = false` yaz.
+[judge]
+agent = "claude"
+model = "claude-opus-5-6"

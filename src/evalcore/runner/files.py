@@ -84,9 +84,12 @@ def add_path(tar: tarfile.TarFile, name: str, path: Path, uid: int) -> None:
 
 
 def store_delivery(
-    source: IO[bytes], target: IO[bytes], secrets: tuple[bytes, ...] = ()
+    source: IO[bytes], target: IO[bytes], secrets: tuple[bytes, ...] = (), root: str = WORKSPACE
 ) -> tuple[Manifest, list[str]]:
-    """Kaptan gelen paketi süzerek saklar. Dosya özetlerini ve atlanan girdileri döndürür."""
+    """Kaptan gelen `root` klasörünü süzerek saklar. Paketteki adlar hep `workspace` ile başlar.
+
+    Dosya özetlerini ve atlanan girdileri döndürür.
+    """
     manifest: Manifest = {}
     skipped: list[str] = []
     with (
@@ -95,6 +98,15 @@ def store_delivery(
     ):
         for entry in incoming:
             _mask_names(entry, secrets)
+            if root != WORKSPACE:
+                entry = entry.replace(
+                    name=WORKSPACE + entry.name.removeprefix(root),
+                    linkname=WORKSPACE + entry.linkname.removeprefix(root)
+                    if entry.islnk()
+                    else entry.linkname,
+                )
+                for key in ("path", "linkpath"):
+                    entry.pax_headers.pop(key, None)
             name = entry.name.removeprefix(WORKSPACE).lstrip("/")
             if not name:
                 continue

@@ -8,11 +8,14 @@ import sys
 from pathlib import Path
 
 from evalcore import PRODUCT_NAME, __version__
+from evalcore.core.comparisons import Comparison, State
 from evalcore.core.engine import Progress, run_experiment
 from evalcore.core.experiment import load_experiment
+from evalcore.core.judging import describe
 from evalcore.core.login import login_agent
 from evalcore.core.results import Results, load_results
 from evalcore.errors import EvalError
+from evalcore.report import judge
 from evalcore.report.prices import load_prices
 from evalcore.report.terminal import describe_run, render
 
@@ -61,17 +64,23 @@ def _run(folder: Path) -> int:
     prices = load_prices(experiment.root)  # bozuk liste koşulardan önce söylensin
     total = len(experiment.tasks) * len(experiment.arms) * experiment.repeats
     print(f"{experiment.root.name}: {total} koşu", flush=True)
+    if chosen := describe(experiment):
+        print(judge.announce(chosen), flush=True)
 
     def show(progress: Progress) -> None:
         note = " (önceden yapılmış)" if progress.reused else ""
-        label = f"[{progress.index}/{progress.total}] {progress.result.label}"
-        print(f"{label}: {describe_run(progress.result, prices)}{note}", flush=True)
+        place, result = f"[{progress.index}/{progress.total}]", progress.result
+        if isinstance(result, Comparison):
+            print(f"{place} hakem: {judge.describe(result)}{note}", flush=True)
+        else:
+            print(f"{place} {result.label}: {describe_run(result, prices)}{note}", flush=True)
 
     run_experiment(experiment, show)
     print()
     results = _report_results(experiment.root)
     print(f"\nKayıtlar: {experiment.results}")
-    return 0 if all(result.valid for result in results.runs) else 1
+    undecided = any(comparison.state is State.UNDECIDED for comparison in results.comparisons)
+    return 1 if undecided or not all(result.valid for result in results.runs) else 0
 
 
 def _report(folder: Path) -> int:

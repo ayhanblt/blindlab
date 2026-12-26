@@ -17,11 +17,21 @@ from typing import IO
 from evalcore.errors import DockerError, EvalError
 from evalcore.runner import docker, jobs
 from evalcore.runner.deliveries import add_delivery
-from evalcore.runner.files import ROOT_UID, WORKSPACE, Bundle, add_folder, add_home, add_path
+from evalcore.runner.files import (
+    AGENT_UID,
+    ROOT_UID,
+    WORKSPACE,
+    Bundle,
+    add_folder,
+    add_home,
+    add_path,
+)
 
 INPUT = "input"
 TESTS = "tests"
 EVIDENCE = "evidence"
+OUTPUT = "output"
+FILES = "files.tar"
 _LOGS = ("stdout.log", "stderr.log")
 _FIND_MISSING = 'for name; do command -v "$name" >/dev/null || echo "$name"; done'
 
@@ -32,6 +42,14 @@ class Check:
     check: tuple[str, ...]
     run: tuple[str, ...] | None = None
     rule: bool = False  # başarı testi değil, kural ve güvenlik denetimi
+
+
+@dataclass(frozen=True)
+class Evidence:
+    """Hakeme gidecek kanıtı üreten adım. Kararı yoktur, başarıyı etkilemez."""
+
+    id: str
+    run: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -61,10 +79,9 @@ class _Package:
             self.fill(tar)
 
 
-def require_programs(image_id: str, checks: list[Check], owner: str) -> None:
+def require_programs(image_id: str, commands: list[tuple[str, ...]], owner: str) -> None:
     """Test komutunun adı yanlışsa bunu, ajan çalışıp kota harcamadan önce söyler."""
-    names = {c.check[0] for c in checks} | {c.run[0] for c in checks if c.run}
-    names = tuple(sorted(name for name in names if "/" not in name))
+    names = tuple(sorted({command[0] for command in commands if "/" not in command[0]}))
     if not names:
         return
     package = _Package(lambda tar: add_folder(tar, WORKSPACE, ROOT_UID))
@@ -108,15 +125,39 @@ def run_check(check: Check, bench: Bench, folder: Path) -> Verdict:
     return Verdict(None, f"test hata verdi (kod {code}): {_last_line(log)}")
 
 
-def _run_delivered_code(argv: tuple[str, ...], bench: Bench, folder: Path) -> int | None:
+def collect_evidence(evidence: Evidence, bench: Bench, folder: Path) -> dict:
+    """Ekran çıktısını ve kodun `/output` içine yazdığı dosyaları `folder` içinde saklar."""
+    folder.mkdir()
+    files: dict[str, str] = {}
+    skipped: list[str] = []
+
+    def keep(container: str) -> None:
+        kept, left_out = jobs.collect(container, OUTPUT, folder / FILES)
+        files.update(kept)
+        skipped.extend(left_out)
+
+    code = _run_delivered_code(evidence.run, bench, folder, keep)
+    detail = ""
+    if code is None:
+        detail = f"teslim edilen kod {bench.timeout_seconds} saniyede bitmedi"
+    elif code and not files:
+        detail = f"dosya üretilmedi (kod {code})"
+    return {"files": files, "skipped": skipped, "detail": detail}
+
+
+def _run_delivered_code(
+    argv: tuple[str, ...], bench: Bench, folder: Path, keep: Callable[[str], None] | None = None
+) -> int | None:
     def fill(tar: tarfile.TarFile) -> None:
         add_delivery(tar, bench.attempt / "delivery.tar", read_only=False)
         inputs = bench.tests / INPUT
         Bundle(inputs if inputs.is_dir() else None).add_to(tar, INPUT, ROOT_UID)
+        if keep:
+            add_folder(tar, OUTPUT, AGENT_UID)
 
     job = _job(bench, argv, _Package(fill), WORKSPACE)
     with (folder / "stdout.log").open("wb") as out, (folder / "stderr.log").open("wb") as err:
-        return _execute(job, bench.owner, out, err)
+        return _execute(job, bench.owner, out, err, keep)
 
 
 def _job(bench: Bench, argv: tuple[str, ...], package: _Package, workdir: str) -> jobs.Job:
@@ -131,11 +172,19 @@ def _job(bench: Bench, argv: tuple[str, ...], package: _Package, workdir: str) -
     )
 
 
-def _execute(job: jobs.Job, owner: str, out: IO[bytes], err: IO[bytes]) -> int | None:
-    """Çıkış kodu, süre dolduysa None."""
+def _execute(
+    job: jobs.Job,
+    owner: str,
+    out: IO[bytes],
+    err: IO[bytes],
+    keep: Callable[[str], None] | None = None,
+) -> int | None:
+    """Çıkış kodu, süre dolduysa None. `keep`, silinmeden önce kaptan dosya alır."""
     with jobs.container_for(job, owner) as container:
         timed_out, client_code = jobs.start(container, job, out, err)
         code = docker.state(container)["ExitCode"]
+        if keep:
+            keep(container)
     if timed_out:
         return None
     if client_code != code:

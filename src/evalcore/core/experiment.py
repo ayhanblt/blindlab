@@ -6,14 +6,15 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from evalcore.agents.definition import Agent, find_agent, read_env
+from evalcore.agents.definition import DEFAULT_JUDGE, Agent, find_agent, read_env
 from evalcore.core.fields import identifier, known, unique
 from evalcore.core.hidden_tests import HiddenTests, load_tests
 from evalcore.errors import EvalError
 
 DEFAULT_TIMEOUT_SECONDS = 900
-_EXPERIMENT_KEYS = {"image", "repeats", "timeout_seconds", "arms"}
+_EXPERIMENT_KEYS = {"image", "repeats", "timeout_seconds", "arms", "judge"}
 _ARM_KEYS = {"id", "agent", "model", "files", "prompt_before", "prompt_after", "env"}
+_JUDGE_KEYS = {"agent", "model", "image", "compare_failed"}
 
 
 @dataclass(frozen=True)
@@ -40,6 +41,14 @@ class Arm:
 
 
 @dataclass(frozen=True)
+class Judge:
+    agent: Agent
+    model: str | None
+    image: str
+    compare_failed: bool = False  # testi geçemeyen teslimler de kıyaslanır
+
+
+@dataclass(frozen=True)
 class Experiment:
     root: Path
     image: str
@@ -47,6 +56,7 @@ class Experiment:
     timeout_seconds: int
     arms: tuple[Arm, ...]
     tasks: tuple[Task, ...]
+    judge: Judge | None = None  # kapalıysa veya tek kol varsa None
 
     @property
     def results(self) -> Path:
@@ -79,6 +89,7 @@ def load_experiment(root: Path) -> Experiment:
         timeout_seconds=_positive(data, "timeout_seconds", DEFAULT_TIMEOUT_SECONDS),
         arms=arms,
         tasks=_tasks(root),
+        judge=_judge(data.get("judge", {}), root, image) if len(arms) > 1 else None,
     )
 
 
@@ -88,12 +99,7 @@ def _arm(raw: object, root: Path) -> Arm:
     arm_id = identifier(raw.get("id"), "Kol kimliği")
     where = f"Kol '{arm_id}'"
     known(raw, _ARM_KEYS, where)
-    agent = find_agent(root / "agents", identifier(raw.get("agent"), f"{where} ajanı"))
-    model = _text(raw, "model", where) or None
-    if agent.needs_model and not model:
-        raise EvalError(f"{where}: '{agent.name}' ajanı 'model' istiyor")
-    if model and not agent.needs_model:
-        raise EvalError(f"{where}: '{agent.name}' ajanının komutunda {{model}} yok, seçim etkisiz")
+    agent, model = _agent(raw, root, where)
     files = _text(raw, "files", where)
     return Arm(
         id=arm_id,
@@ -104,6 +110,37 @@ def _arm(raw: object, root: Path) -> Arm:
         prompt_after=_text(raw, "prompt_after", where),
         env=agent.env | read_env(raw, "env", where),
     )
+
+
+def _agent(raw: dict, root: Path, where: str) -> tuple[Agent, str | None]:
+    agent = find_agent(root / "agents", identifier(raw.get("agent"), f"{where} ajanı"))
+    model = _text(raw, "model", where) or None
+    if agent.needs_model and not model:
+        raise EvalError(f"{where}: '{agent.name}' ajanı 'model' istiyor")
+    if model and not agent.needs_model:
+        raise EvalError(f"{where}: '{agent.name}' ajanının komutunda {{model}} yok, seçim etkisiz")
+    return agent, model
+
+
+def _judge(raw: object, root: Path, image: str) -> Judge | None:
+    """Yazılmamışsa varsayılan hakem çalışır, `judge = false` kapatır."""
+    if raw is False:
+        return None
+    if not isinstance(raw, dict):
+        raise EvalError("experiment.toml: 'judge' [judge] bölümü veya false olmalı")
+    known(raw, _JUDGE_KEYS, "[judge]")
+    name, model = DEFAULT_JUDGE
+    raw = {"agent": name} | raw
+    if raw["agent"] == name:
+        raw = {"model": model} | raw
+    agent, model = _agent(raw, root, "[judge]")
+    compare_failed = raw.get("compare_failed", False)
+    if not isinstance(compare_failed, bool):
+        raise EvalError("[judge]: 'compare_failed' true veya false olmalı")
+    image = _text(raw, "image", "[judge]") or image
+    if image.startswith("-"):
+        raise EvalError("[judge]: 'image' geçerli bir Docker imajı adı olmalı")
+    return Judge(agent.as_judge(), model, image, compare_failed)
 
 
 def _tasks(root: Path) -> tuple[Task, ...]:

@@ -32,11 +32,18 @@ Tek bir karma puan (8/2 gibi) yoktur ve deney sahibi ağırlık ayarlayamaz. "ka
 
 Maliyet bildirmeyen ajanın maliyeti, kullanıcının da güncelleyebildiği sade bir fiyat listesinden hesaplanır. Listede olmayan modelde "bilinmiyor" yazar. Ayhan, 26 Aralık 2026: "evet önerindeki gibi uygun."
 
+Ayhan'ın 26 Aralık 2026'da onayladığı iki öneri ("tamam 2 konuda hem fikirim"):
+
+- Bir koşunun maliyeti bile bilinmiyorsa kolun maliyeti "bilinmiyor" çıkar. Bilinen koşuların toplamı alt sınır olarak 2c'de yanına eklenecek.
+- `pass@1` yanında güven aralığı v1'de gösterilmez, ham pay ve payda yeterlidir.
+
 ### Başarıyı kim belirler
 
 - Başarıyı yalnızca kesin sonuç veren testler belirler. Testler ajanın göremediği ve değiştiremediği ayrı bir yerde çalışır. Hakem test sonucunu değiştiremez.
 - AI hakemi varsayılan olarak açıktır ve ilk sıradaki nitelik değerlendirmesidir. "ai hakemliği ilk sırada"
 - Hakem iki teslimi kör kıyaslar: kolun adını, modeli, maliyeti, süreyi ve test sonucunu görmez. Aynı çift iki sırayla sorulur, iki cevap çelişirse beraberlik sayılır.
+- Hakeme varsayılan olarak yalnızca iki teslimi de testi geçen çift gider. Kalanlar raporda "testten geçmediği için kıyaslanmadı" diye ayrı sayılır. Kullanıcı deney tanımında testi geçemeyen çiftleri de açabilir, maliyetin artacağı kendisine söylenir. Ayhan, 26 Aralık 2026: "alternatif bir seçenek olarak kalabilir kullanıcı planlarken bunu seçebilsin ancak maliyetin artacağını belirtelim."
+- Varsayılan hakem Claude Opus 5.6'dır ve değiştirilebilir. Hakem bir kolla aynı model ailesindense kullanıcı deney başlamadan ve raporda uyarılır. Ayhan, 26 Aralık 2026: "claude testinde claude hakem olursa bu taraflı bir test olur. benim tercihim her zaman üçüncü bir göz ama kullanıcının hangi modellerle test yapacağını bilemeyeceğimiz için default opus 5.6 ve değiştirilebilir olsun."
 - Hakeme log, ekran görüntüsü ve video gibi yerel kanıtlar da verilebilir. Hakemin okuyamadığı kanıt raporda "hakem görmedi" diye yazar.
 - Jev isteğe bağlı eklentidir, başlangıçta kapalıdır. Sonucu ayrı gösterilir. "jevi opsiyonel düşünmüştüm"
 - İnsan hakemi isteğe bağlıdır ve yalnızca kör A/B karşılaştırması yapar. Puan veya form doldurmaz. "insan hakeminde yalnızca A/B karşılaştırması tercih ederim"
@@ -92,6 +99,7 @@ Sütunları ve üç Calibra fikrini Ayhan seçti. Formül, payda ve beraberlik a
 - Vaka bankası. "vaka bankası oluştur [...] zorlayıcı geldi sanki bana"
 - Chrome eklentisi. "ilk etapta chrome eklentisine bence de gerek yok"
 - Bulutta deney çalıştırma, merkezi hesap ve veritabanı.
+- `pass@1` için güven aralığı.
 - 60 binlik sentetik simülasyonlar ve karmaşık istatistik sihirbazları.
 - Çekirdeğe gömülü haftalık konu kodu (SDD, hook gibi).
 - Çekirdeğe gömülü tarayıcı veya video aracı. Gerekirse deney kendi klasöründe getirir.
@@ -101,5 +109,3 @@ Sütunları ve üç Calibra fikrini Ayhan seçti. Formül, payda ve beraberlik a
 - **Ürün adı.** "isme daha var"
 - **Depo ve vitrin adresi:** Ayhan'ın ilk tercihi kişisel GitHub hesabı, kesinleşmedi. Yukarıdaki yönlendirme sorunu bu seçimi etkiler.
 - **GPT temizliğinin kapsamı:** `eval-core-minimal` dalının da temizlenip temizlenmeyeceği. Öneri: ona dokunmamak, temizliği yalnızca `main`'de yapmak.
-- **Hakem modeli ve kıyas kapsamı:** Hangi modelin varsayılan hakem olacağı ve testi geçemeyen teslimlerin de kıyaslanıp kıyaslanmayacağı.
-- **Belirsizlik aralığı:** NIST taslağı oranların yanında belirsizliğin de verilmesini öneriyor. Öneri: `pass@1` yanında tek bir güven aralığı göstermek, ayrı ayar veya sihirbaz eklememek.

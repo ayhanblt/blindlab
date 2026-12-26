@@ -40,6 +40,7 @@ class Report:
     waiting: Problem | None = None
     detail: str = ""
     cut: bool = False  # son satır yarım: çıktı kopmuş
+    text: str = ""  # ajanın son mesajı
 
 
 _QUOTA = re.compile(
@@ -133,6 +134,7 @@ def _claude(events: list[dict]) -> Report | None:
         models=tuple(sorted(usage)),
         problem=problem,
         detail=detail,
+        text=_text(result.get("result")),
     )
 
 
@@ -146,7 +148,12 @@ def _codex(events: list[dict]) -> Report | None:
         return None
     usage = _dict(done.get("usage"))
     total, cached = usage.get("input_tokens"), usage.get("cached_input_tokens")
-    return Report(tokens=_tokens(_minus(total, cached), cached, usage.get("output_tokens")))
+    items = [_dict(event.get("item")) for event in events if event.get("type") == "item.completed"]
+    message = _last(items, "type", "agent_message") or {}
+    return Report(
+        tokens=_tokens(_minus(total, cached), cached, usage.get("output_tokens")),
+        text=_text(message.get("text")),
+    )
 
 
 def _gemini(events: list[dict]) -> Report | None:
@@ -169,6 +176,11 @@ def _gemini(events: list[dict]) -> Report | None:
         models=tuple(sorted(used)),
         problem=problem,
         detail=detail,
+        text="".join(
+            _text(event.get("content"))
+            for event in events
+            if event.get("type") == "message" and event.get("role") == "assistant"
+        ),
     )
 
 
@@ -191,6 +203,7 @@ def _agy(events: list[dict]) -> Report | None:
         models=(model,) if used and isinstance(model, str) else (),
         problem=problem,
         detail=detail,
+        text=_text(result.get("response")),
     )
 
 
@@ -219,6 +232,10 @@ def _provider(message: object, status: object = None) -> tuple[Problem | None, s
 
 def _last(events: list[dict], key: str, value: str) -> dict | None:
     return next((event for event in reversed(events) if event.get(key) == value), None)
+
+
+def _text(value: object) -> str:
+    return value if isinstance(value, str) else ""
 
 
 def _dict(value: object) -> dict:

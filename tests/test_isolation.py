@@ -31,7 +31,9 @@ def _delivered(attempt, name):
 def test_agent_sees_only_its_own_inputs(folder, monkeypatch):
     monkeypatch.setenv("BILGISAYAR_SIRRI", "SIZINTI-ortam")
     folder.experiment(
-        '[[arms]]\nid = "a"\nagent = "sahte"\n[[arms]]\nid = "b"\nagent = "bos"\nfiles = "arms/b"\n'
+        '[[arms]]\nid = "a"\nagent = "sahte"\n'
+        '[[arms]]\nid = "b"\nagent = "bos"\nfiles = "arms/b"\n',
+        judge=False,
     )
     folder.task(acik="GORUNUR-dosya")
     folder.hidden_tests(gizli="exit 0 # SIZINTI-gizli-test")

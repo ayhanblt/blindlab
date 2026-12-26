@@ -1,6 +1,6 @@
 # Mimari
 
-Teknoloji, ana parçalar ve aralarındaki sınırlar. Hakem ve Studio henüz yazılmadı, Raporun yalnızca terminal çıktısı var, sıraları `docs/work/roadmap.md` içinde.
+Teknoloji, ana parçalar ve aralarındaki sınırlar. Studio henüz yazılmadı, Raporun yalnızca terminal çıktısı var, sıraları `docs/work/roadmap.md` içinde.
 
 ## Teknoloji
 
@@ -14,7 +14,7 @@ Motor Python 3.12+ ve `uv`, çalışırken ek paket kullanmaz. İzolasyon Docker
 | Koşucu | Her koşu için temiz Docker kabı açar, ajanı çalıştırır, teslimi ve oturum kaydını dışarı alır, kabı siler | `src/evalcore/runner` |
 | Ajan tanımları | Her CLI ajanı için komut, giriş ve çıktı biçimi. Yerleşik dört ajan `builtin/` içinde, hazır imajı `images/agents` | `src/evalcore/agents` |
 | Testçi | Teslimin kopyasını ayrı ve ağa kapalı kaplarda gizli testlerle sınar | `src/evalcore/runner/tester.py`, kararı `core/testing.py` yazar |
-| Hakem | Kör A/B kıyası. AI hakemi varsayılan, Jev ve insan hakemi eklenti | |
+| Hakem | Kör A/B kıyası. AI hakemi varsayılan, Jev ve insan hakemi sonra eklenti olacak | `core/judging.py`, göreceği dosyaları `runner/materials.py` hazırlar, sayıları `report/verdicts.py` hesaplar |
 | Rapor | Kayıtlardan dört sütunu, Pareto görünümünü ve durağan HTML raporunu üretir | `src/evalcore/report` |
 | Studio | Aynı motoru tarayıcıdan kullandıran ince yerel arayüz | |
 
@@ -24,13 +24,13 @@ Deney klasörü → Çekirdek (plan) → Koşucu + ajan → teslim ve kanıt →
 
 Deney klasöründe görevler, başlangıç dosyaları, gizli testler ve kollar durur. Bir kol yalnızca farkını tanımlar: eklenen dosyalar, istem metni, ortam değişkeni, ajan veya model. Hook, kural, hafıza ve yöntem deneylerinin hepsi bununla kurulur.
 
-**Görsel ve video kanıtı:** Ekran görüntüsünü veya videoyu deneyin kendi test adımı, bu bilgisayardaki kapta üretir ve kanıt klasörüne yazar. Hakem dosyayı buradan alır, web sitesi veya Chrome eklentisi araya girmez. Hakem bulutta çalışan bir modelse seçilen kanıtlar o modelin sağlayıcısına gider, Studio bunu çalıştırmadan önce gösterir.
+**Görsel ve video kanıtı:** Ekran görüntüsünü veya videoyu deneyin kendi `[[evidence]]` adımı, bu bilgisayardaki kapta üretir ve `/output` klasörüne yazar. Hakem dosyayı buradan alır, web sitesi veya Chrome eklentisi araya girmez. Hakem bulutta çalışan bir modelse teslimler ve kanıtlar o modelin sağlayıcısına gider, bu deney başlamadan söylenir.
 
 ## Deney klasörü
 
 Kota harcamayan örneği `examples/merhaba`, gerçek ajanlı örneği `examples/ajanlar`.
 
-- `experiment.toml`: imaj, tekrar sayısı, süre sınırı ve kollar
+- `experiment.toml`: imaj, tekrar sayısı, süre sınırı, kollar ve `[judge]` hakem ayarı
 - `tasks/<görev>/prompt.md` ve `start/`: istem ve başlangıç dosyaları
 - `tasks/<görev>/tests/`: gizli testler, aşağıda. Yoksa o görevde başarı ölçülmez
 - `prices.toml`: isteğe bağlı fiyat listesi. Yerleşik listedeki (`report/prices.toml`) aynı modelin yerine geçer, yenisini ekler
@@ -59,6 +59,36 @@ check = ["sh", "toplam.sh"]
 - Teslim edilen kod `check` içinde çalıştırılmamalı, yoksa beklenen cevabı okuyabilir. Motor bunu engelleyemez.
 - `check` kopyasında dosya izinleri okunabilir hale getirilir, teslimin dışını gösteren bağlantılar atılır. Asıl izinler `run` kabında görülür.
 - Hata veren veya süresi dolan ajan zaten başarısızdır, onda yalnızca kurallar denetlenir.
+
+### Hakem kanıtı
+
+`tests.toml` içindeki `[[evidence]]` adımı yalnızca hakeme kanıt üretir, başarıyı etkilemez:
+
+```toml
+[[evidence]]
+id = "ekran"
+run = ["sh", "/input/ekran.sh"]  # `run` kabında çalışır, ayrıca /output klasörüne yazar
+```
+
+Hakem adımın ekran çıktısını ve `/output` dosyalarını görür. Kolun kendi dosyaları bu kapta durur, adımın çıktısı ve dosya adları onları göstermemeli (ör. klasör listelemek). Bağlantı (symlink) kanıt sayılmaz, dosyanın kendisi yazılmalı. Ajanın kendi oturum kaydı hakeme gitmez, çünkü içinde model, maliyet ve süre yazar.
+
+## Hakem
+
+```toml
+[judge]                    # yazılmazsa: agent = "claude", model = "claude-opus-5-6"
+agent = "codex"
+model = "gpt-6-sol"
+image = "evalcore-agents"  # hakemin programı deneyin imajında yoksa
+compare_failed = true      # testi geçemeyen teslimler de kıyaslanır, maliyet artar
+```
+
+`judge = false` hakemi kapatır, bu satır ilk bölümden önce yazılır. Tek kollu deneyde hakem çalışmaz.
+
+- Hakem, ajan tanımlarındaki bir ajandır ve aynı izole kapta çalışır. Tanımdaki `judge` hakemken kullanılan komuttur, `media` metin dışında açabildiği dosyalar, `provider` model adından anlaşılmayan model ailesidir.
+- Aynı görev ve tekrardaki bütün kol ikilileri kıyaslanır. Her ikili iki çağrıdır.
+- Kapta `start`, `A/delivery`, `B/delivery` ve varsa `A/evidence`, `B/evidence` bulunur. Kolun eklediği dosyalar ve `.git` çıkarılır, dosya tarihleri aynılanır. Kolun değiştirdiği başlangıç dosyasına ajan dokunmadıysa hakem aslını görür. İstem, kolun ekleri olmadan verilir.
+- Hakemin göremediği kanıt ve ajanın değiştirdiği kol dosyaları raporda "Hakem görmedi" altında yazar.
+- Yanıtlar `results/_judge/` içinde saklanır, biten kıyas yeniden sorulmaz. Yanıtı okunamayan veya süresi dolan soru "hakem karar veremedi" sayılır, orana girmez ve deney yeniden başlatılınca bir daha sorulur.
 
 ## Sınırlar
 
@@ -105,7 +135,8 @@ Veritabanı yok. Her deney kendi klasöründe, motorun deposunun dışında duru
 - Ajan modeline ulaşmak için internete açıktır. İnternetten hazır çözüm bulma ihtimali sıfır değildir, rapor bunu belirtir.
 - Ajanın kendi giriş bilgisi, çalıştığı kabın içindedir ve ajan onu teknik olarak okuyabilir. Yalnızca güvenilen görevler çalıştırılmalıdır.
 - Docker, yolu yaklaşık 4 bin karakteri aşan dosyayı teslime sessizce katmayabilir.
-- Kol kimliği çıkarılsa da teslimin tarzı kolu ele verebilir, tam körlük garanti edilmez.
+- Kol kimliği çıkarılsa da teslimin tarzı kolu ele verebilir, tam körlük garanti edilmez. Ajan kolun bir dosyasını başka adla kopyalarsa veya kolun değiştirdiği başlangıç dosyasını düzenlerse kolun metni hakeme ulaşır.
+- Hakem olarak yalnızca Claude Code'un araçları okumayla sınırlandı ve teslimdeki `CLAUDE.md` dosyasını yönerge saymadığı denendi. Codex, `agy` ve Gemini CLI hakemken komut çalıştırabilir ve teslimdeki yönerge dosyalarını okuyabilir. Yine de kabın dışına çıkamaz ve kayıtları değiştiremezler.
 
 ## Eski motordan çıkan dersler
 

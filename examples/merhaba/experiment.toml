@@ -11,3 +11,11 @@ agent = "sahte"
 id = "kuralli"
 agent = "sahte"
 files = "arms/kuralli" # KURALLAR.md yalnızca bu kolda bulunur
+
+# Bu bölüm yazılmazsa hakem Claude Opus 5.6 olur ve kota harcar.
+# Kapatmak için bu bölümü sil, dosyanın başına `judge = false` yaz.
+[judge]
+agent = "sahte-hakem"
+# model = "..."          # ajanın çalıştıracağı model
+# image = "..."          # hakemin ajanı bu deneyin imajında yoksa
+# compare_failed = true  # testi geçemeyen teslimler de kıyaslanır, hakem maliyeti artar

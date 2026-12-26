@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 import tomllib
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from evalcore.agents.outputs import FORMATS
@@ -14,6 +14,10 @@ _ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _BUILTIN = Path(__file__).parent / "builtin"
 _PLACEHOLDER = re.compile(r"\{(prompt|model)\}")
 _KEYS = {"command", "version", "network", "output", "login", "env", "credentials"}
+_KEYS |= {"judge", "media", "provider"}
+DEFAULT_JUDGE = ("claude", "claude-opus-5-6")
+# Modelin adında geçen söz → ailesi. Bir ajan başka ailenin modelini de çalıştırabilir.
+_FAMILIES = {"claude": "Anthropic", "gpt": "OpenAI", "gemini": "Google"}
 
 
 @dataclass(frozen=True)
@@ -27,10 +31,21 @@ class Agent:
     env: dict[str, str] = field(default_factory=dict)
     # Ortam değişkeninin adı → kullanıcıya gösterilen açıklaması. Biri yeterlidir.
     credentials: dict[str, str] = field(default_factory=dict)
+    # Hakemken: komutu (yoksa `command`) ve metin dışında açabildiği dosya uzantıları.
+    judge: tuple[str, ...] | None = None
+    media: tuple[str, ...] = ()
+    provider: str | None = None  # model adından anlaşılmazsa ailesi
 
     @property
     def needs_model(self) -> bool:
         return any("{model}" in part for part in self.command)
+
+    def as_judge(self) -> Agent:
+        return replace(self, command=self.judge or self.command)
+
+    def family(self, model: str | None) -> str | None:
+        name = (model or "").lower()
+        return next((f for word, f in _FAMILIES.items() if word in name), self.provider)
 
     def invocation(self, prompt: str, model: str | None) -> tuple[tuple[str, ...], str | None]:
         """Argüman listesini ve stdin metnini döndürür.
@@ -65,6 +80,9 @@ def load_agent(path: Path) -> Agent:
     output = data.get("output")
     if output is not None and output not in FORMATS:
         raise EvalError(f"{path}: 'output' şunlardan biri olmalı: {', '.join(sorted(FORMATS))}")
+    provider = data.get("provider")
+    if provider is not None and not isinstance(provider, str):
+        raise EvalError(f"{path}: 'provider' metin olmalı")
     return Agent(
         name=path.stem,
         command=read_argv(data, "command", str(path)),
@@ -74,6 +92,9 @@ def load_agent(path: Path) -> Agent:
         login=read_argv(data, "login", str(path)) if "login" in data else None,
         env=read_env(data, "env", str(path)),
         credentials=read_env(data, "credentials", str(path)),
+        judge=read_argv(data, "judge", str(path)) if "judge" in data else None,
+        media=read_argv(data, "media", str(path)) if "media" in data else (),
+        provider=provider,
     )
 
 

@@ -38,6 +38,7 @@ class Job:
     timeout_seconds: int
     network: bool = True
     workdir: str = WORKSPACE
+    keep_delivery: bool = True
     env: dict[str, str] = field(default_factory=dict)
     # Giriş bilgisi. Sonucu değiştirmediği için girdi özetine girmez, kayıtlardan silinir.
     credentials: dict[str, str] = field(default_factory=dict, repr=False)
@@ -87,7 +88,9 @@ def run_job(job: Job, folder: Path, owner: str) -> Outcome:
                 timed_out, client_code = start(container, job, out, err)
                 errors_last = _written_at(err) > _written_at(out)
         state = docker.state(container)
-        delivery, skipped = _collect(container, folder / "delivery.tar", job.secrets)
+        delivery, skipped = {}, []
+        if job.keep_delivery:
+            delivery, skipped = collect(container, WORKSPACE, folder / "delivery.tar", job.secrets)
     started, finished = _time(state["StartedAt"]), _time(state["FinishedAt"])
     return Outcome(
         exit_code=state["ExitCode"],
@@ -163,18 +166,20 @@ def _masked_log(path: Path, job: Job) -> Iterator[IO[bytes]]:
                 copy_masked(raw, log, job.secrets)
 
 
-def _collect(
-    container: str, target: Path, secrets: tuple[bytes, ...]
+def collect(
+    container: str, root: str, target: Path, secrets: tuple[bytes, ...] = ()
 ) -> tuple[Manifest, list[str]]:
+    """Kaptaki `root` klasörünü bilgisayarda açmadan paket olarak saklar."""
+
     def receive(stream: IO[bytes]) -> tuple[Manifest, list[str]]:
         try:
-            return store_delivery(stream, stored, secrets)
+            return store_delivery(stream, stored, secrets, root)
         except tarfile.TarError as exc:
             raise DockerError(f"Teslim paketi okunamadı: {exc}") from None
 
     try:
         with target.open("wb") as stored:
-            return docker.copy_out(container, f"/{WORKSPACE}", receive)
+            return docker.copy_out(container, f"/{root}", receive)
     except BaseException:
         target.unlink(missing_ok=True)  # yarım teslim kalmasın, dolu diskte de yer açılsın
         raise

@@ -148,3 +148,15 @@ def test_builtin_agents_load_and_the_experiment_can_replace_them(folder):
         assert agent.login or agent.credentials
     folder.agent("true", "claude")
     assert find_agent(folder.root / "agents", "claude").command[0] == "sh"
+
+
+def test_last_message_of_each_agent_is_kept_for_the_judge():
+    message = {"type": "item.completed", "item": {"type": "agent_message", "text": "ilk"}}
+    last = {"type": "item.completed", "item": {"type": "agent_message", "text": "son"}}
+    said = {"type": "message", "role": "assistant", "content": "so", "delta": True}
+    asked = {"type": "message", "role": "user", "content": "istem"}
+    assert _read("claude", _claude(result="son")).text == "son"
+    assert _read("codex", message, last, {"type": "turn.completed", "usage": {}}).text == "son"
+    assert _read("gemini", asked, said, said | {"content": "n"}, _gemini()).text == "son"
+    agy = {"event": "result", "result": {"status": "SUCCESS", "response": "son"}}
+    assert _read("agy", agy).text == "son"

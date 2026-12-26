@@ -7,6 +7,14 @@ command = [
 ]
 version = ["claude", "--version"]
 output = "claude"
+provider = "Anthropic"
+# Hakem yalnızca okur. `--safe-mode` olmazsa teslimdeki CLAUDE.md hakeme yönerge olarak gider.
+judge = [
+    "claude", "--print", "--output-format", "stream-json", "--verbose",
+    "--safe-mode", "--tools", "Read,Glob,Grep",
+    "--dangerously-skip-permissions", "--model", "{model}",
+]
+media = ["png", "jpg", "jpeg", "gif", "webp", "pdf"]
 
 [credentials]
 CLAUDE_CODE_OAUTH_TOKEN = "abonelik için `claude setup-token` komutunun verdiği anahtar"

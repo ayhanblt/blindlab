@@ -33,15 +33,18 @@ def examine(tests: HiddenTests, folder: str, bench: tester.Bench) -> None:
     failed = read_record(bench.attempt)["failure"] is not None
     checks = [check for check in tests.checks if check.rule or not failed]
     attempts = Attempts(bench.attempt / folder)
-    if not checks or attempts.finished():
+    if not (checks or tests.evidence) or attempts.finished():
         return
     for left in range(RETRIES, -1, -1):
         attempt = attempts.new_attempt()
         verdicts: dict[str, dict] = {}
+        evidence: dict[str, dict] = {}
         broken = None
         try:
             for check in checks:
                 verdicts[check.id] = asdict(tester.run_check(check, bench, attempt / check.id))
+            for step in tests.evidence:
+                evidence[step.id] = tester.collect_evidence(step, bench, attempt / step.id)
         except (DockerError, OSError) as exc:
             broken = exc
         detail = str(broken) if broken else _undecided(verdicts)
@@ -50,6 +53,7 @@ def examine(tests: HiddenTests, folder: str, bench: tester.Bench) -> None:
             "engine": {"name": PRODUCT_NAME, "version": __version__},
             "image_id": bench.image_id,
             "verdicts": verdicts,
+            "evidence": evidence,
             "failure": {"class": Failure.INFRA, "detail": detail} if detail else None,
         }
         write_record(attempt, record)

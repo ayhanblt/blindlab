@@ -6,4 +6,6 @@ command = [
 ]
 version = ["agy", "--version"]
 output = "agy"
+provider = "Google"
+# `media` yok: hangi görselleri açabildiği belgede yazmıyor.
 login = ["agy", "login", "--no-browser"]

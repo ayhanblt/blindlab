@@ -7,8 +7,8 @@ Ayhan'ın kabul ettiği işler, onun sırasıyla. Ayhan, 25 Aralık 2026: "Onayl
 | 1a | İzole koşucu, sahte ajanla | Tek komutla küçük bir deney baştan sona çalışır, model kotası harcanmaz | Bitti |
 | 1b | Ajan tanımları: Claude Code, Codex, `agy` ve API anahtarıyla Gemini CLI | Aynı görev farklı ajanlarla koşar, süre, token ve maliyet kaydı görünür | Bitti. Gemini CLI gerçek modelle bitmedi, ayrıntı `current.md` içinde |
 | 2a | Gizli test ve sayılar | Terminalde başarı, tutarlılık, ihlal, maliyet, süre ve pay/payda çıkar | Bitti |
-| 2b | Kör AI hakemi | Kazanma oranı ve kısa gerekçeler eklenir | Sırada |
-| 2c | HTML raporu | Pareto görünümlü, sunucusuz açılan ve paylaşılabilen rapor dosyası | Bekliyor |
+| 2b | Kör AI hakemi | Kazanma oranı ve kısa gerekçeler eklenir | Bitti |
+| 2c | HTML raporu | Pareto görünümlü, sunucusuz açılan ve paylaşılabilen rapor dosyası. Maliyeti kısmen bilinen kolda bilinen koşuların alt sınırı da görünür | Sırada |
 | 3 | İnce Studio | Tek komutla tarayıcıda Deney Kur, Çalıştır ve İzle, Sonuç ve Paylaş | Bekliyor |
 | 4 | Eklentiler: Jev ve insan hakemi (kör A/B) | İstenirse açılan iki ek değerlendirme | Bekliyor |
 | 5 | İsim, depo, vitrin ve `main` dalına taşıma | Proje yeni adıyla yayında, GPT ile yazılan eski motor `main`'in güncel halinden kalkmış, eski deneyler çalışmaya devam eder | Bekliyor |

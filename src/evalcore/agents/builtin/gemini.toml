@@ -6,6 +6,8 @@ command = [
 ]
 version = ["gemini", "--version"]
 output = "gemini"
+provider = "Google"
+media = ["png", "jpg", "jpeg", "gif", "webp", "pdf"]
 
 # `--skip-trust` tek başına yetmez: kolun getirdiği hook'lar bu değişken olmadan yüklenmez.
 [env]
