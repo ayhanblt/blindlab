@@ -9,6 +9,7 @@ from __future__ import annotations
 from evalcore.core.access import Access
 from evalcore.core.entries import run_entry, run_job
 from evalcore.core.experiment import Experiment
+from evalcore.core.jev import describe as describe_jev
 from evalcore.core.judging import describe
 from evalcore.core.plan import plan_runs
 from evalcore.core.records import CURRENT, Attempts, read_current, read_record
@@ -24,7 +25,7 @@ def outlook(experiment: Experiment) -> dict:
         for run in plan_runs(experiment)
     ]
     same = runs == last["runs"]
-    judge = describe(experiment)
+    judge, jev = describe(experiment), describe_jev(experiment)
     return {
         "repeats": experiment.repeats,
         "tasks": [task.id for task in experiment.tasks],
@@ -33,6 +34,8 @@ def outlook(experiment: Experiment) -> dict:
         "judge": judge,
         # Koşular değiştiyse eski kıyaslar bu planın sonucu değildir.
         "comparisons": last.get("comparisons", []) if same and judge == last.get("judge") else [],
+        "jev": jev,
+        "audits": last.get("audits", []) if same and jev == last.get("jev") else [],
     }
 
 

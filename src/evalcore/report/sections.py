@@ -1,4 +1,4 @@
-"""Raporun bölümleri. Sayıları `content`, `headline` ve `judge` verir, burada hesap yapılmaz."""
+"""Raporun bölümleri. Sayıları yanındaki modüller verir, burada hesap yapılmaz."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from collections.abc import Callable
 from evalcore.core.comparisons import Comparison
 from evalcore.core.failures import Failure
 from evalcore.core.results import Results
-from evalcore.report import chart, content, headline, judge
+from evalcore.report import chart, content, headline, human, jev, judge
 from evalcore.report.html import (
     Text,
     cell,
@@ -109,11 +109,51 @@ def judge_view(results: Results, prices: Prices, text: Text, attach: Attach) -> 
 def _verdict(comparison: Comparison, text: Text, attach: Attach) -> str:
     status, reasons = judge.outcome(comparison)
     lines = "".join(f"<p>{text(reason)}</p>" for reason in reasons)
+    return _card(text(comparison.label), text(status), lines + attach(comparison))
+
+
+def _card(label: str, status: str, body: str) -> str:
     return (
-        f'<details class="verdict"><summary>{text(comparison.label)}'
-        f"<strong>{text(status)}</strong></summary>"
-        f'<div class="body">{lines}{attach(comparison)}</div></details>'
+        f'<details class="verdict"><summary>{label}<strong>{status}</strong></summary>'
+        f'<div class="body">{body}</div></details>'
     )
+
+
+def human_view(results: Results, text: Text) -> str:
+    if not human.shown(results):
+        return ""
+    found = human.decisions(results)
+    cards = (
+        _card(
+            text(review.label),
+            text(human.outcome(review)),
+            f"<p>{text(review.note or 'Not yazılmadı.')}</p>",
+        )
+        for review in found
+    )
+    body = [
+        items(map(text, human.overview(results)), "facts"),
+        details("Çift çift", list(map(text, human.pairs(results)))),
+        f"<h3>Kararlar ({len(found)})</h3>{''.join(cards)}",
+    ]
+    return section("İnsan hakemi", "".join(body))
+
+
+def jev_view(results: Results, prices: Prices, text: Text) -> str:
+    if not results.jev:
+        return ""
+    rows = [row(title, cells, text) for title, cells in jev.item_rows(results)]
+    lists = [
+        ("Sağlanmayan maddeler", jev.missed(results)),
+        ("Jev karar veremedi", jev.undecided(results)),
+        ("Jev görmedi", jev.unseen(results)),
+    ]
+    body = [
+        items(map(text, jev.overview(results, prices)), "facts"),
+        f"<h3>Madde madde</h3>{table(['Madde', *results.arms], rows, text)}",
+        *(details(title, list(map(text, lines))) for title, lines in lists),
+    ]
+    return section("Jev kontrol listesi", "".join(body), card=True)
 
 
 def failures(arms: list[ArmSummary], results: Results, text: Text) -> str:

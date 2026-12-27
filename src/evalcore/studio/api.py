@@ -11,7 +11,7 @@ from urllib.parse import quote
 from evalcore import PRODUCT_NAME, __version__
 from evalcore.errors import EvalError
 from evalcore.report.marks import MARKS
-from evalcore.studio import drafts, monitor
+from evalcore.studio import drafts, monitor, review
 from evalcore.studio.library import Library
 from evalcore.studio.sessions import Session, Sessions
 
@@ -119,7 +119,7 @@ def run_detail(request: Request) -> dict:
 def results(request: Request) -> dict:
     address = f"/api/experiments/{request.key}"
     view = monitor.report_view(request.root, address, request.session)
-    return view | {"name": request.root.name}
+    return view | {"name": request.root.name, "review": review.progress(request.root)}
 
 
 def shared_report(request: Request) -> File:
@@ -130,6 +130,25 @@ def shared_report(request: Request) -> File:
 def picture(request: Request) -> File:
     kind, content = monitor.picture(request.root, request.query)
     return File(content, kind)
+
+
+def next_pair(request: Request) -> dict:
+    return review.next_pair(request.root) | {"name": request.root.name}
+
+
+def choose(request: Request) -> dict:
+    body = request.body
+    found = review.choose(request.root, body["pair"], body["choice"], body["note"])
+    return found | {"name": request.root.name}
+
+
+def review_code(request: Request) -> dict:
+    return review.code(request.root, request.query["pair"])
+
+
+def review_file(request: Request) -> File:
+    kind, content, name = review.file(request.root, request.query)
+    return File(content, kind, name)
 
 
 _ONE = "/api/experiments/([0-9a-f]{12})"
@@ -150,5 +169,9 @@ ROUTES: list[tuple[str, re.Pattern[str], Handler]] = [
         ("GET", f"{_ONE}/results", results),
         ("GET", f"{_ONE}/report.html", shared_report),
         ("GET", f"{_ONE}/picture", picture),
+        ("GET", f"{_ONE}/review", next_pair),
+        ("POST", f"{_ONE}/review", choose),
+        ("GET", f"{_ONE}/review/code", review_code),
+        ("GET", f"{_ONE}/review/file", review_file),
     )
 ]

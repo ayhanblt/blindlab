@@ -20,11 +20,12 @@ class Run:
 
 @dataclass(frozen=True)
 class Step:
-    """Sırası gelen iş. Tek kol varsa koşudur, iki kol varsa hakemin kıyasıdır."""
+    """Sırası gelen iş. `audit` ise Jev denetimidir, değilse tek kol koşu, iki kol kıyastır."""
 
     task: str
     arms: tuple[str, ...]
     repeat: int
+    audit: bool = False
 
 
 def plan_runs(experiment: Experiment) -> list[Run]:

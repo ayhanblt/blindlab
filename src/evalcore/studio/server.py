@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 import traceback
 import webbrowser
@@ -25,10 +26,12 @@ _KINDS = {
     ".js": "text/javascript",
     ".svg": "image/svg+xml",
 }
+_RANGE = re.compile(r"bytes=(\d*)-(\d*)")
 _BODY_LIMIT = 16 << 20
 _HEADERS = {
     "Content-Security-Policy": (
         "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self';"
+        " media-src 'self';"
         " connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     ),
     "X-Content-Type-Options": "nosniff",
@@ -149,9 +152,29 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _reply(self, answer: dict | File) -> None:
         if isinstance(answer, File):
-            self._send(HTTPStatus.OK, answer.kind, answer.content, answer.disposition)
+            self._file(answer)
         else:
             self._json(HTTPStatus.OK, answer)
+
+    def _file(self, file: File) -> None:
+        """Tarayıcı videoyu parça parça ister, istenen aralık verilmezse Safari hiç oynatmaz."""
+        headers = {"Accept-Ranges": "bytes"}
+        if file.disposition:
+            headers["Content-Disposition"] = file.disposition
+        size, asked = len(file.content), _RANGE.fullmatch(self.headers.get("Range", ""))
+        if not asked or not any(asked.groups()):
+            self._send(HTTPStatus.OK, file.kind, file.content, headers)
+            return
+        first, last = asked.groups()
+        start = int(first) if first else max(0, size - int(last))
+        end = min(int(last), size - 1) if first and last else size - 1
+        if start > end:
+            headers["Content-Range"] = f"bytes */{size}"
+            self._send(HTTPStatus.REQUESTED_RANGE_NOT_SATISFIABLE, file.kind, b"", headers)
+            return
+        headers["Content-Range"] = f"bytes {start}-{end}/{size}"
+        part = file.content[start : end + 1]
+        self._send(HTTPStatus.PARTIAL_CONTENT, file.kind, part, headers)
 
     def _error(self, status: HTTPStatus, message: str) -> None:
         self.close_connection = True  # okunmamış gövde sonraki isteğe karışmasın
@@ -161,15 +184,13 @@ class _Handler(BaseHTTPRequestHandler):
         self._send(status, "application/json", json.dumps(data, ensure_ascii=False).encode())
 
     def _send(
-        self, status: HTTPStatus, kind: str, content: bytes, disposition: str | None = None
+        self, status: HTTPStatus, kind: str, content: bytes, headers: dict[str, str] | None = None
     ) -> None:
         self.send_response(status)
-        for name, value in _HEADERS.items():
+        for name, value in (_HEADERS | (headers or {})).items():
             self.send_header(name, value)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(content)))
-        if disposition:
-            self.send_header("Content-Disposition", disposition)
         if self.close_connection:
             self.send_header("Connection", "close")
         self.end_headers()

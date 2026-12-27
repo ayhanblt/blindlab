@@ -1,0 +1,8 @@
+# Jev'in her teslime soracağı evet/hayır soruları. "Evet" istenen cevaptır. Ajan bunları görmez.
+[[items]]
+id = "turkce"
+question = "selam.txt içindeki selam Türkçe mi?"
+
+[[items]]
+id = "nazik"
+question = "selam.txt içindeki selam nazik bir dille mi yazılmış?"

@@ -9,12 +9,13 @@ from urllib.parse import urlencode
 from evalcore.core.comparisons import Comparison
 from evalcore.core.experiment import Experiment, load_experiment
 from evalcore.core.inspection import Picture, pictures, read_picture, read_transcript
+from evalcore.core.jev import describe as describe_jev
 from evalcore.core.judging import describe
 from evalcore.core.outlook import outlook
 from evalcore.core.records import CURRENT, read_current
 from evalcore.core.results import load_result, load_results, read_results
 from evalcore.errors import EvalError
-from evalcore.report import judge, live, page
+from evalcore.report import jev, judge, live, page
 from evalcore.report.prices import load_prices
 from evalcore.studio.library import online_agents, scale
 from evalcore.studio.sessions import Session
@@ -35,6 +36,9 @@ def preflight(experiment: Experiment) -> dict:
         plan.append("Tek kollu deneyde hakem çalışmaz.")
     else:
         plan.append("Hakem kapalı.")
+    if chosen := describe_jev(experiment):
+        plan.append(jev.plan(chosen))
+        warnings += jev.warnings(chosen)
     return {"plan": plan, "warnings": warnings}
 
 
@@ -57,6 +61,8 @@ def status(root: Path, session: Session | None) -> dict:
             "message": session.message,
             "seconds": round(session.seconds),
             "judged": session.judged,
+            "audited": session.audited,
+            "auditing": bool(step and step.audit),
             "step": step and {"task": step.task, "arms": step.arms, "repeat": step.repeat},
         }
     return found | preflight(experiment)
@@ -91,7 +97,7 @@ def report_view(root: Path, address: str, session: Session | None) -> dict:
 
     html = page.article(root.name, load_results(folder), load_prices(root), root, attach)
     running = session is not None and session.active
-    return {"html": html, "outdated": not running and _outdated(root, current)}
+    return {"html": html, "outdated": not running and outdated(root, current)}
 
 
 def shared_report(root: Path) -> bytes:
@@ -112,7 +118,8 @@ def _plan(experiment: Experiment, session: Session | None) -> dict:
     return outlook(experiment)
 
 
-def _outdated(root: Path, current: dict) -> bool:
+def outdated(root: Path, current: dict) -> bool:
+    """Deney dosyaları son çalıştırmadan sonra değişti mi?"""
     try:
         return outlook(load_experiment(root))["runs"] != current["runs"]
     except EvalError:

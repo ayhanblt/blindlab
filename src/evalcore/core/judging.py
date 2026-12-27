@@ -13,7 +13,6 @@ import json
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from itertools import combinations
-from pathlib import Path
 
 from evalcore import PRODUCT_NAME, __version__
 from evalcore.core.access import Access
@@ -21,12 +20,13 @@ from evalcore.core.comparisons import TIE, Comparison, eligible
 from evalcore.core.experiment import DEFAULT_TIMEOUT_SECONDS, Arm, Experiment, Task
 from evalcore.core.failures import Failure
 from evalcore.core.plan import Step
-from evalcore.core.records import RECORD, Attempts, read_record
+from evalcore.core.records import Attempts
 from evalcore.core.results import load_comparison, load_result
 from evalcore.core.running import Call, run_call
+from evalcore.core.sides import blind_side
+from evalcore.core.traces import fingerprint
 from evalcore.runner import jobs
-from evalcore.runner.files import Bundle
-from evalcore.runner.materials import SIDES, Material, Side
+from evalcore.runner.materials import SIDES, Material
 
 _VIEW = 1  # hakemin gördüğü dosya düzeni değişirse artır, eski yanıtlar geçersiz olur
 _REASON_LENGTH = 600
@@ -172,28 +172,11 @@ def _folder(experiment: Experiment, setup: Setup, task: Task, repeat: int, runs:
         "network": job.network,
         "env": job.env,
         "media": experiment.judge.agent.media,
-        "sides": [_fingerprint(experiment, run) for run in runs],
+        "sides": [fingerprint(experiment.results, run) for run in runs],
     }
     digest = hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
     first, second = (run["arm"] for run in runs)
     return f"_judge/{task.id}/{first}/{second}/r{repeat:02d}-{digest[:12]}"
-
-
-def _fingerprint(experiment: Experiment, run: dict) -> dict:
-    attempt, steps = _locate(experiment, run)
-    evidence = {
-        path.name: [_digest(path / "stdout.log"), _digest(path / "stderr.log"), details]
-        for path, details in steps.items()
-    }
-    return {"record": _digest(attempt / RECORD), "evidence": evidence}
-
-
-def _locate(experiment: Experiment, run: dict) -> tuple[Path, dict[Path, dict]]:
-    """Teslimin klasörü ve kanıt adımlarının klasörleri."""
-    attempt = Attempts(experiment.results / run["folder"]).latest()
-    tested = Attempts(attempt / run["tests"]["folder"]).latest() if run["tests"] else None
-    evidence = (read_record(tested) if tested else {}).get("evidence", {})
-    return attempt, {tested / step: details for step, details in evidence.items()}
 
 
 def _call(experiment: Experiment, setup: Setup, task: Task, runs: list[dict]) -> Call:
@@ -201,7 +184,9 @@ def _call(experiment: Experiment, setup: Setup, task: Task, runs: list[dict]) ->
     arms = {arm.id: arm for arm in experiment.arms}
     sides, unseen = [], {}
     for letter, run in zip(SIDES, runs, strict=True):
-        side, unseen[letter] = _side(experiment, task, arms[run["arm"]], run)
+        side, unseen[letter] = blind_side(
+            experiment, task, arms[run["arm"]], run, judge.agent.media
+        )
         sides.append(side)
     job = _job(experiment, setup, task, Material(task.start, tuple(sides)))
     head = {
@@ -255,36 +240,6 @@ def _job(experiment: Experiment, setup: Setup, task: Task, material: Material | 
     )
 
 
-def _side(experiment: Experiment, task: Task, arm: Arm, run: dict) -> tuple[Side, list[str]]:
-    """Kolu ele veren dosyaları ayıklar. İkinci değer, hakemin görmeyecekleridir."""
-    attempt, steps = _locate(experiment, run)
-    changes = read_record(attempt)["changes"]
-    touched = {*changes["changed"], *changes["deleted"]}
-    start = Bundle(task.start).manifest
-    own = Bundle(arm.files).manifest
-    hidden = frozenset(name for name in own if name not in start)
-    side = Side(
-        delivery=attempt / "delivery.tar",
-        hidden=hidden,
-        restored={n: task.start / n for n in own if n in start and n not in touched},
-        evidence=tuple(steps),
-        media=experiment.judge.agent.media,
-    )
-    unseen = [f"{name} (kolun kendi dosyası)" for name in sorted(hidden & set(changes["changed"]))]
-    unseen += [f"{path.name}: {info['detail']}" for path, info in steps.items() if info["detail"]]
-    collected = {path.name for path in steps}
-    planned = [step.id for step in task.tests.evidence] if task.tests else []
-    unseen += [f"{step}: kanıt üretilemedi" for step in planned if step not in collected]
-    for path, names in side.unreadable().items():
-        names = {*names, *steps[path]["skipped"]}
-        unseen += [f"evidence/{path.name}/files/{name}" for name in sorted(names)]
-    return side, unseen
-
-
 def _named(name: str, reported: list[str]) -> bool:
     """Hakem yolu başına `./` veya `/workspace/` koyarak yazmış olabilir."""
     return any(path == name or path.endswith(f"/{name}") for path in reported)
-
-
-def _digest(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()

@@ -8,6 +8,7 @@ from pathlib import Path
 
 from evalcore.agents.definition import available_agents
 from evalcore.core.access import is_secret_name
+from evalcore.core.checklist import DEFAULT_JEV, load_checklist
 from evalcore.core.experiment import (
     DEFAULT_REPEATS,
     DEFAULT_TIMEOUT_SECONDS,
@@ -101,7 +102,12 @@ def _form(data: dict) -> dict:
             "image": chosen.get("image", ""),
             "compare_failed": chosen.get("compare_failed", False),
         },
+        "jev": {"enabled": "jev" in data} | DEFAULT_JEV | _table(data.get("jev")),
     }
+
+
+def _table(value: object) -> dict:
+    return value if isinstance(value, dict) else {}
 
 
 def _variable(name: str, value: str) -> dict:
@@ -120,10 +126,14 @@ def _compose(data: dict, form: dict) -> tuple[dict, list[int | None]]:
         origins = [arm.get("origin") for arm in form["arms"]]
         target["arms"] = [_arm(data["arms"], arm) for arm in form["arms"]]
         judge = _judge(data.get("judge", {}), form["judge"])
+        jev = _jev(_table(data.get("jev")), form["jev"])
     except (KeyError, TypeError, IndexError, AttributeError):
         raise EvalError("Form eksik veya bozuk geldi, sayfayı yenile") from None
     if judge is not None:
         target["judge"] = judge
+    target.pop("jev", None)
+    if jev is not None:
+        target["jev"] = jev
     return target, origins
 
 
@@ -158,6 +168,17 @@ def _judge(old: object, form: dict) -> dict | bool | None:
     return None if same else wanted
 
 
+def _jev(old: dict, form: dict) -> dict | None:
+    """None: kapalı. Varsayılan değer dosyada yazmıyorsa yazılmaz."""
+    if not form["enabled"]:
+        return None
+    wanted = dict(old)
+    for key, default in DEFAULT_JEV.items():
+        if key in old or form[key] != default:
+            wanted[key] = form[key]
+    return wanted
+
+
 def _put(data: dict, key: str, value: object, default: object) -> None:
     """Varsayılan değer dosyada yazmıyorsa yazılmaz."""
     if data.get(key, default) == value:
@@ -177,10 +198,19 @@ def _tasks(root: Path) -> list[dict]:
             "prompt": _prompt(root, folder.name).read_text(encoding="utf-8"),
             "start": (folder / "start").is_dir(),
             "tests": (folder / "tests").is_dir(),
+            "checklist": _checklist(folder),
         }
         for folder in folders
         if _prompt(root, folder.name).is_file()
     ]
+
+
+def _checklist(folder: Path) -> list[str]:
+    """Jev'in soruları. Dosya bozuksa hatayı deneyin denetimi zaten söyler."""
+    try:
+        return [item.question for item in load_checklist(folder, folder.name)]
+    except EvalError:
+        return []
 
 
 def _prompt(root: Path, task: str) -> Path:

@@ -95,3 +95,31 @@ def test_broken_file_is_explained_instead_of_crashing(root, name):
     (root / name).write_text("image = ")
     draft = read_draft(root)
     assert draft["problem"] and draft["form"] is None
+
+
+def test_jev_can_be_opened_and_closed_without_touching_the_rest(root):
+    (root / "tasks/g1/checklist.toml").write_text('[[items]]\nid = "m"\nquestion = "Var mı?"\n')
+    before, draft = _files(root), read_draft(root)
+    assert draft["form"]["jev"]["enabled"] is False
+    assert draft["tasks"][0]["checklist"] == ["Var mı?"]
+
+    draft["form"]["jev"] |= {"enabled": True, "key": "BENIM_ANAHTARIM"}
+    _save(root, draft)
+    jev = load_experiment(root).jev
+    assert (jev.model, jev.key) == ("typesafe/jev-1.14", "BENIM_ANAHTARIM")
+    opened, draft = _files(root), read_draft(root)
+    _save(root, draft)
+    assert _files(root) == opened and "# ilk kol" in opened[0]
+
+    draft["form"]["jev"]["enabled"] = False
+    _save(root, draft)
+    assert load_experiment(root).jev is None
+    assert _files(root)[0].strip() == before[0].strip()
+
+
+def test_jev_without_a_checklist_is_refused_before_saving(root):
+    before, draft = _files(root), read_draft(root)
+    draft["form"]["jev"]["enabled"] = True
+    with pytest.raises(EvalError, match="checklist"):
+        _save(root, draft)
+    assert _files(root) == before

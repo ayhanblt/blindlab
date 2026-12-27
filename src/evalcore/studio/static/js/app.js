@@ -4,6 +4,7 @@ import { h, notice, show } from "./dom.js";
 import { hasUnsavedDraft } from "./drafts.js";
 import { libraryScreen } from "./library.js";
 import { resultsScreen } from "./results.js";
+import { reviewScreen } from "./review.js";
 import { runScreen } from "./run.js";
 import { setupScreen } from "./setup.js";
 
@@ -11,7 +12,9 @@ const SCREENS = [
   { name: "kur", title: "Deney Kur", open: setupScreen },
   { name: "calistir", title: "Çalıştır ve İzle", open: runScreen },
   { name: "sonuc", title: "Sonuç ve Paylaş", open: resultsScreen },
+  { name: "karsilastir", title: "Kör A/B", open: reviewScreen, within: "sonuc" }, // üst çubukta ayrı adım değildir
 ];
+const STEPS = SCREENS.filter(({ within }) => !within);
 const view = document.getElementById("view");
 const steps = document.getElementById("steps");
 let about;
@@ -22,7 +25,8 @@ async function navigate() {
   leave = new AbortController();
   const [, key, name] = location.hash.split("/");
   const screen = key ? SCREENS.find((known) => known.name === name) ?? SCREENS[0] : null;
-  show(steps, SCREENS.map((known) => step(known, key, known === (screen ?? SCREENS[0]))));
+  const current = screen?.within ?? screen?.name ?? SCREENS[0].name;
+  show(steps, STEPS.map((known) => step(known, key, known.name === current)));
   document.title = `${screen?.title ?? "Deneyler"} | Studio`;
   const page = h("div", { class: `screen ${screen?.name ?? "deneyler"}` });
   show(view, page);

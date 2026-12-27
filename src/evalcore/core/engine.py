@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from evalcore import PRODUCT_NAME, __version__
-from evalcore.core import judging
+from evalcore.core import jev, judging
 from evalcore.core.access import JUDGE, Access, resolve_access
+from evalcore.core.audits import Audit
 from evalcore.core.comparisons import Comparison
 from evalcore.core.entries import input_digest, run_entry, run_job
 from evalcore.core.experiment import Experiment
@@ -28,11 +29,11 @@ _JUDGE_IMAGE_HELP = (
 
 @dataclass(frozen=True)
 class Progress:
-    """Bir koşu veya kıyas bittiğinde ya da önceden bitmiş bulunduğunda arayüze verilen bilgi."""
+    """Biten veya önceden bitmiş bulunan bir koşu, kıyas ya da denetim. Arayüze verilir."""
 
     index: int
     total: int
-    result: Result | Comparison
+    result: Result | Comparison | Audit
     reused: bool
 
 
@@ -44,6 +45,7 @@ class _Setup:
     access: dict[str, Access]
     owner: str
     judge: judging.Setup | None
+    jev_key: str | None = field(repr=False)
 
 
 def run_experiment(
@@ -65,8 +67,10 @@ def run_experiment(
             "arms": [arm.id for arm in experiment.arms],
             "runs": [run_entry(experiment, run, _job(experiment, run, setup)) for run in runs],
             "judge": judging.describe(experiment),
+            "jev": jev.describe(experiment),
         }
         current["comparisons"] = judging.entries(experiment, setup.judge, current["runs"])
+        current["audits"] = jev.entries(experiment, current["runs"])
         write_current(experiment.results, current)
 
         records = []
@@ -96,16 +100,20 @@ def run_experiment(
             result = load_result(experiment.results, entry)
             report(Progress(index + 1, len(runs), result, reused))
 
-        # Teslimler belli oldu, hangi çiftin kıyaslanacağı şimdi kesinleşir.
+        # Teslimler belli oldu, neyin kıyaslanıp denetleneceği şimdi kesinleşir.
         current["comparisons"] = judging.entries(experiment, setup.judge, current["runs"])
+        current["audits"] = jev.entries(experiment, current["runs"])
         write_current(experiment.results, current)
         for step in judging.compare(experiment, setup.judge, current, starting):
+            report(Progress(*step))
+        for step in jev.audit(experiment, setup.jev_key, current, starting):
             report(Progress(*step))
         return records
 
 
 def _prepare(experiment: Experiment) -> _Setup:
     """Eksik imaj, giriş, ajan veya test programı hiçbir koşu başlamadan söylenir."""
+    jev_key = jev.resolve_key(experiment)
     image_id = docker.resolve_image(experiment.image)
     owner = docker.owner_label(experiment.results)
     docker.remove_leftovers(owner)
@@ -128,7 +136,7 @@ def _prepare(experiment: Experiment) -> _Setup:
         used.append(chosen.agent)
     if any(agent.network for agent in used):
         network.prepare()
-    return _Setup(experiment.image, image_id, versions, access, owner, judge)
+    return _Setup(experiment.image, image_id, versions, access, owner, judge, jev_key)
 
 
 def _job(experiment: Experiment, run: Run, setup: _Setup) -> jobs.Job:

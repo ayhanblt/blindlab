@@ -8,16 +8,19 @@ import sys
 from pathlib import Path
 
 from evalcore import PRODUCT_NAME, __version__
+from evalcore.core.audits import Audit, AuditState
 from evalcore.core.comparisons import Comparison, State
 from evalcore.core.engine import Progress, run_experiment
 from evalcore.core.experiment import load_experiment
+from evalcore.core.jev import describe as describe_jev
 from evalcore.core.judging import describe
 from evalcore.core.login import login_agent
 from evalcore.core.results import Results, load_results
 from evalcore.errors import EvalError
-from evalcore.report import judge, page
+from evalcore.report import jev, judge, page
 from evalcore.report.prices import load_prices
 from evalcore.report.terminal import describe_run, render
+from evalcore.report.text import clean
 from evalcore.studio.library import HOME
 from evalcore.studio.server import serve
 
@@ -89,12 +92,16 @@ def _run(folder: Path) -> int:
     print(f"{experiment.root.name}: {total} koşu", flush=True)
     if chosen := describe(experiment):
         print(judge.announce(chosen), flush=True)
+    if chosen := describe_jev(experiment):
+        print("\n".join([jev.plan(chosen), *jev.warnings(chosen)]), flush=True)
 
     def show(progress: Progress) -> None:
         note = " (önceden yapılmış)" if progress.reused else ""
         place, result = f"[{progress.index}/{progress.total}]", progress.result
         if isinstance(result, Comparison):
             print(f"{place} hakem: {judge.describe(result)}{note}", flush=True)
+        elif isinstance(result, Audit):
+            print(f"{place} Jev: {clean(jev.describe(result))}{note}", flush=True)
         else:
             print(f"{place} {result.label}: {describe_run(result, prices)}{note}", flush=True)
 
@@ -103,6 +110,7 @@ def _run(folder: Path) -> int:
     results = _report_results(experiment.root)
     print(f"\nKayıtlar: {experiment.results}")
     undecided = any(comparison.state is State.UNDECIDED for comparison in results.comparisons)
+    undecided |= any(audit.state is AuditState.UNDECIDED for audit in results.audits)
     return 1 if undecided or not all(result.valid for result in results.runs) else 0
 
 

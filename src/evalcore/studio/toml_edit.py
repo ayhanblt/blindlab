@@ -11,7 +11,8 @@ from dataclasses import dataclass, field, replace
 
 from evalcore.errors import EvalError
 
-ARMS, JUDGE = "arms", "judge"
+ARMS = "arms"
+TABLES = ("judge", "jev")  # kendi bölümü olan ayarlar
 
 
 @dataclass(frozen=True)
@@ -52,7 +53,7 @@ def revise(text: str, target: dict, origins: list[int | None]) -> str:
     top, arms, rest = _split(text if text.endswith("\n") or not text else f"{text}\n")
     if len(arms) != len(old.get(ARMS, [])):
         raise _unsupported()
-    skip = {ARMS, JUDGE}
+    skip = {ARMS, *TABLES}
     _amend(top, _without(old, skip), _without(target, skip))
     groups = []
     for origin, wanted in zip(origins, target[ARMS], strict=True):
@@ -62,7 +63,8 @@ def revise(text: str, target: dict, origins: list[int | None]) -> str:
             group = [part for part in group if not _belongs(part, f"{ARMS}.{key}")]
         _amend(group[0], before, wanted)
         groups += group
-    rest = _judge(top, rest, old.get(JUDGE), target.get(JUDGE))
+    for name in TABLES:
+        rest = _table(name, top, rest, old.get(name), target.get(name))
     revised = "".join(part.render() for part in [top, *groups, *rest])
     try:
         same = tomllib.loads(revised) == target
@@ -73,19 +75,29 @@ def revise(text: str, target: dict, origins: list[int | None]) -> str:
     return revised
 
 
-def _judge(top: _Section, rest: list[_Section], old: object, new: object) -> list[_Section]:
+def _table(
+    name: str, top: _Section, rest: list[_Section], old: object, new: object
+) -> list[_Section]:
+    """`new` None ise bölüm kalkar, tablo değilse (ör. false) dosyanın başına yazılır."""
     if old == new:
         return rest
     if not isinstance(new, dict):
-        top.set(JUDGE, new)
-        return [part for part in rest if not _belongs(part, JUDGE)]
-    top.drop(JUDGE)
-    found = next((part for part in rest if part.name == JUDGE), None)
+        top.drop(name) if new is None else top.set(name, new)
+        return [_only_notes(part) if _belongs(part, name) else part for part in rest]
+    top.drop(name)
+    found = next((part for part in rest if part.name == name), None)
     if found is None:
-        found = _Section("\n[judge]\n", JUDGE)
+        found = _Section(f"\n[{name}]\n", name)
         rest = [*rest, found]
     _amend(found, old if isinstance(old, dict) else {}, new)
     return rest
+
+
+def _only_notes(section: _Section) -> _Section:
+    """Kalkan bölümden geriye üstündeki ve içindeki yorumlar kalır, onları kullanıcı yazmıştır."""
+    above = "".join(section.header.splitlines(keepends=True)[:-1])
+    notes = above + "".join(line.text for line in section.lines if line.key is None)
+    return _Section(f"{notes.rstrip()}\n" if notes.strip() else "")
 
 
 def _amend(section: _Section, old: dict, new: dict) -> None:

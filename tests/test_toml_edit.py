@@ -103,3 +103,13 @@ def test_unusual_layout_is_refused_instead_of_damaged():
     target["arms"][0]["id"] = "b"
     with pytest.raises(EvalError, match="elle yap"):
         revise(text, target, [0])
+
+
+@pytest.mark.parametrize("name", ["jev", "judge"])
+def test_notes_survive_when_a_section_is_opened_and_closed(name):
+    text = 'image = "i"\n\n[[arms]]\nid = "a"\n\n# açıklama\n# [x]\n\n# kendi notum\n'
+    opened = _revise(lambda data: data.update({name: {"agent": "s"}}), [0], text)
+    noted = opened.replace("agent =", "# içteki not\nagent =")
+    assert _revise(lambda data: data.pop(name), [0], opened) == text
+    closed = _revise(lambda data: data.pop(name), [0], noted)
+    assert all(note in closed for note in ("# açıklama", "# [x]", "# kendi notum", "# içteki not"))

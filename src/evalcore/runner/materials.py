@@ -18,7 +18,7 @@ from evalcore.runner.tester import EVIDENCE, FILES
 
 SIDES = ("A", "B")
 _MTIME = 1_600_000_000  # dosya tarihi ajanın ne kadar çalıştığını gösterir, hepsi aynı yapılır
-_LOGS = ("stdout.log", "stderr.log")
+LOGS = ("stdout.log", "stderr.log")
 
 
 @dataclass(frozen=True)
@@ -38,7 +38,7 @@ class Side:
         shown = set()
         for step, skipped in self.unreadable().items():
             base = f"{EVIDENCE}/{step.name}"
-            shown |= {f"{base}/{log}" for log in _LOGS if (step / log).stat().st_size}
+            shown |= {f"{base}/{log}" for log in LOGS if (step / log).stat().st_size}
             names = delivered_names(step / FILES).items()
             shown |= {f"{base}/files/{n}" for n, folder in names if not folder and n not in skipped}
         return shown
@@ -60,7 +60,7 @@ class Material:
 
 def _add_side(tar: tarfile.TarFile, root: str, side: Side) -> None:
     add_folder(tar, root, ROOT_UID)
-    skip = _hidden_names(delivered_names(side.delivery), side.hidden)
+    skip = hidden_names(delivered_names(side.delivery), side.hidden)
     _add(tar, side.delivery, f"{root}/delivery", skip | side.restored.keys())
     for name, path in side.restored.items():
         add_path(tar, f"{root}/delivery/{name}", path, ROOT_UID)
@@ -69,7 +69,7 @@ def _add_side(tar: tarfile.TarFile, root: str, side: Side) -> None:
     for step, unreadable in side.unreadable().items():
         base = f"{root}/{EVIDENCE}/{step.name}"
         add_folder(tar, base, ROOT_UID)
-        for log in _LOGS:
+        for log in LOGS:
             if (step / log).stat().st_size:
                 add_path(tar, f"{base}/{log}", step / log, ROOT_UID)
         _add(tar, step / FILES, f"{base}/files", unreadable)
@@ -79,7 +79,7 @@ def _add(tar: tarfile.TarFile, package: Path, root: str, skip: set[str]) -> None
     add_delivery(tar, package, read_only=True, root=root, skip=skip, mtime=_MTIME)
 
 
-def _hidden_names(names: dict[str, bool], hidden: frozenset[str]) -> set[str]:
+def hidden_names(names: dict[str, bool], hidden: frozenset[str]) -> set[str]:
     """Kolun dosyaları, yalnızca onlar yüzünden var olan klasörler ve git geçmişi.
 
     Git geçmişinde ajanın adı ve çalışma saatleri yazar.
@@ -103,7 +103,7 @@ def _unreadable(package: Path, media: tuple[str, ...]) -> set[str]:
             name = entry.name.removeprefix(f"{WORKSPACE}/")
             if entry.isreg():
                 known = PurePosixPath(name).suffix.lower().lstrip(".") in media
-                closed = not known and not _is_text(stored.extractfile(entry))
+                closed = not known and not is_text(stored.extractfile(entry).read())
             else:
                 target = entry.linkname.removeprefix(f"{WORKSPACE}/")
                 closed = entry.issym() or (entry.islnk() and target in found)
@@ -112,8 +112,7 @@ def _unreadable(package: Path, media: tuple[str, ...]) -> set[str]:
     return found
 
 
-def _is_text(content: IO[bytes]) -> bool:
-    data = content.read()
+def is_text(data: bytes) -> bool:
     try:
         return b"\0" not in data and data.decode() is not None
     except UnicodeDecodeError:

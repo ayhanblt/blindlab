@@ -3,14 +3,21 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from itertools import combinations
 
 from evalcore.core.comparisons import Comparison, State
 from evalcore.core.results import Results
 from evalcore.report.prices import Prices
 from evalcore.report.summary import ArmSummary
-from evalcore.report.text import ESTIMATE, clean, dollars, pair, share
-from evalcore.report.verdicts import Score, count_states, judge_cost, score
+from evalcore.report.text import ESTIMATE, clean, dollars, pair
+from evalcore.report.verdicts import (
+    Score,
+    count_states,
+    counts,
+    judge_cost,
+    pair_scores,
+    rate,
+    score,
+)
 
 
 def announce(judge: dict) -> str:
@@ -39,13 +46,13 @@ def rows(results: Results) -> list[tuple[str, Callable[[ArmSummary], str]]]:
     if not results.judge:
         return []
 
-    def rate(arm: ArmSummary) -> str:
-        return _rate(score(results.comparisons, arm.arm))
+    def cell(write: Callable[[Score], str]) -> Callable[[ArmSummary], str]:
+        return lambda arm: write(score(results.comparisons, arm.arm))
 
-    def counts(arm: ArmSummary) -> str:
-        return _counts(score(results.comparisons, arm.arm))
-
-    return [("Hakem: kazanma oranı", rate), ("Hakem: kazanma/beraberlik/kaybetme", counts)]
+    return [
+        ("Hakem: kazanma oranı", cell(rate)),
+        ("Hakem: kazanma/beraberlik/kaybetme", cell(counts)),
+    ]
 
 
 def overview(results: Results, prices: Prices) -> list[str]:
@@ -84,14 +91,7 @@ def describe(comparison: Comparison) -> str:
 
 
 def pairs(results: Results) -> list[str]:
-    """İkiden çok kolda toplam oran, kimin kiminle kıyaslandığını göstermez."""
-    if len(results.arms) < 3:
-        return []
-    lines = []
-    for arms in combinations(results.arms, 2):
-        between = score([c for c in results.comparisons if c.arms == arms], arms[0])
-        lines.append(f"{arms[0]} - {arms[1]}: {arms[0]} {_rate(between)}, {_counts(between)}")
-    return lines
+    return pair_scores(results.arms, results.comparisons)
 
 
 def undecided(results: Results) -> list[Comparison]:
@@ -130,11 +130,3 @@ def cost(comparisons: tuple[Comparison, ...], prices: Prices) -> str:
         return f"bilinmiyor ({pair(found.known)} çağrıda biliniyor)"
     count = found.known.whole
     return f"{dollars(found.total)}, {count} çağrı ({ESTIMATE}, ajan maliyetinden ayrı)"
-
-
-def _rate(found: Score) -> str:
-    return share(found.rate, f"{float(found.points):g}/{found.whole} kıyas")
-
-
-def _counts(found: Score) -> str:
-    return f"{found.wins}/{found.ties}/{found.losses}"

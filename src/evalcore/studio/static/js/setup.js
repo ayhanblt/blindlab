@@ -1,4 +1,4 @@
-// Deney Kur: istemler, kollar, tekrar, süre ve hakem. Yanında çalıştırmadan önce bilinecekler durur.
+// Deney Kur: istemler, kollar, tekrar, süre, hakem ve Jev. Yanında çalıştırmadan önce bilinecekler durur.
 import { armsSection } from "./arms.js";
 import { h, heading, notice, path, show } from "./dom.js";
 import { checkDraft, forgetDraft, isDirty, loadDraft, saveDraft } from "./drafts.js";
@@ -62,7 +62,8 @@ export async function setupScreen(screen) {
         general(draft.form, changed),
         tasks(draft, changed),
         armsSection(draft, changed),
-        judge(draft, changed)),
+        judge(draft, changed),
+        jev(draft, changed)),
       h("aside", { class: "sticky" },
         h("div", { class: "card" }, h("h2", {}, "Çalıştırmadan önce"), summary, outcome,
           h("div", { class: "actions" }, save, undo, next)))),
@@ -81,11 +82,12 @@ function general(form, changed) {
 
 function tasks(draft, changed) {
   return h("section", {}, h("h2", {}, "Görevler"),
-    draft.tasks.map(({ id, start, tests }) => h("div", { class: "card" },
+    draft.tasks.map(({ id, start, tests, checklist }) => h("div", { class: "card" },
       areaField(`${id}: istem`, draft.prompts, id, changed, { rows: 5 }),
       h("p", { class: "hint" },
         start ? "Başlangıç dosyaları var. " : "Başlangıç dosyası yok. ",
-        tests ? "Gizli testler var." : "Gizli test yok, bu görevde başarı ölçülmez."))),
+        tests ? "Gizli testler var." : "Gizli test yok, bu görevde başarı ölçülmez.",
+        checklist.length > 0 && ` Jev kontrol listesi: ${checklist.length} madde.`))),
     h("p", { class: "hint" }, "Yeni görev, başlangıç dosyaları ve gizli testler deney klasöründe düzenlenir: ",
       h("code", {}, "tasks/<görev>/start"), " ve ", h("code", {}, "tasks/<görev>/tests"), "."));
 }
@@ -111,5 +113,25 @@ function judge(draft, changed) {
   render();
   return h("section", {}, h("h2", {}, "Kör AI hakemi"), h("div", { class: "card" },
     checkField("Hakem açık", chosen, "enabled", update, { hint: "Teslimleri kimin yaptığını bilmeden ikişer ikişer kıyaslar." }),
+    details));
+}
+
+function jev(draft, changed) {
+  const chosen = draft.form.jev;
+  const details = h("div");
+  function render() {
+    show(details, chosen.enabled && [
+      h("div", { class: "columns" },
+        textField("Jev modeli", chosen, "model", changed),
+        textField("Anahtarı taşıyan ortam değişkeni", chosen, "key", changed, { hint: "Yalnızca adı. Anahtarın kendisini buraya yazma." })),
+      textField("Servis adresi", chosen, "endpoint", changed, { hint: "OpenRouter veya aynı biçimi kullanan başka bir servis." }),
+      draft.tasks.filter(({ checklist }) => checklist.length).map(({ id, checklist }) =>
+        [h("p", { class: "label" }, `${id}: sorulacak maddeler`), h("ul", {}, checklist.map((question) => h("li", {}, question)))]),
+      h("p", { class: "hint" }, "Maddeler deney klasöründe düzenlenir: ", h("code", {}, "tasks/<görev>/checklist.toml"), "."),
+    ]);
+  }
+  render();
+  return h("section", {}, h("h2", {}, "Jev kontrol listesi"), h("div", { class: "card" },
+    checkField("Jev açık", chosen, "enabled", () => { render(); changed(); }, { hint: "Her teslime görevin evet/hayır sorularını sorar. İsteğe bağlıdır, sonucu ayrı gösterilir." }),
     details));
 }

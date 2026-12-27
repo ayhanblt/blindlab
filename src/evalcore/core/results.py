@@ -8,9 +8,12 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from evalcore.core.audits import Audit, load_audit
 from evalcore.core.comparisons import Comparison, eligible, judged_state
 from evalcore.core.failures import Failure
 from evalcore.core.records import Attempts, read_current, read_record
+from evalcore.core.reviews import FOLDER as REVIEWS
+from evalcore.core.reviews import Review, load_reviews
 
 
 @dataclass(frozen=True)
@@ -85,6 +88,9 @@ class Results:
     runs: tuple[Result, ...]
     judge: dict | None = None  # None: hakem kapalı
     comparisons: tuple[Comparison, ...] = ()
+    jev: dict | None = None  # None: Jev kapalı
+    audits: tuple[Audit, ...] = ()
+    reviews: tuple[Review, ...] = ()  # insan hakemi hiç karar vermediyse boş
 
 
 def load_results(folder: Path) -> Results:
@@ -104,6 +110,9 @@ def read_results(folder: Path, current: dict) -> Results:
         runs=runs,
         judge=judge,
         comparisons=tuple(load_comparison(folder, entry, judge, runs) for entry in entries),
+        jev=current.get("jev"),
+        audits=tuple(load_audit(folder, entry, runs) for entry in current.get("audits", [])),
+        reviews=load_reviews(folder, current, runs) if (folder / REVIEWS).is_dir() else (),
     )
 
 

@@ -1,4 +1,4 @@
-"""Raporun söyledikleri: başlık, dört sütun, listeler ve notlar. Terminal ve HTML bunu yazar.
+"""Raporun söyledikleri: başlık, sütunlar, listeler ve notlar. Terminal ve HTML bunu yazar.
 
 Bir hücre "değer" veya "değer (dayanağı)" biçimindedir, dayanak çoğu zaman pay ve paydadır.
 """
@@ -10,7 +10,7 @@ from dataclasses import dataclass
 
 from evalcore.core.failures import Failure
 from evalcore.core.results import Result, Results
-from evalcore.report import judge
+from evalcore.report import human, jev, judge
 from evalcore.report.pareto import Point, pareto
 from evalcore.report.summary import ArmSummary
 from evalcore.report.text import ESTIMATE, dollars, pair, share
@@ -54,6 +54,8 @@ def groups(arms: list[ArmSummary], results: Results) -> list[Group]:
     found = [
         ("Başarı", success),
         ("Kör AI hakemi", judge.rows(results)),
+        ("İnsan hakemi", human.rows(results)),
+        ("Jev kontrol listesi", jev.rows(results)),
         (f"Verimlilik (maliyet: {ESTIMATE})", efficiency),
         ("Şeffaflık", openness),
     ]

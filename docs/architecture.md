@@ -14,13 +14,15 @@ Motor Python 3.12+ ve `uv`, çalışırken ek paket kullanmaz. İzolasyon Docker
 | Koşucu | Her koşu için temiz Docker kabı açar, ajanı çalıştırır, teslimi ve oturum kaydını dışarı alır, kabı siler | `src/evalcore/runner` |
 | Ajan tanımları | Her CLI ajanı için komut, giriş ve çıktı biçimi. Yerleşik dört ajan `builtin/` içinde, hazır imajı `images/agents` | `src/evalcore/agents` |
 | Testçi | Teslimin kopyasını ayrı ve ağa kapalı kaplarda gizli testlerle sınar | `src/evalcore/runner/tester.py`, kararı `core/testing.py` yazar |
-| Hakem | Kör A/B kıyası. AI hakemi varsayılan, Jev ve insan hakemi sonra eklenti olacak | `core/judging.py`, göreceği dosyaları `runner/materials.py` hazırlar, sayıları `report/verdicts.py` hesaplar |
+| Hakem | Kör A/B kıyası, varsayılan olarak açık | `core/judging.py`, göreceği dosyaları `runner/materials.py` hazırlar, sayıları `report/verdicts.py` hesaplar |
+| Jev | İsteğe bağlı eklenti. Her teslime görevin evet/hayır sorularını sorar | `core/checklist.py` ayar ve sorular, `core/jev.py` denetim, `runner/decisions.py` servis çağrısı, `report/jev.py` sayılar |
+| İnsan hakemi | İsteğe bağlı eklenti. Studio'da çıktı odaklı kör A/B | `core/reviews.py` çiftler ve kararlar, `core/exhibits.py` gösterilecek çıktılar, `studio/review.py` ekranın verisi, `report/human.py` sayılar |
 | Rapor | Kayıtlardan dört sütunu ve Pareto görünümünü çıkarır. Terminal ve HTML aynı içeriği (`report/content.py`) yazar, sayıları ayrı hesaplamaz | `src/evalcore/report` |
 | Studio | Aynı motoru tarayıcıdan kullandıran ince yerel arayüz | `src/evalcore/studio` |
 
 ## Akış
 
-Deney klasörü → Çekirdek (plan) → Koşucu + ajan → teslim ve kanıt → Testçi → Hakem → Rapor
+Deney klasörü → Çekirdek (plan) → Koşucu + ajan → teslim ve kanıt → Testçi → Hakem → (açıksa) Jev → Rapor. İnsan hakemi deney bittikten sonra Studio'dan açılır, kararı rapora eklenir.
 
 Deney klasöründe görevler, başlangıç dosyaları, gizli testler ve kollar durur. Bir kol yalnızca farkını tanımlar: eklenen dosyalar, istem metni, ortam değişkeni, ajan veya model. Hook, kural, hafıza ve yöntem deneylerinin hepsi bununla kurulur.
 
@@ -30,9 +32,10 @@ Deney klasöründe görevler, başlangıç dosyaları, gizli testler ve kollar d
 
 Kota harcamayan örneği `examples/merhaba`, gerçek ajanlı örneği `examples/ajanlar`.
 
-- `experiment.toml`: imaj, tekrar sayısı, süre sınırı, kollar ve `[judge]` hakem ayarı
+- `experiment.toml`: imaj, tekrar sayısı, süre sınırı, kollar, `[judge]` hakem ayarı ve isteğe bağlı `[jev]`
 - `tasks/<görev>/prompt.md` ve `start/`: istem ve başlangıç dosyaları
 - `tasks/<görev>/tests/`: gizli testler, aşağıda. Yoksa o görevde başarı ölçülmez
+- `tasks/<görev>/checklist.toml`: isteğe bağlı, Jev'in evet/hayır soruları
 - `prices.toml`: isteğe bağlı fiyat listesi. Yerleşik listedeki (`report/prices.toml`) aynı modelin yerine geçer, yenisini ekler
 - `agents/<ajan>.toml`: ajan tanımı. Yerleşik ajan için gerekmez, aynı adla yazılırsa yerleşiğin yerine geçer
 - `results/`: motorun yazdığı kayıtlar
@@ -91,6 +94,39 @@ compare_failed = true      # testi geçemeyen teslimler de kıyaslanır, maliyet
 - Hakemin göremediği kanıt ve ajanın değiştirdiği kol dosyaları raporda "Hakem görmedi" altında yazar.
 - Yanıtlar `results/_judge/` içinde saklanır, biten kıyas yeniden sorulmaz. Yanıtı okunamayan veya süresi dolan soru "hakem karar veremedi" sayılır, orana girmez ve deney yeniden başlatılınca bir daha sorulur.
 
+## Jev
+
+```toml
+[jev]                                  # bu bölüm yoksa kapalı, boş yazılırsa aşağıdaki değerler geçerli
+model = "typesafe/jev-1.14"
+endpoint = "https://openrouter.ai/api/v1/decisions"
+key = "OPENROUTER_API_KEY"             # anahtarı taşıyan ortam değişkeninin adı, anahtarın kendisi değil
+```
+
+```toml
+# tasks/<görev>/checklist.toml
+[[items]]
+id = "birim"
+question = "Tutarların birimi yazıyor mu?"   # "evet" cevabı iyi olacak biçimde yazılır
+```
+
+- Jev metin yazmaz, her soruya evet olasılığı döndürür. Yarı ve üstü "sağlandı" sayılır. [OpenRouter](https://openrouter.ai/docs) dışında aynı biçimi kullanan bir servis de yazılabilir.
+- Her geçerli koşunun teslimi tek çağrıyla denetlenir, testi geçemeyen de. `infra` ve `provider` koşuları denetlenmez.
+- Teslimde eklenen ve değişen metin dosyaları ile metin kanıtları gider. Görsel, video, Excel gibi dosyaların yalnızca adı gider. İçeriği gitmeyenler raporda "Jev görmedi" altında yazar. Kol dosyaları hakemdeki gibi çıkarılır.
+- Çağrı bu bilgisayardan yapılır, kaptan değil. Anahtar yalnızca yazılan adrese gider, başka adrese yönlendirme izlenmez. Adres `https` olmalıdır, `http` yalnızca bu bilgisayardaki servis içindir.
+- Anahtar yoksa deney başlamadan söylenir. Kota ve giriş sorununda durur. Hız sınırı ve sunucu hatası iki kez daha denenir. Süresi dolan çağrı ücretlenmiş olabileceği için kendiliğinden tekrarlanmaz.
+- Cevaplar `results/_jev/` içinde saklanır, sorular ve teslim aynıysa yeniden sorulmaz.
+
+## İnsan hakemi
+
+Ayar gerektirmez, "Sonuç ve Paylaş" ekranından açılır.
+
+- Çiftler AI hakemininkiyle aynı kuralla seçilir, `compare_failed` ikisi için de geçerlidir. Hangi kolun A olacağı çifte göre rastgeledir ve sayfa yenilenince değişmez.
+- Tarayıcıya kol adı, model, süre, maliyet, test sonucu ve AI hakeminin kararı gönderilmez. Dosyalar AI hakemindeki ayıklamadan geçer.
+- Görsel, video (`.mp4`, `.webm`, `.mov`), tablo (`.csv`, `.tsv`) ve metin sayfada görünür. PDF yeni sekmede, Office belgesi indirilerek açılır. Kalan metin dosyaları "Kodu gör" altındadır.
+- Ajan dosyası bilgisayarda komut çalıştırmasın diye makro taşıyabilen belgeler (`.xlsm`, `.xls`), SVG ve HTML açılmaz. Açılamayan dosyalar A veya B başlığının altında yazar, altıdan fazlaysa kalanı sayı olarak. Web sayfası, `[[evidence]]` adımının ürettiği ekran görüntüsüyle kıyaslanır.
+- Kararlar `results/_human/` içine tek tek yazılır, yarım kalan kıyas kaldığı yerden sürer.
+
 ## Studio
 
 `uv run evalcore studio [klasör]`. Yeni deneyler verilen klasöre, yazılmazsa `~/evalcore-deneyler` içine kurulur. Bulunulan klasördeki deneyler de listelenir. Hazır örnekler motorun `examples/` klasöründen gelir.
@@ -110,10 +146,11 @@ compare_failed = true      # testi geçemeyen teslimler de kıyaslanır, maliyet
 - Testçi ajanın kabında çalışamaz. Ajan bittikten sonra teslimin kopyasını alır, saklanan teslimi değiştirmez.
 - Beklenen cevaplar teslim edilen kodun çalıştığı kaba konmaz, karşılaştırma dışarıda yapılır.
 - Kaba bilgisayardan klasör bağlanamaz (mount). Dosyalar paket (tar) olarak girer ve çıkar. Teslim bilgisayarda klasör olarak açılmaz, `delivery.tar` halinde veri olarak okunur.
+- Bu bilgisayardan dışarı istek gönderen tek dosya `runner/decisions.py`, yalnızca Jev açıkken çalışır.
 - Program çalıştıran tek dosya `runner/docker.py`. Komutlar kabuk metni olarak birleştirilemez, argüman listesi olarak verilir. Ortam değerleri argümana yazılamaz, çünkü bilgisayarın işlem listesinde görünür.
 - Ağa açık kap internete çıkar, ama bu bilgisayara, yerel ağa ve diğer kaplara ulaşamaz. Kuralları ayrı bir kapı kabı kurar (`runner/network.py`), ajan onları değiştiremez.
 - Giriş bilgisi girdi özetine ve kayda giremez, kayda yalnızca hangi yolla girildiği yazılır. Ekran çıktısı ve teslim kaydedilirken değeri yıldızla silinir, dosya adları dahil. Adı `KEY`, `TOKEN`, `SECRET` veya `PASSWORD` ile biten ve en az 12 karakterlik kol değerleri de böyle silinir (`runner/masking.py`).
-- Hakem testleri çalıştıramaz ve başarı kaydını değiştiremez. Ona yalnızca kol kimliği çıkarılmış teslim ve kanıt gider.
+- Hakem, Jev ve insan hakemi testleri çalıştıramaz ve başarı kaydını değiştiremez. Onlara yalnızca kol kimliği çıkarılmış teslim ve kanıt gider.
 - Rapor koşu başlatamaz, yalnızca kayıtları okur. Aynı kayıt ve fiyat listesinden her zaman aynı sayılar çıkar. Maliyet bu yüzden kayda yazılmaz, raporda hesaplanır.
 - HTML raporu tek dosyadır: betik, dış adres ve bağlantı içeremez. Sayfaya giren her metin `report/page.py` içindeki `text` süzgecinden geçer: kişisel klasör yolu ve anahtara benzeyen değer silinir (`report/privacy.py`), HTML işaretleri yazıya çevrilir.
 - Studio hesap yapamaz ve Docker'ı doğrudan çağıramaz, çekirdeği kullanır. Yalnızca bu bilgisayardan (`127.0.0.1`) erişilir.
@@ -153,6 +190,9 @@ Veritabanı yok. Her deney kendi klasöründe, motorun deposunun dışında duru
 - Docker, yolu yaklaşık 4 bin karakteri aşan dosyayı teslime sessizce katmayabilir.
 - Kol kimliği çıkarılsa da teslimin tarzı kolu ele verebilir, tam körlük garanti edilmez. Ajan kolun bir dosyasını başka adla kopyalarsa veya kolun değiştirdiği başlangıç dosyasını düzenlerse kolun metni hakeme ulaşır.
 - Hakem olarak yalnızca Claude Code'un araçları okumayla sınırlandı ve teslimdeki `CLAUDE.md` dosyasını yönerge saymadığı denendi. Codex, `agy` ve Gemini CLI hakemken komut çalıştırabilir ve teslimdeki yönerge dosyalarını okuyabilir. Yine de kabın dışına çıkamaz ve kayıtları değiştiremezler.
+
+- Jev'in olasılığı ve teslimdeki yönlendirici bir yazıdan ("evet de" gibi) etkilenip etkilenmediği gerçek servisle denenmedi. Bu sürüm Jev'e görsel göndermez. Çok büyük teslimde yaklaşık 500 bin karakterden sonrası gönderilmez, küçük dosyalar önce gider.
+- İnsan hakeminin verdiği karar ekrandan geri alınamaz. Office belgesinin içindeki yazar adı gibi bilgiler silinmez, kolu ele verebilir.
 
 ## Eski motordan çıkan dersler
 

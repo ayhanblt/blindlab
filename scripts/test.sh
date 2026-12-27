@@ -3,7 +3,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 run() { .venv/bin/python -m pytest -q -p no:cacheprovider "$@" 2>&1; }
-slow=(test_access test_blindness test_interruption test_judging test_known_experiment test_studio_run test_tester)  # her biri ayrı grup
+slow=(test_access test_blindness test_interruption test_jev_run test_judging test_known_experiment test_reviews test_studio_run test_tester)  # her biri ayrı grup
 ignored=("${slow[@]/#/--ignore=tests/}")
 ignored=("${ignored[@]/%/.py}")
 run -m "not docker" & jobs=($!)

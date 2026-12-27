@@ -62,7 +62,7 @@ export async function runScreen({ page, key, about, signal }) {
     const { session } = status;
     const step = session?.step;
     const runs = status.runs.map((run) =>
-      step?.arms.length === 1 && sameRun(run, { ...step, arm: step.arms[0] }) ? { ...run, state: "running" } : run);
+      step?.arms.length === 1 && !session.auditing && sameRun(run, { ...step, arm: step.arms[0] }) ? { ...run, state: "running" } : run);
     show(controls, bar(status, act, key));
     show(before, !session?.active && [
       hasUnsavedDraft(key) && notice("Deney Kur ekranında kaydedilmemiş değişikliğin var. Çalıştırınca kayıtlı hali kullanılır."),
@@ -111,7 +111,11 @@ function stateText(session, waiting) {
   return waiting ? `${waiting} koşu bekliyor` : "Bütün koşular yapılmış";
 }
 
-function stepText({ step, judged }) {
+function stepText({ step, judged, audited, auditing }) {
+  if (auditing) {
+    const count = audited ? ` (${audited[0]}/${audited[1]} teslim bitti)` : "";
+    return `Jev: ${step.task} / ${step.arms[0]} / ${step.repeat}. tekrar${count}`;
+  }
   if (step.arms.length === 1) return `${step.task} / ${step.arms[0]} / ${step.repeat}. tekrar`;
   const count = judged ? ` (${judged[0]}/${judged[1]} kıyas bitti)` : "";
   return `Hakem: ${step.task} / ${step.repeat}. tekrar / ${step.arms.join(" - ")}${count}`;

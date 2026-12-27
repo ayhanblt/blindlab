@@ -57,6 +57,8 @@ def article(
         sections.pareto_view(arms, text),
         sections.comparison_table(arms, results, text),
         sections.judge_view(results, prices, text, attach),
+        sections.human_view(results, text),
+        sections.jev_view(results, prices, text),
         sections.tasks(arms, results, text),
         sections.failures(arms, results, text),
         sections.notes(arms, results, text),

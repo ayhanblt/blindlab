@@ -19,3 +19,7 @@ agent = "sahte-hakem"
 # model = "..."          # ajanın çalıştıracağı model
 # image = "..."          # hakemin ajanı bu deneyin imajında yoksa
 # compare_failed = true  # testi geçemeyen teslimler de kıyaslanır, hakem maliyeti artar
+
+# Jev isteğe bağlıdır. Açmak için bu satırı yorumdan çıkar ve OPENROUTER_API_KEY ayarla, ücretlidir.
+# Soruları tasks/selam/checklist.toml içindedir.
+# [jev]

@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from evalcore.agents.definition import DEFAULT_JUDGE, Agent, find_agent, read_env
+from evalcore.core.checklist import CHECKLIST, Item, Jev, load_checklist, read_jev
 from evalcore.core.fields import identifier, known, unique
 from evalcore.core.hidden_tests import HiddenTests, load_tests
 from evalcore.errors import EvalError
@@ -14,7 +15,7 @@ from evalcore.errors import EvalError
 DEFINITION = "experiment.toml"
 DEFAULT_REPEATS = 1
 DEFAULT_TIMEOUT_SECONDS = 900
-_EXPERIMENT_KEYS = {"image", "repeats", "timeout_seconds", "arms", "judge"}
+_EXPERIMENT_KEYS = {"image", "repeats", "timeout_seconds", "arms", "judge", "jev"}
 _ARM_KEYS = {"id", "agent", "model", "files", "prompt_before", "prompt_after", "env"}
 _JUDGE_KEYS = {"agent", "model", "image", "compare_failed"}
 
@@ -25,6 +26,7 @@ class Task:
     prompt: str
     start: Path | None
     tests: HiddenTests | None = None
+    checklist: tuple[Item, ...] = ()  # Jev'in evet/hayır soruları
 
 
 @dataclass(frozen=True)
@@ -59,6 +61,7 @@ class Experiment:
     arms: tuple[Arm, ...]
     tasks: tuple[Task, ...]
     judge: Judge | None = None  # kapalıysa veya tek kol varsa None
+    jev: Jev | None = None  # yazılmadıysa kapalı
 
     @property
     def results(self) -> Path:
@@ -93,14 +96,18 @@ def build_experiment(root: Path, data: dict) -> Experiment:
         raise EvalError("experiment.toml: en az bir [[arms]] gerekli")
     arms = tuple(_arm(raw, root) for raw in raw_arms)
     unique([arm.id for arm in arms], "kol")
+    tasks, jev = _tasks(root), read_jev(data.get("jev"))
+    if jev and not any(task.checklist for task in tasks):
+        raise EvalError(f"[jev] açık ama hiçbir görevde tasks/<görev>/{CHECKLIST} yok")
     return Experiment(
         root=root,
         image=image,
         repeats=_positive(data, "repeats", DEFAULT_REPEATS),
         timeout_seconds=_positive(data, "timeout_seconds", DEFAULT_TIMEOUT_SECONDS),
         arms=arms,
-        tasks=_tasks(root),
+        tasks=tasks,
         judge=_judge(data.get("judge", {}), root, image) if len(arms) > 1 else None,
+        jev=jev,
     )
 
 
@@ -177,7 +184,8 @@ def _tasks(root: Path) -> tuple[Task, ...]:
         start = _folder(root, f"tasks/{task_id}/start", where) if start.exists() else None
         tests = folder / "tests"
         tests = _folder(root, f"tasks/{task_id}/tests", where) if tests.exists() else None
-        tasks.append(Task(task_id, prompt, start, load_tests(tests, where) if tests else None))
+        tests = load_tests(tests, where) if tests else None
+        tasks.append(Task(task_id, prompt, start, tests, load_checklist(folder, where)))
     return tuple(tasks)
 
 

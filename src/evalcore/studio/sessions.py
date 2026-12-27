@@ -8,6 +8,7 @@ import time
 from multiprocessing.connection import Connection
 from pathlib import Path
 
+from evalcore.core.audits import Audit
 from evalcore.core.comparisons import Comparison
 from evalcore.core.engine import Progress
 from evalcore.core.plan import Step
@@ -23,6 +24,7 @@ class Session:
         self.state, self.message = PREPARING, ""
         self.step: Step | None = None
         self.judged: tuple[int, int] | None = None  # biten kıyas, toplam kıyas
+        self.audited: tuple[int, int] | None = None  # biten Jev denetimi, toplamı
         self._stopping = False
         self._started, self._ended = time.monotonic(), None
         context = multiprocessing.get_context("spawn")
@@ -77,6 +79,8 @@ class Session:
             self.step = event
         elif isinstance(event.result, Comparison):
             self.judged = (event.index, event.total)
+        elif isinstance(event.result, Audit):
+            self.audited = (event.index, event.total)
         if not self._stopping:
             self.state = RUNNING
 

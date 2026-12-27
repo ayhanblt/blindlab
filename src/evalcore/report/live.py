@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 
 from evalcore.core.results import Result, Results
-from evalcore.report import judge
+from evalcore.report import jev, judge
 from evalcore.report.marks import MARKS, PASSED, mark_of
 from evalcore.report.prices import Prices, run_cost
 from evalcore.report.text import ESTIMATE, clean, dollars
@@ -31,6 +31,8 @@ def totals(results: Results, prices: Prices) -> list[Fact]:
     found.append((f"Biten koşuların maliyeti ({ESTIMATE})", _spent(done, prices)))
     if results.judge:
         found.append(("Hakem maliyeti", judge.cost(results.comparisons, prices)))
+    if results.jev:
+        found.append(("Jev maliyeti", jev.cost(results.audits, prices)))
     return found
 
 

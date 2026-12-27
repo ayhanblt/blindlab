@@ -8,6 +8,8 @@ results/<görev>/<kol>/r01-<girdi özeti>/attempt-1/
         <test>/              testin çıktıları
         record.json          testlerin kararı
 results/_judge/               hakemin yanıtları, düzeni `core/judging.py` içinde
+results/_jev/                 Jev'in yanıtları, düzeni `core/jev.py` içinde
+results/_human/               insan hakeminin kararları, düzeni `core/reviews.py` içinde
 results/current.json         son başlatılan deneyin koşuları ve klasörleri, rapor buradan okur
 
 Girdi özeti klasör adındadır: istem, dosyalar, ajan veya imaj değişince koşu yeniden yapılır,

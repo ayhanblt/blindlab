@@ -47,8 +47,11 @@ Ayhan'ın 26 Aralık 2026'da onayladığı iki öneri ("tamam 2 konuda hem fikir
 - Hakeme varsayılan olarak yalnızca iki teslimi de testi geçen çift gider. Kalanlar raporda "testten geçmediği için kıyaslanmadı" diye ayrı sayılır. Kullanıcı deney tanımında testi geçemeyen çiftleri de açabilir, maliyetin artacağı kendisine söylenir. Ayhan, 26 Aralık 2026: "alternatif bir seçenek olarak kalabilir kullanıcı planlarken bunu seçebilsin ancak maliyetin artacağını belirtelim."
 - Varsayılan hakem Claude Opus 5.6'dır ve değiştirilebilir. Hakem bir kolla aynı model ailesindense kullanıcı deney başlamadan ve raporda uyarılır. Ayhan, 26 Aralık 2026: "claude testinde claude hakem olursa bu taraflı bir test olur. benim tercihim her zaman üçüncü bir göz ama kullanıcının hangi modellerle test yapacağını bilemeyeceğimiz için default opus 5.6 ve değiştirilebilir olsun."
 - Hakeme log, ekran görüntüsü ve video gibi yerel kanıtlar da verilebilir. Hakemin okuyamadığı kanıt raporda "hakem görmedi" diye yazar.
-- Jev isteğe bağlı eklentidir, başlangıçta kapalıdır. Sonucu ayrı gösterilir. "jevi opsiyonel düşünmüştüm"
-- İnsan hakemi isteğe bağlıdır ve yalnızca kör A/B karşılaştırması yapar. Puan veya form doldurmaz. "insan hakeminde yalnızca A/B karşılaştırması tercih ederim"
+- Jev isteğe bağlı eklentidir, başlangıçta kapalıdır. "jevi opsiyonel düşünmüştüm" Görevin kapalı evet/hayır maddelerini her teslimde tek tek denetler. Oranı sağlanan madde / sorulan maddedir. Maliyeti ajan ve hakem maliyetinden ayrı gösterilir.
+- İnsan hakemi isteğe bağlıdır ve yalnızca kör A/B karşılaştırması yapar. Puan veya form doldurmaz, üç düğme ve isteğe bağlı kısa bir not vardır. "insan hakeminde yalnızca A/B karşılaştırması tercih ederim"
+- İnsan hakemi çıktı odaklıdır: önce görsel, video, tablo ve belge yan yana görünür, kod yalnızca istenirse açılır. "çıktı odaklı olsa kullanırım [...] ama kod okumam yani."
+- İnsan hakeminin kazanma oranı AI hakemininkiyle aynı formülle hesaplanır ve varsayılan olarak aynı çiftleri (ikisi de testi geçen) kıyaslar.
+- Jev ve insan hakemi başarıya, tutarlılığa ve AI hakeminin oranına karışmaz. Raporda ayrı satır ve bölümdedir. "Şimdilik  Jev (kapalı kural kontrolü) + Çıktı Odaklı Kör A/B İnsan Hakemi böyle devam edelim."
 
 ### Hata ayrımı
 
