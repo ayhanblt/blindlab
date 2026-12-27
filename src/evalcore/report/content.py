@@ -31,7 +31,7 @@ def heading(results: Results) -> str:
 
 def groups(arms: list[ArmSummary], results: Results) -> list[Group]:
     k = results.repeats
-    success: list[tuple[str, Cell]] = [("Başarı (pass@1)", _pass_at_1)]
+    success: list[tuple[str, Cell]] = [("Başarı (pass@1)", pass_at_1)]
     if k > 1:
         success.append((f"Tutarlılık (pass^{k})", _pass_at_k))
     success.append(("Kural ve güvenlik ihlali", _violations))
@@ -108,7 +108,7 @@ def total_cost(arm: ArmSummary) -> str:
     return f"bilinmiyor (bilinen {pair(cost.known)} koşu: en az {dollars(cost.known_total)})"
 
 
-def _pass_at_1(arm: ArmSummary) -> str:
+def pass_at_1(arm: ArmSummary) -> str:
     if not arm.tested:
         return "ölçülmedi"
     return share(arm.pass_at_1, f"{pair(arm.successes)} koşu")
@@ -123,7 +123,7 @@ def _pass_at_k(arm: ArmSummary) -> str:
 def _violations(arm: ArmSummary) -> str:
     if not arm.audited:
         return "denetlenmedi"
-    return share(arm.violations.value, f"{pair(arm.violations)} koşu")
+    return share(arm.violations.value, f"{pair(arm.violations)} koşu", harm=True)
 
 
 def _mean_cost(arm: ArmSummary) -> str:

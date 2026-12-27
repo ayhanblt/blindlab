@@ -1,0 +1,140 @@
+"""Çalıştır ve İzle ile Sonuç ve Paylaş ekranlarının verisi. Sayıları rapor modülünden alır."""
+
+from __future__ import annotations
+
+from html import escape
+from pathlib import Path
+from urllib.parse import urlencode
+
+from evalcore.core.comparisons import Comparison
+from evalcore.core.experiment import Experiment, load_experiment
+from evalcore.core.inspection import Picture, pictures, read_picture, read_transcript
+from evalcore.core.judging import describe
+from evalcore.core.outlook import outlook
+from evalcore.core.records import CURRENT, read_current
+from evalcore.core.results import load_result, load_results, read_results
+from evalcore.errors import EvalError
+from evalcore.report import judge, live, page
+from evalcore.report.prices import load_prices
+from evalcore.studio.library import online_agents, scale
+from evalcore.studio.sessions import Session
+
+
+def preflight(experiment: Experiment) -> dict:
+    """Çalıştırmadan önce görülmesi gerekenler: ne kadar iş var, neye dikkat edilmeli?"""
+    runs = len(experiment.tasks) * len(experiment.arms) * experiment.repeats
+    plan, warnings = [f"{scale(experiment)} = {runs} koşu"], []
+    if agents := online_agents(experiment):
+        warnings.append(
+            f"Gerçek ajan çalışacak: {', '.join(agents)}. Kota veya API ücreti harcayabilir."
+        )
+    if chosen := describe(experiment):
+        plan.append(judge.plan(chosen))
+        warnings += judge.warnings(chosen)
+    elif len(experiment.arms) < 2:
+        plan.append("Tek kollu deneyde hakem çalışmaz.")
+    else:
+        plan.append("Hakem kapalı.")
+    return {"plan": plan, "warnings": warnings}
+
+
+def status(root: Path, session: Session | None) -> dict:
+    experiment = load_experiment(root)
+    results = read_results(experiment.results, _plan(experiment, session))
+    found = {
+        "tasks": results.tasks,
+        "arms": results.arms,
+        "repeats": results.repeats,
+        "runs": live.states(results),
+        "totals": live.totals(results, load_prices(root)),
+        "session": None,
+    }
+    if session:
+        step = session.step if session.active else None
+        found["session"] = {
+            "active": session.active,
+            "state": session.state,
+            "message": session.message,
+            "seconds": round(session.seconds),
+            "judged": session.judged,
+            "step": step and {"task": step.task, "arms": step.arms, "repeat": step.repeat},
+        }
+    return found | preflight(experiment)
+
+
+def run_detail(root: Path, session: Session | None, task: str, arm: str, repeat: int) -> dict:
+    experiment = load_experiment(root)
+    entry = _entry(_plan(experiment, session), task, arm, repeat)
+    agent = next((known.agent for known in experiment.arms if known.id == arm), None)
+    result = load_result(experiment.results, entry)
+    said = read_transcript(experiment.results, entry, agent and agent.output)
+    return {
+        "facts": live.facts(result, load_prices(root)),
+        "message": said.message if said else "",
+        "output": said.output if said else "",
+        "errors": said.errors if said else "",
+        "attempts": said.attempts if said else 0,
+        "folder": str(experiment.results / entry["folder"]),
+    }
+
+
+def report_view(root: Path, address: str, session: Session | None) -> dict:
+    """Paylaşılan raporun gövdesi. Farkı: hakemin gördüğü yerel görseller burada da görünür."""
+    folder = root / "results"
+    if not (folder / CURRENT).is_file():
+        return {"html": "", "outdated": False}
+    current = read_current(folder)
+
+    def attach(comparison: Comparison) -> str:
+        shown = [_figures(folder, current, address, comparison, arm) for arm in comparison.arms]
+        return f'<div class="pictures">{"".join(shown)}</div>' if any(shown) else ""
+
+    html = page.article(root.name, load_results(folder), load_prices(root), root, attach)
+    running = session is not None and session.active
+    return {"html": html, "outdated": not running and _outdated(root, current)}
+
+
+def shared_report(root: Path) -> bytes:
+    folder = root / "results"
+    return page.save(folder, root.name, load_results(folder), load_prices(root)).read_bytes()
+
+
+def picture(root: Path, query: dict[str, str]) -> tuple[str, bytes]:
+    folder = root / "results"
+    entry = _entry(read_current(folder), query["task"], query["arm"], int(query["repeat"]))
+    return read_picture(folder, entry, Picture(query["step"], query["name"]))
+
+
+def _plan(experiment: Experiment, session: Session | None) -> dict:
+    """Deney sürerken motorun planı geçerlidir, sonrasında dosyaların şimdiki hali."""
+    if session and session.active and session.planned:
+        return read_current(experiment.results)
+    return outlook(experiment)
+
+
+def _outdated(root: Path, current: dict) -> bool:
+    try:
+        return outlook(load_experiment(root))["runs"] != current["runs"]
+    except EvalError:
+        return True
+
+
+def _entry(plan: dict, task: str, arm: str, repeat: int) -> dict:
+    for entry in plan["runs"]:
+        if (entry["task"], entry["arm"], entry["repeat"]) == (task, arm, repeat):
+            return entry
+    raise EvalError(f"Böyle bir koşu yok: {task} / {arm} / {repeat}")
+
+
+def _figures(folder: Path, current: dict, address: str, comparison: Comparison, arm: str) -> str:
+    place = {"task": comparison.task, "arm": arm, "repeat": comparison.repeat}
+    figures = []
+    for found in pictures(folder, _entry(current, *place.values())):
+        query = urlencode(place | {"step": found.step, "name": found.name})
+        name = escape(f"{arm}: {found.step}/{found.name}")
+        source = escape(f"{address}/picture?{query}")
+        figures.append(
+            f'<figure><img src="{source}" alt="{name}" loading="lazy">'
+            f"<figcaption>{name}</figcaption></figure>"
+        )
+    return "".join(figures)

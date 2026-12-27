@@ -11,6 +11,8 @@ from evalcore.core.fields import identifier, known, unique
 from evalcore.core.hidden_tests import HiddenTests, load_tests
 from evalcore.errors import EvalError
 
+DEFINITION = "experiment.toml"
+DEFAULT_REPEATS = 1
 DEFAULT_TIMEOUT_SECONDS = 900
 _EXPERIMENT_KEYS = {"image", "repeats", "timeout_seconds", "arms", "judge"}
 _ARM_KEYS = {"id", "agent", "model", "files", "prompt_before", "prompt_after", "env"}
@@ -65,13 +67,22 @@ class Experiment:
 
 def load_experiment(root: Path) -> Experiment:
     root = root.resolve()
-    path = root / "experiment.toml"
+    return build_experiment(root, read_definition(root)[1])
+
+
+def read_definition(root: Path) -> tuple[str, dict]:
+    """experiment.toml dosyasının metni ve içeriği."""
     try:
-        data = tomllib.loads(path.read_text(encoding="utf-8"))
+        text = (root / DEFINITION).read_text(encoding="utf-8")
+        return text, tomllib.loads(text)
     except FileNotFoundError:
         raise EvalError(f"Deney klasöründe experiment.toml yok: {root}") from None
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
         raise EvalError(f"experiment.toml okunamadı: {exc}") from None
+
+
+def build_experiment(root: Path, data: dict) -> Experiment:
+    """`data`, dosyaya henüz yazılmamış bir tanım da olabilir."""
     known(data, _EXPERIMENT_KEYS, "experiment.toml")
 
     image = _text(data, "image", "experiment.toml", required=True)
@@ -85,7 +96,7 @@ def load_experiment(root: Path) -> Experiment:
     return Experiment(
         root=root,
         image=image,
-        repeats=_positive(data, "repeats", 1),
+        repeats=_positive(data, "repeats", DEFAULT_REPEATS),
         timeout_seconds=_positive(data, "timeout_seconds", DEFAULT_TIMEOUT_SECONDS),
         arms=arms,
         tasks=_tasks(root),
@@ -129,10 +140,7 @@ def _judge(raw: object, root: Path, image: str) -> Judge | None:
     if not isinstance(raw, dict):
         raise EvalError("experiment.toml: 'judge' [judge] bölümü veya false olmalı")
     known(raw, _JUDGE_KEYS, "[judge]")
-    name, model = DEFAULT_JUDGE
-    raw = {"agent": name} | raw
-    if raw["agent"] == name:
-        raw = {"model": model} | raw
+    raw = with_default_judge(raw)
     agent, model = _agent(raw, root, "[judge]")
     compare_failed = raw.get("compare_failed", False)
     if not isinstance(compare_failed, bool):
@@ -141,6 +149,13 @@ def _judge(raw: object, root: Path, image: str) -> Judge | None:
     if image.startswith("-"):
         raise EvalError("[judge]: 'image' geçerli bir Docker imajı adı olmalı")
     return Judge(agent.as_judge(), model, image, compare_failed)
+
+
+def with_default_judge(raw: dict) -> dict:
+    """[judge] bölümünde yazılmayan ajan ve model."""
+    name, model = DEFAULT_JUDGE
+    raw = {"agent": name} | raw
+    return {"model": model} | raw if raw["agent"] == name else raw
 
 
 def _tasks(root: Path) -> tuple[Task, ...]:

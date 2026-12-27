@@ -18,6 +18,15 @@ class Run:
         return f"{self.task.id} / {self.arm.id} / {self.repeat}"
 
 
+@dataclass(frozen=True)
+class Step:
+    """Sırası gelen iş. Tek kol varsa koşudur, iki kol varsa hakemin kıyasıdır."""
+
+    task: str
+    arms: tuple[str, ...]
+    repeat: int
+
+
 def plan_runs(experiment: Experiment) -> list[Run]:
     """Kolları iç içe sıralar ve her görevde başlayan kolu değiştirir.
 

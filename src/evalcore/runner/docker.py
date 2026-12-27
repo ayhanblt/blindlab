@@ -6,6 +6,7 @@ import json
 import os
 import subprocess
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import IO
 
@@ -51,7 +52,23 @@ def create(options: list[str], image: str, args: tuple[str, ...], env: dict[str,
     lines = "".join(f"{key}={value}\n" for key, value in env.items() if key not in direct)
     names = [f"--env={key}" for key in direct]
     command = ("create", "--env-file=/dev/stdin", *names, *options, image, *args)
-    return call(*command, data=lines.encode(), env=os.environ | direct)
+    return open_container(*command, data=lines.encode(), env=os.environ | direct)
+
+
+def open_container(*args: str, **options: object) -> str:
+    """Kap kuran komutu çalıştırır, kabın kimliğini döndürür.
+
+    Komut yarıda kesilirse Docker kabı yine de kurar ve kimse silmez. Bu yüzden komut ayrı bir iş
+    parçacığında sonuna kadar gider, bu sırada durdurma gelirse kurulan kap hemen silinir.
+    """
+    with ThreadPoolExecutor(1) as pool:
+        opening = pool.submit(call, *args, **options)
+        try:
+            return opening.result()
+        except KeyboardInterrupt:
+            if opening.exception() is None:
+                remove(opening.result())
+            raise
 
 
 def attach(
@@ -118,7 +135,8 @@ def state(container: str) -> dict:
 
 
 def remove(container: str) -> None:
-    result = _run("rm", "--force", "--volumes", container)
+    with ThreadPoolExecutor(1) as pool:  # durdurma gelse de silme yarıda kalmaz
+        result = pool.submit(_run, "rm", "--force", "--volumes", container).result()
     if result.returncode != 0:
         raise DockerError(f"Kap silinemedi: {container}: {_message(result)}")
 

@@ -50,8 +50,8 @@ def test_chart_places_points_on_both_axes_and_labels_do_not_overlap():
     points = [Point(f"kol-{i}", 0.0101 + i / 10_000, Fraction(1), ()) for i in range(8)]
     points.append(Point("orta", 0.01, Fraction(1, 2), ("kol-0",)))
     svg = chart.draw(points, str)
-    # Eksen 0-0,015 dolar ve 680 birim: 60 + 0,01 / 0,015 × 680. Dikeyde 28 ile 344'ün ortası.
-    assert '<circle class="behind" cx="513.3" cy="186.0"' in svg
+    # Eksen 0-0,015 dolar ve 880 birim: 60 + 0,01 / 0,015 × 880. Dikeyde 36 ile 380'in ortası.
+    assert '<circle class="behind" cx="646.7" cy="208.0"' in svg
     boxes = []
     for x, y, anchor, name in re.findall(
         r'class="name" x="([\d.]+)" y="([\d.]+)" text-anchor="(\w+)">([^<]+)', svg
@@ -59,7 +59,7 @@ def test_chart_places_points_on_both_axes_and_labels_do_not_overlap():
         width = len(name) * 7
         left = float(x) - (width if anchor == "end" else 0)
         boxes.append((left, float(y), left + width))
-    assert len(boxes) == 9 and all(left > 0 and right < 760 for left, _, right in boxes)
+    assert len(boxes) == 9 and all(left > 0 and right < 960 for left, _, right in boxes)
     for i, one in enumerate(boxes):
         for two in boxes[i + 1 :]:
             assert abs(one[1] - two[1]) >= 17 or one[2] <= two[0] or two[2] <= one[0]
@@ -70,4 +70,4 @@ def test_chart_axis_covers_every_cost(cost):
     svg = chart.draw([Point("a", cost, Fraction(1), ())], str)
     x = float(re.search(r'<circle[^>]* cx="([\d.]+)"', svg)[1])
     ticks = [float(value) for value in re.findall(r">\$([\d.]+)<", svg)]
-    assert 60 <= x <= 740 and ticks[-1] >= cost and len(set(ticks)) == len(ticks) <= 6
+    assert 60 <= x <= 940 and ticks[-1] >= cost and len(set(ticks)) == len(ticks) <= 6

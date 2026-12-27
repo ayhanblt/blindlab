@@ -15,8 +15,16 @@ from evalcore.report.verdicts import Score, count_states, judge_cost, score
 
 def announce(judge: dict) -> str:
     """Deney başlamadan söylenir: hakem kim, ne kadar çalışacak, neye dikkat etmeli?"""
+    return "\n".join([plan(judge), *warnings(judge)])
+
+
+def plan(judge: dict) -> str:
     planned = judge["planned"]
-    lines = [f"Hakem: {_name(judge)}. En çok {planned} kıyas, {planned * 2} hakem çağrısı."]
+    return f"Hakem: {_name(judge)}. En çok {planned} kıyas, {planned * 2} hakem çağrısı."
+
+
+def warnings(judge: dict) -> list[str]:
+    lines = []
     if judge["online"]:
         lines.append("Teslimler ve kanıtlar hakemin sağlayıcısına gönderilir.")
     if judge["compare_failed"]:
@@ -24,7 +32,7 @@ def announce(judge: dict) -> str:
             "Uyarı: Testi geçemeyen teslimler de hakeme gidecek (compare_failed)."
             " Bu, hakem maliyetini artırır."
         )
-    return "\n".join([*lines, *bias(judge)])
+    return [*lines, *bias(judge)]
 
 
 def rows(results: Results) -> list[tuple[str, Callable[[ArmSummary], str]]]:
@@ -45,7 +53,7 @@ def overview(results: Results, prices: Prices) -> list[str]:
     comparisons = results.comparisons
     lines = [f"Hakem: {_name(results.judge)}"]
     lines += [f"{state.value}: {count}" for state, count in count_states(comparisons).items()]
-    lines.append(f"Hakem maliyeti: {_cost(comparisons, prices)}")
+    lines.append(f"Hakem maliyeti: {cost(comparisons, prices)}")
     if results.judge["compare_failed"]:
         lines.append("Testi geçemeyen teslimler de kıyaslandı (compare_failed).")
     return lines
@@ -114,13 +122,14 @@ def bias(judge: dict) -> list[str]:
     ]
 
 
-def _cost(comparisons: tuple[Comparison, ...], prices: Prices) -> str:
-    cost = judge_cost(comparisons, prices)
-    if not cost.known.whole:
+def cost(comparisons: tuple[Comparison, ...], prices: Prices) -> str:
+    found = judge_cost(comparisons, prices)
+    if not found.known.whole:
         return "yok, yanıt alınan çağrı olmadı"
-    if cost.total is None:
-        return f"bilinmiyor ({pair(cost.known)} çağrıda biliniyor)"
-    return f"{dollars(cost.total)}, {cost.known.whole} çağrı ({ESTIMATE}, ajan maliyetinden ayrı)"
+    if found.total is None:
+        return f"bilinmiyor ({pair(found.known)} çağrıda biliniyor)"
+    count = found.known.whole
+    return f"{dollars(found.total)}, {count} çağrı ({ESTIMATE}, ajan maliyetinden ayrı)"
 
 
 def _rate(found: Score) -> str:

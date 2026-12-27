@@ -30,6 +30,10 @@ class Access:
     secrets: tuple[bytes, ...] = field(default=(), repr=False)
 
 
+def is_secret_name(name: str) -> bool:
+    return bool(_SECRET_NAME.search(name))
+
+
 def resolve_access(experiment: Experiment) -> dict[str, Access]:
     """Kol kimliği (hakem için JUDGE) → giriş.
 
@@ -58,7 +62,7 @@ def _access(agent: Agent, env: dict[str, str], home: bytes | None) -> Access | N
     named = tuple(
         value.encode()
         for name, value in env.items()
-        if _SECRET_NAME.search(name) and len(value) >= _SECRET_LENGTH
+        if is_secret_name(name) and len(value) >= _SECRET_LENGTH
     )
     if own := {name: env[name] for name in agent.credentials if env.get(name)}:
         return _with_keys(own, named)

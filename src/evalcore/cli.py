@@ -18,6 +18,8 @@ from evalcore.errors import EvalError
 from evalcore.report import judge, page
 from evalcore.report.prices import load_prices
 from evalcore.report.terminal import describe_run, render
+from evalcore.studio.library import HOME
+from evalcore.studio.server import serve
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -30,6 +32,14 @@ def main(argv: list[str] | None = None) -> int:
     login = commands.add_parser("login", help="ajanın kendi resmî girişini kap içinde açar")
     login.add_argument("folder", type=Path, help="deney klasörü")
     login.add_argument("agent", help="ajanın adı")
+    studio = commands.add_parser("studio", help="deneyleri tarayıcıdan kurar, çalıştırır, izler")
+    studio.add_argument(
+        "folder",
+        type=Path,
+        nargs="?",
+        default=Path(HOME),
+        help=f"yeni deneylerin kurulacağı klasör (yazılmazsa {HOME})",
+    )
     args = parser.parse_args(argv)
 
     # Kapatılma isteği Ctrl+C gibi ele alınır ki açık kap silinsin. Arka planda başlatılan
@@ -39,6 +49,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "login":
             return _login(args.folder, args.agent)
+        if args.command == "studio":
+            return _studio(args.folder)
         return _report(args.folder) if args.command == "report" else _run(args.folder)
     except EvalError as exc:
         print(f"Hata: {exc}", file=sys.stderr)
@@ -56,6 +68,17 @@ def _login(folder: Path, agent: str) -> int:
         raise EvalError("Giriş için bu komutu bir terminal penceresinde çalıştır")
     login_agent(load_experiment(folder), agent)
     print(f"\n'{agent}' girişi hazır.")
+    return 0
+
+
+def _studio(folder: Path) -> int:
+    # Bulunulan klasördeki deneyler de listelenir. Ev klasörünün tamamı taranmaz.
+    here = Path.cwd()
+    others = () if here in (Path.home(), Path(here.anchor)) else (here,)
+    try:
+        serve(folder, *others)
+    except KeyboardInterrupt:
+        pass
     return 0
 
 

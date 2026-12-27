@@ -1,0 +1,57 @@
+/* Renk, yazı ve ölçülerin tek yeri. Rapor da Studio da buradan okur. */
+:root {
+  color-scheme: light;
+  --page: #f6f6f3;
+  --card: #ffffff;
+  --band: #f1f1ed;
+  --ink: #17191c;
+  --soft: #565b61;
+  --line: #e2e2dc;
+  --edge: #8b8e88;
+  --accent: #2a4fd0;
+  --accent-soft: #e9eefc;
+  --on-accent: #ffffff;
+  --good: #1d6f42;
+  --good-soft: #e5f2ea;
+  --bad: #a93226;
+  --bad-soft: #fbeae7;
+  --late: #7d5200;
+  --late-soft: #fbf0d8;
+  --out: #565b61;
+  --out-soft: #eeeeea;
+  --warn: #fdf7e6;
+  --warn-line: #e6d6a8;
+
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --serif: Charter, "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --mono: ui-monospace, "SF Mono", Menlo, "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+  --radius: 8px;
+}
+
+/* Tema düğmesi bir onay kutusudur. Seçim betik gerektirmez, sunucusuz raporda da çalışır.
+   Baskı her zaman açık temadadır. */
+@media screen {
+  :root:has(#theme:checked) {
+    color-scheme: dark;
+    --page: #17191b;
+    --card: #1f2225;
+    --band: #272a2e;
+    --ink: #ecedee;
+    --soft: #a9aeb4;
+    --line: #33373b;
+    --edge: #777d84;
+    --accent: #93abff;
+    --accent-soft: #283152;
+    --on-accent: #14161a;
+    --good: #82d1a2;
+    --good-soft: #203a2c;
+    --bad: #f3a297;
+    --bad-soft: #472722;
+    --late: #e7c074;
+    --late-soft: #3f331c;
+    --out: #a9aeb4;
+    --out-soft: #2c3034;
+    --warn: #322b19;
+    --warn-line: #5c4f2b;
+  }
+}

@@ -58,7 +58,7 @@ def prepare() -> None:
 @contextmanager
 def guarded(owner: str) -> Iterator[str]:
     """Kuralları yazılmış bir ağ açar, kabın katılacağı `--network` değerini verir."""
-    guard = docker.call(
+    guard = docker.open_container(
         "run",
         "--detach",
         "--init",

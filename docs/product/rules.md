@@ -10,6 +10,8 @@ Bu belgede **kol**, kıyaslanan seçeneklerden biridir (ör. "hook'lu" ve "hook'
 - Açık kaynaktır, başkaları da kendi araştırmasında kullanabilir. "insanların da araştırmalarını kullanabilmesiydi"
 - Her şey kullanıcının bilgisayarında çalışır: yerel motor ve tarayıcıda açılan yerel Studio. github.io yalnızca durağan vitrindir, orada deney çalışmaz. "ok bana uygun."
 - Studio tek komutla açılır ve üç akışı vardır: Deney Kur, Çalıştır ve İzle, Sonuç ve Paylaş. Adım adım sihirbaz yapılmaz. "studioda her adımı oluştur vs zorlayıcı geldi sanki bana"
+- Studio ve paylaşılan rapor aynı görsel dili kullanır. Açık tema varsayılandır, koyu temaya düğmeyle geçilir. "default light olsun dark mode seçeneği de açık koyu geçişiyle yapılabilsin."
+- Studio sonradan yeni parça eklenebilecek biçimde, ayrı parçalarla yazılır. "geliştirilebilir olsun bazı şeyleri eklemek isteyebiliriz bu nedenle spagetti kod olmamalı."
 - Ürün tek bir sağlayıcıya bağlı kalmaz. İlk sürümde Claude Code, Codex ve Google tarafında Antigravity CLI (`agy`) yerleşiktir. Gemini CLI, API anahtarı olanlar için kalır. Yeni ajan, çekirdek koda dokunmadan bir tanım dosyasıyla eklenir. "sonradan başka sağlayıcılar yerel modeller kolayca eklenecek şekilde", "Onayla, agy ile"
   - Nedeni: Gemini CLI 18 Haziran 2026'dan beri [bireysel Google hesaplarında çalışmıyor](https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/). Google, `agy`'nin [başka bir araçtan ekransız çalıştırılmasına izin veriyor](https://antigravity.google/docs/faq).
 - Ürün adı kodda tek yerde durur ki kolay değişsin. `CriteriaLoop` adı yeni kodda ve belgede ürün adı olarak kullanılmaz. "Criterialoop ismini değiştireceğiz"

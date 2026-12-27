@@ -65,6 +65,18 @@ def find_agent(folder: Path, name: str) -> Agent:
     return load_agent(builtin if builtin.is_file() and not own.exists() else own)
 
 
+def available_agents(folder: Path) -> list[Agent]:
+    """Deneyde kullanılabilecek ajanlar. Tanımı bozuk olan listeye girmez."""
+    found = {path.stem for base in (folder, _BUILTIN) for path in base.glob("*.toml")}
+    agents = []
+    for name in sorted(found):
+        try:
+            agents.append(find_agent(folder, name))
+        except EvalError:
+            continue
+    return agents
+
+
 def load_agent(path: Path) -> Agent:
     try:
         data = tomllib.loads(path.read_text(encoding="utf-8"))

@@ -2,6 +2,7 @@
 
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -66,3 +67,28 @@ def test_stopping_removes_the_open_container(slow_second_task, sent):
     assert "devam eder" in error.decode()
     assert slow_second_task.containers() == []
     assert not (slow_second_task.attempts("g2")[0] / "record.json").exists()
+
+
+def test_stopping_while_a_container_is_being_created_leaves_nothing(folder, tmp_path):
+    """Docker, komutu yarıda kesilse de kabı kurar. Araya giren betik o anı uzatır."""
+    folder.experiment()
+    folder.task()
+    folder.agent("true")
+    created, shim = tmp_path / "kuruldu", tmp_path / "ara" / "docker"
+    shim.parent.mkdir()
+    shim.write_text(
+        f'#!/bin/sh\n[ "$1" = create ] || exec "{shutil.which("docker")}" "$@"\n'
+        f'id=$("{shutil.which("docker")}" "$@") && touch "{created}" && sleep 1 && echo "$id"\n'
+    )
+    shim.chmod(0o755)
+    process = subprocess.Popen(
+        [*CLI, "run", str(folder.root)],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        env=os.environ | {"PATH": f"{shim.parent}:{os.environ['PATH']}"},
+    )
+    _wait(created.exists)
+    assert folder.containers(), "test, kabın kurulduğu anı sınamalı"
+    process.send_signal(signal.SIGINT)
+    process.communicate(timeout=30)
+    assert process.returncode == 130 and folder.containers() == []

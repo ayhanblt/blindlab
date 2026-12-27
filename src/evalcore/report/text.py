@@ -9,8 +9,19 @@ from evalcore.report.summary import Ratio
 ESTIMATE = "API karşılığı tahmin"
 
 
-def share(value: Fraction | None, counts: str) -> str:
-    return "hesaplanamaz" if value is None else f"{percent(value)} ({counts})"
+class Share(str):
+    """Oranın yazısı. HTML raporu yanına çubuğunu da çizebilsin diye değerini taşır."""
+
+    value: Fraction
+    harm: bool  # yüksek olması kötü mü?
+
+
+def share(value: Fraction | None, counts: str, *, harm: bool = False) -> str:
+    if value is None:
+        return "hesaplanamaz"
+    text = Share(f"{percent(value)} ({counts})")
+    text.value, text.harm = value, harm
+    return text
 
 
 def percent(value: Fraction) -> str:

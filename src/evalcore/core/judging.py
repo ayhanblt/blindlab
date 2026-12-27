@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from itertools import combinations
 from pathlib import Path
@@ -20,6 +20,7 @@ from evalcore.core.access import Access
 from evalcore.core.comparisons import TIE, Comparison, eligible
 from evalcore.core.experiment import DEFAULT_TIMEOUT_SECONDS, Arm, Experiment, Task
 from evalcore.core.failures import Failure
+from evalcore.core.plan import Step
 from evalcore.core.records import RECORD, Attempts, read_record
 from evalcore.core.results import load_comparison, load_result
 from evalcore.core.running import Call, run_call
@@ -114,7 +115,10 @@ def entries(experiment: Experiment, setup: Setup | None, runs: list[dict]) -> li
 
 
 def compare(
-    experiment: Experiment, setup: Setup | None, current: dict
+    experiment: Experiment,
+    setup: Setup | None,
+    current: dict,
+    starting: Callable[[Step], None],
 ) -> Iterator[tuple[int, int, Comparison, bool]]:
     """Eksik yanıtları sorar. Sıra, toplam, sonuç ve hepsi önceden sorulmuş mu bilgisini verir."""
     chosen = [entry for entry in current["comparisons"] if entry["folders"]]
@@ -122,6 +126,7 @@ def compare(
     runs = tuple(load_result(experiment.results, run) for run in current["runs"])
     tasks = {task.id: task for task in experiment.tasks}
     for index, entry in enumerate(chosen, start=1):
+        starting(Step(entry["task"], tuple(entry["arms"]), entry["repeat"]))
         reused = True
         sides = [by_run[entry["task"], arm, entry["repeat"]] for arm in entry["arms"]]
         for folder, order in zip(entry["folders"], (sides, sides[::-1]), strict=True):

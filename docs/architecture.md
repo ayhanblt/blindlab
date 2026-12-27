@@ -1,10 +1,10 @@
 # Mimari
 
-Teknoloji, ana parçalar ve aralarındaki sınırlar. Studio henüz yazılmadı, sırası `docs/work/roadmap.md` içinde.
+Teknoloji, ana parçalar ve aralarındaki sınırlar.
 
 ## Teknoloji
 
-Motor Python 3.12+ ve `uv`, çalışırken ek paket kullanmaz. İzolasyon Docker. Studio motorun içinden sunulan durağan sayfa olacak, kullanıcı ayrıca Node kurmayacak.
+Motor Python 3.12+ ve `uv`, çalışırken ek paket kullanmaz. İzolasyon Docker. Studio, motorun içinden sunulan durağan sayfadır: Python'un kendi HTTP sunucusu, derlenmeyen CSS ve JavaScript. Node gerekmez.
 
 ## Parçalar
 
@@ -16,7 +16,7 @@ Motor Python 3.12+ ve `uv`, çalışırken ek paket kullanmaz. İzolasyon Docker
 | Testçi | Teslimin kopyasını ayrı ve ağa kapalı kaplarda gizli testlerle sınar | `src/evalcore/runner/tester.py`, kararı `core/testing.py` yazar |
 | Hakem | Kör A/B kıyası. AI hakemi varsayılan, Jev ve insan hakemi sonra eklenti olacak | `core/judging.py`, göreceği dosyaları `runner/materials.py` hazırlar, sayıları `report/verdicts.py` hesaplar |
 | Rapor | Kayıtlardan dört sütunu ve Pareto görünümünü çıkarır. Terminal ve HTML aynı içeriği (`report/content.py`) yazar, sayıları ayrı hesaplamaz | `src/evalcore/report` |
-| Studio | Aynı motoru tarayıcıdan kullandıran ince yerel arayüz | |
+| Studio | Aynı motoru tarayıcıdan kullandıran ince yerel arayüz | `src/evalcore/studio` |
 
 ## Akış
 
@@ -91,6 +91,18 @@ compare_failed = true      # testi geçemeyen teslimler de kıyaslanır, maliyet
 - Hakemin göremediği kanıt ve ajanın değiştirdiği kol dosyaları raporda "Hakem görmedi" altında yazar.
 - Yanıtlar `results/_judge/` içinde saklanır, biten kıyas yeniden sorulmaz. Yanıtı okunamayan veya süresi dolan soru "hakem karar veremedi" sayılır, orana girmez ve deney yeniden başlatılınca bir daha sorulur.
 
+## Studio
+
+`uv run evalcore studio [klasör]`. Yeni deneyler verilen klasöre, yazılmazsa `~/evalcore-deneyler` içine kurulur. Bulunulan klasördeki deneyler de listelenir. Hazır örnekler motorun `examples/` klasöründen gelir.
+
+- **Yeni özellik eklemek:** Sunucu adresi `api.py` içindeki `ROUTES` listesine, ekran `static/js/` içine ayrı dosya olarak eklenir. Kapı ve istek denetimi `server.py`, form `drafts.py`, canlı veri `monitor.py` içindedir.
+- **Ortak görünüm:** Renk, yazı ve ölçüler yalnızca `report/theme/tokens.css` içindedir. "Sonuç ve Paylaş" ekranı, paylaşılan raporla aynı gövdeyi (`report/page.py` `article`) gösterir. Tek farkı, hakemin gördüğü yerel görsellerin de açılmasıdır, bunlar paylaşılan dosyaya girmez.
+- **Tema:** Açık tema varsayılandır. Düğme betiksiz bir onay kutusudur, bu yüzden sunucusuz raporda da çalışır. Studio seçimi tarayıcıda hatırlar.
+- **Çalıştırma:** Her deney ayrı bir süreçte yürür. Durdur, terminaldeki Ctrl+C ile aynı yoldan geçer ve açık kabı siler. Studio kapanırsa deney de durur, kaldığı yerden devam edebilir.
+- **Matris:** Hangi koşunun bittiği deney dosyalarının şimdiki haline göre hesaplanır (`core/outlook.py`), Docker'a sorulmaz.
+- **Dosya düzenleme:** `experiment.toml` yorumlarıyla birlikte korunur, yalnızca değişen satır yazılır. Dosya bu arada başka yerde değiştiyse üstüne yazılmaz. Adından anahtar olduğu anlaşılan `env` değeri tarayıcıya gönderilmez.
+- **İstek denetimi:** Sunucu başka bir sitenin isteğini, tanımadığı `Host` adını ve JSON olmayan yazma isteğini reddeder. Tarayıcı klasörlere yalnızca Studio'nun verdiği kimlikle ulaşır.
+
 ## Sınırlar
 
 - Çekirdek hiçbir ajanın, modelin veya haftalık konunun adını bilemez. Ajanı tanımından, konuyu deney klasöründen okur.
@@ -129,6 +141,7 @@ Veritabanı yok. Her deney kendi klasöründe, motorun deposunun dışında duru
 
 ## Bilinen sınırlar
 
+- Studio'da şifre yoktur. Bu bilgisayarda oturum açabilen başka bir kullanıcı veya program, Studio açıkken adresine ulaşabilir.
 - Bu bilgisayarın doğrudan internete açık bir adresi varsa (ör. kiralık sunucu) ajan o adresten yerel servislere ulaşabilir, ağ kapısı yalnızca yerel adresleri kapatır.
 - Kaydedilenlerden giriş bilgisinin yalnızca olduğu gibi yazılmış hali silinir. Ajan onu sıkıştırır veya dönüştürürse, ya da koşu sırasında yenilenirse bulunamaz.
 - HTML raporundaki süzgeç biçime bakar: tanınan anahtar biçimlerini, `API_KEY=...` gibi yazımları ve ev klasörü yollarını siler. Hakem gerekçesinde veya hata mesajında geçen kişi adı, e-posta gibi bilgileri tanımaz. Tırnaksız yazılmış bir yol boşluklu adla bitiyorsa son kelimeleri (`/Users/ali/Yeni Proje` yazısında `Proje`), klasör adında iki nokta veya tırnak varsa yolun devamı kalabilir. Deneyin kendi klasörü bunun dışındadır. Paylaşmadan önce bu bölümlere göz atılmalı.

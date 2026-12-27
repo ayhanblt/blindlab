@@ -88,7 +88,12 @@ class Results:
 
 
 def load_results(folder: Path) -> Results:
-    current = read_current(folder)
+    """Son başlatılan deneyin sonuçları."""
+    return read_results(folder, read_current(folder))
+
+
+def read_results(folder: Path, current: dict) -> Results:
+    """`current`, current.json biçiminde bir plandır."""
     runs = tuple(load_result(folder, entry) for entry in current["runs"])
     judge = current.get("judge")
     entries = current.get("comparisons", [])

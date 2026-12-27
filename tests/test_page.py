@@ -125,7 +125,13 @@ def test_every_number_matches_the_hand_calculation_and_the_terminal():
 
 
 def test_page_tells_everything_the_terminal_lists():
-    shown = _Page(_render(_known())).text
+    page_ = _Page(_render(_known()))
+    shown = page_.text
+    # Grafiğe giremeyen kol, bilinen koşularının alt sınırıyla grafiğin altında durur.
+    assert page_.cells["b"] == [
+        "%50.0 (1/2 koşu)",
+        "bilinmiyor (bilinen 1/2 koşu: en az $0.5000)",
+    ]
     for expected in (
         "Hakem maliyeti: bilinmiyor (5/6 çağrıda biliniyor)",
         "aynı model ailesinden (F): a.",
@@ -138,7 +144,6 @@ def test_page_tells_everything_the_terminal_lists():
         "g1 / b / 2: provider: neden",
         "g1 / b / 1: kural: yanlış",
         "c geride, önünde: a",
-        "b: toplam maliyet bilinmiyor (bilinen 1/2 koşu: en az $0.5000)",
         "API karşılığı tahmin",
     ):
         assert expected in shown
@@ -149,13 +154,14 @@ def test_unfinished_experiment_says_so():
     waiting = Result("g1", "a", 2, None, ("test",))
     shown = _Page(_render(Results(2, ("g1",), ("a",), (run("g1", 1), waiting))))
     assert "Deney tamamlanmadı: 1 koşu" in shown.text
-    assert "svg" not in shown.tags and "Pareto" not in shown.text  # tek kolun kıyası yoktur
+    # Tek kolun kıyası ve önde olanı yoktur.
+    assert "Pareto" not in shown.text and "En yüksek başarı" not in shown.text
 
 
 def test_page_without_any_known_cost_has_no_chart():
     runs = (run("g", 1, arm="x", failure="infra", cost=1.0), run("g", 1, arm="y"))
     html = _render(Results(1, ("g",), ("x", "y"), runs))
-    assert "<svg" not in html and "Grafiğe girebilen kol yok" in html
+    assert 'class="pareto"' not in html and "Grafiğe girebilen kol yok" in html
 
 
 def test_page_is_self_contained_and_agent_text_stays_text():
