@@ -98,8 +98,9 @@ Sütunları ve üç Calibra fikrini Ayhan seçti. Formül, payda ve beraberlik a
 - GPT ile yazılan motorun kodu Blindlab'e taşınmaz. `ayhanblt/blindlab` deposunun `main` dalında o kod da geçmişi de yoktur.
 - `eval-core-minimal` dalına dokunulmaz, yeni depoya olduğu gibi taşınır. Ayhan, 28 Aralık 2026: "Şimdi eval-core-minimal’e dokunmayın o kalacak."
 - Eski dallar silinmez ve geçmişleri yeniden yazılmaz. Yayımlanmış deneyler motoru commit numarasıyla indiriyor:
-  - `hooks-guardrails-eval` ve `context-rules-memory-eval`: `criterialoop/criterialoop` deposunda `1ed914d`. Yeni depoda `eval-core-minimal` dalında durur.
-  - `sdd-artifacts-planning-eval`: `ayhanblt/agent-eval-core` adresinde `514c384`. Bu adres `criterialoop/criterialoop` deposuna yönlendirmeyle çalışıyor. Yeni depoda `engine-514c384` dalında durur.
+  - `hooks-guardrails-eval` ve `context-rules-memory-eval`: `1ed914d`, `ayhanblt/blindlab` deposunun `eval-core-minimal` dalında durur.
+  - `sdd-artifacts-planning-eval`: `514c384`, `ayhanblt/blindlab` deposunun `engine-514c384` dalında durur.
+  - Üç deneyin 28 Aralık 2026'dan önceki commit'leri motoru hâlâ `criterialoop/criterialoop` veya ona yönlenen `ayhanblt/agent-eval-core` adresinden indirir.
 - `criterialoop/criterialoop` en son silinir: önce üç deney yeni depoya yönlendirilir ve kurulabildikleri doğrulanır. Daha önce silinirse üçü de kurulamaz. Ayhan, 28 Aralık 2026: "önce ayhanblt/blindlab ı oluşturalım eval-core-minimal branchini de alarak, sonra geçmiş koşuların hepsini buraya yönlendirelim. en son criterialoop u komple silelim."
 
 ## Bilerek yapmadıklarımız (v1)
