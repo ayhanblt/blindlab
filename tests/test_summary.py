@@ -115,6 +115,7 @@ USED = {"input": 1_000_000, "cached_input": 400_000, "output": 100_000}
         ({"models": ["m"], "tokens": USED, "cost_usd": 0.5}, 0.5),
         ({"models": ["m"], "tokens": USED, "cost_usd": 0}, 0),
         ({"models": ["listede-yok"], "requested_model": "m", "tokens": USED}, None),
+        ({"requested_model": "son", "answered_model": "m", "tokens": USED}, 1.64),
         ({"models": ["m", "n"], "tokens": USED}, None),
         ({"models": ["m"], "tokens": None}, None),
         ({"models": None, "requested_model": None, "tokens": USED}, None),

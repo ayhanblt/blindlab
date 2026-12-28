@@ -13,6 +13,9 @@ from evalcore.errors import EvalError
 from evalcore.runner.masking import mask_text
 
 TIMEOUT_SECONDS = 120
+# TypeSafe bu başlık olmadan 64 bin tokendan uzun isteği reddeder. Kısa istek ve fiyat aynı kalır:
+# https://docs.typesafe.ai/models.md#long-context
+_LONG_CONTEXT = {"TypeSafe-Danger-Zone-Long-Context": "true"}
 _ANSWER_LIMIT = 16 << 20
 _DETAIL_LENGTH = 300
 _ACCOUNT = {401: "giriş sorunu", 402: "kredi bitti", 403: "erişim reddedildi"}
@@ -39,6 +42,7 @@ def request_decisions(endpoint: str, key: str, payload: dict) -> str:
     """Yanıtın metni. İçinde anahtar geçerse yıldızla silinmiş olur."""
     secrets = (key.encode(),)
     headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+    headers |= _LONG_CONTEXT
     request = Request(endpoint, json.dumps(payload).encode(), headers, method="POST")
     opener = build_opener(_NoRedirect, HTTPSHandler(context=_certificates()))
     try:

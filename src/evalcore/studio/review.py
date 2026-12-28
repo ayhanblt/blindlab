@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path, PurePosixPath
 
 from evalcore.core.comparisons import State
-from evalcore.core.exhibits import exhibit, exhibit_file, source_code
+from evalcore.core.exhibits import Opened, exhibit, exhibit_file, source_code
 from evalcore.core.experiment import Experiment, load_experiment
 from evalcore.core.records import CURRENT, read_current
 from evalcore.core.results import load_result
@@ -30,20 +30,34 @@ def progress(root: Path) -> dict:
     return {"problem": problem, "total": len(reviews), "decided": decided}
 
 
-def next_pair(root: Path) -> dict:
-    """Sıradaki kararsız çift. Hepsi bittiyse `pair` None olur."""
-    found = progress(root) | {"pair": None}
-    if not found["problem"]:
-        experiment, reviews = _open(root)
-        waiting = [review for review in _askable(reviews) if review.state is State.WAITING]
-        found["pair"] = exhibit(experiment, waiting[0]) if waiting else None
+def show_pair(root: Path, pair: str | None = None) -> dict:
+    """İstenen çift, yazılmadıysa sıradaki kararsız çift. Hepsi bittiyse `pair` None olur."""
+    found = progress(root) | {"pair": None, "first": None}
+    if found["problem"]:
+        return found
+    experiment, reviews = _open(root)
+    order = _askable(reviews)
+    found["first"] = order[0].id
+    waiting = (review for review in order if review.state is State.WAITING)
+    review = _find(reviews, pair) if pair else next(waiting, None)
+    if review:
+        ids = [None, *(known.id for known in order), None]
+        place = ids.index(review.id)
+        choice = review.record and review.record["choice"]
+        found["pair"] = exhibit(experiment, review) | {
+            "number": place,
+            "previous": ids[place - 1],
+            "next": ids[place + 1],
+            "decision": {"choice": choice, "note": review.note, "seen": review.decided_at},
+        }
     return found
 
 
-def choose(root: Path, pair: str, choice: str, note: str) -> dict:
+def choose(root: Path, pair: str, choice: str, note: str, seen: str | None) -> dict:
+    """İlk karardan sonra sıradaki çift gelir, düzeltilen karar ekranda kalır."""
     experiment, reviews = _open(root)
-    decide(experiment.results, _find(reviews, pair), choice, note)
-    return next_pair(root)
+    decide(experiment.results, _find(reviews, pair), choice, note, seen)
+    return show_pair(root, pair if seen else None)
 
 
 def code(root: Path, pair: str) -> dict:
@@ -51,12 +65,12 @@ def code(root: Path, pair: str) -> dict:
     return source_code(experiment, _find(reviews, pair))
 
 
-def file(root: Path, query: dict[str, str]) -> tuple[str, bytes, str | None]:
-    """Türü, içeriği ve indirilecekse adı. Ad yalnızca A veya B'yi söyler."""
+def file(root: Path, query: dict[str, str]) -> tuple[Opened, str | None]:
+    """Dosya ve indirilecekse adı. Ad yalnızca A veya B'yi söyler."""
     experiment, reviews = _open(root)
     review, side = _find(reviews, query["pair"]), query["side"]
-    kind, content, saved = exhibit_file(experiment, review, side, query["place"], query["name"])
-    return kind, content, f"{side}-{PurePosixPath(query['name']).name}" if saved else None
+    opened = exhibit_file(experiment, review, side, query["place"], query["name"])
+    return opened, f"{side}-{PurePosixPath(query['name']).name}" if opened.saved else None
 
 
 def _open(root: Path) -> tuple[Experiment, tuple[Review, ...]]:

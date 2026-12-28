@@ -102,6 +102,9 @@ def test_key_travels_only_in_the_header_and_never_to_another_address():
                 request_decisions(fake.endpoint, KEY, {"a": 1})
         assert other.requests == []
     assert fake.headers[0]["Authorization"] == f"Bearer {KEY}" and KEY not in str(fake.requests)
+    # Bu başlık olmadan TypeSafe büyük teslimi reddeder.
+    sent = {name.lower(): value for name, value in fake.headers[0].items()}
+    assert sent["typesafe-danger-zone-long-context"] == "true"
 
 
 @pytest.mark.parametrize(

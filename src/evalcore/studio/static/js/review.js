@@ -12,25 +12,42 @@ export async function reviewScreen({ page, key, signal }) {
   const found = await get(address);
   if (!signal.aborted) draw(found);
 
-  function draw(state) {
-    const { name, problem, total, decided, pair } = state;
+  async function open(pair) {
+    try {
+      const wanted = await get(`${address}?${new URLSearchParams({ pair })}`);
+      if (!signal.aborted) draw(wanted);
+    } catch (error) {
+      if (!signal.aborted) show(page, notice(error.message, "problem"));
+    }
+  }
+
+  function draw(state, saved = false) {
+    const { name, problem, total, first, pair } = state;
     const results = h("a", { class: "button primary", href: `#/${key}/sonuc` }, "Sonuçları gör");
     if (problem) {
       show(page, heading(name), h("p", { class: "blank" }, problem), results);
       return;
     }
     if (!pair) {
-      show(page, heading("Karşılaştırma bitti", h("p", {}, `${total} çiftin hepsine karar verdin.`)), results);
+      show(page, heading("Karşılaştırma bitti", h("p", {}, `${total} çiftin hepsine karar verdin.`)),
+        h("div", { class: "actions" }, results, h("button", { type: "button", onclick: () => open(first) }, "Kararlarımı düzelt")));
       return;
     }
     show(page,
-      heading("Hangisi daha iyi?", h("p", { role: "status" }, `Çift ${decided + 1}/${total}. Kararların kaydedilir, istediğin zaman bırakıp devam edebilirsin.`)),
+      heading("Hangisi daha iyi?", h("p", { role: "status" }, `Çift ${pair.number}/${total}. Kararların kaydedilir, istediğin zaman bırakıp devam edebilir veya geri dönüp düzeltebilirsin.`)),
+      steps(pair, open, results),
       h("details", { class: "brief" }, h("summary", {}, "Verilen görev"), h("pre", { tabIndex: 0 }, pair.prompt)),
       outputs(pair, address),
       code(pair, address),
-      decision(pair, address, draw, signal));
+      decision(pair, address, draw, signal, saved));
     window.scrollTo(0, 0);
   }
+}
+
+function steps({ previous, next, decision: { choice } }, open, results) {
+  const step = (label, pair) => h("button", { type: "button", disabled: !pair, onclick: () => open(pair) }, label);
+  return h("nav", { class: "actions", "aria-label": "Çiftler" },
+    step("Önceki çift", previous), step("Sonraki çift", next), choice && !next && results);
 }
 
 function outputs({ id, sides }, address) {
@@ -90,21 +107,23 @@ function files({ files: found, more }) {
   ];
 }
 
-function decision({ id }, address, draw, signal) {
-  const fault = h("div");
-  const note = h("input", { id: "note", placeholder: "İsteğe bağlı" });
-  const buttons = CHOICES.map(([choice, label]) => h("button", { type: "button", onclick: () => decide(choice) }, label));
+function decision({ id, decision: given }, address, draw, signal, saved) {
+  const outcome = h("div", {}, saved && notice("Kararın güncellendi.", "success"));
+  const note = h("input", { id: "note", placeholder: "İsteğe bağlı", value: given.note });
+  const buttons = CHOICES.map(([choice, label]) => h("button", { type: "button",
+    "aria-pressed": given.choice && String(choice === given.choice), onclick: () => decide(choice) }, label));
   async function decide(choice) {
     buttons.forEach((button) => { button.disabled = true; });
     try {
-      const next = await post(address, { pair: id, choice, note: note.value });
-      if (!signal.aborted) draw(next);
+      const next = await post(address, { pair: id, choice, note: note.value, seen: given.seen });
+      if (!signal.aborted) draw(next, Boolean(given.seen));
     } catch (error) {
-      show(fault, notice(error.message, "problem"));
+      show(outcome, notice(error.message, "problem"));
       buttons.forEach((button) => { button.disabled = false; });
     }
   }
-  return h("section", { class: "decision", "aria-label": "Kararın" }, fault,
+  return h("section", { class: "decision", "aria-label": "Kararın" }, outcome,
+    given.choice && h("p", { class: "hint" }, "Bu çifte karar verdin. Değiştirmek için başka bir düğmeye bas. Yalnızca notu değiştirdiysen aynı düğmeye yeniden bas."),
     h("div", { class: "choices" }, buttons),
     h("div", { class: "note" }, h("label", { htmlFor: "note" }, "Not"), note));
 }

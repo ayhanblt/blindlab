@@ -23,6 +23,7 @@ class File:
     content: bytes
     kind: str
     download: str | None = None  # kaydedilecek dosyanın adı
+    locked: bool = False  # ajanın yazdığı, içinde betik olabilen sayfa veya çizim
 
     @property
     def disposition(self) -> str | None:
@@ -132,13 +133,14 @@ def picture(request: Request) -> File:
     return File(content, kind)
 
 
-def next_pair(request: Request) -> dict:
-    return review.next_pair(request.root) | {"name": request.root.name}
+def show_pair(request: Request) -> dict:
+    found = review.show_pair(request.root, request.query.get("pair"))
+    return found | {"name": request.root.name}
 
 
 def choose(request: Request) -> dict:
     body = request.body
-    found = review.choose(request.root, body["pair"], body["choice"], body["note"])
+    found = review.choose(request.root, body["pair"], body["choice"], body["note"], body["seen"])
     return found | {"name": request.root.name}
 
 
@@ -147,8 +149,8 @@ def review_code(request: Request) -> dict:
 
 
 def review_file(request: Request) -> File:
-    kind, content, name = review.file(request.root, request.query)
-    return File(content, kind, name)
+    opened, name = review.file(request.root, request.query)
+    return File(opened.content, opened.kind, name, opened.locked)
 
 
 _ONE = "/api/experiments/([0-9a-f]{12})"
@@ -169,7 +171,7 @@ ROUTES: list[tuple[str, re.Pattern[str], Handler]] = [
         ("GET", f"{_ONE}/results", results),
         ("GET", f"{_ONE}/report.html", shared_report),
         ("GET", f"{_ONE}/picture", picture),
-        ("GET", f"{_ONE}/review", next_pair),
+        ("GET", f"{_ONE}/review", show_pair),
         ("POST", f"{_ONE}/review", choose),
         ("GET", f"{_ONE}/review/code", review_code),
         ("GET", f"{_ONE}/review/file", review_file),

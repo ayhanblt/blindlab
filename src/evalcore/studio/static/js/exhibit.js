@@ -12,13 +12,23 @@ const title = ({ place, name }) => (name === "stdout.log" ? "Programın yazdıkl
 
 function picture({ name }, source, side) {
   const alt = `${side}: ${name}`;
-  return h("button", { type: "button", class: "enlarge", title: "Büyüt", "aria-label": `${alt}, büyüt`, onclick: () => enlarge(source, alt) },
+  return h("button", { type: "button", class: "enlarge", title: "Büyüt", "aria-label": `${alt}, büyüt`, onclick: () => enlarge(h("img", { src: source, alt }), alt) },
     h("img", { src: source, alt }));
 }
 
-function enlarge(source, alt) {
+// Ajanın sayfası kilitli açılır: `sandbox` ve sunucunun başlığı betiği, ağı ve Studio'ya erişimi kapatır.
+const frame = (source, title) => h("iframe", { src: source, title, sandbox: "", loading: "lazy", referrerPolicy: "no-referrer" });
+
+function page({ name }, source, side) {
+  const title = `${side}: ${name}`;
+  return h("div", { class: "page" }, frame(source, title),
+    h("button", { type: "button", "aria-label": `${title}, büyüt`, onclick: () => enlarge(frame(source, title), title) }, "Büyüt"),
+    h("p", { class: "hint" }, "Kilitli önizleme: sayfadaki kodlar çalışmaz, internetten bir şey yüklenmez."));
+}
+
+function enlarge(content, alt) {
   const view = h("dialog", { class: "large", "aria-label": alt, onclick: () => view.close(), onclose: () => view.remove() },
-    h("button", { type: "button", autofocus: true }, "Kapat"), h("img", { src: source, alt }));
+    h("button", { type: "button", autofocus: true }, "Kapat"), content);
   document.body.append(view);
   view.showModal();
 }
@@ -41,4 +51,4 @@ const text = ({ text: content, cut }) => [
   h("pre", { tabIndex: 0 }, content || "(boş)"), cut && h("p", { class: "hint" }, "Dosyanın yalnızca başı gösteriliyor."),
 ];
 
-const SHOWN = { picture, video, table, document: file, text };
+const SHOWN = { picture, video, page, table, document: file, text };

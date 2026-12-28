@@ -8,10 +8,14 @@ from __future__ import annotations
 
 import csv
 import io
+from collections.abc import Callable
+from dataclasses import dataclass
+from functools import cache
 from pathlib import PurePosixPath
 
 from evalcore.core.experiment import Experiment
 from evalcore.core.inspection import PICTURES
+from evalcore.core.previews import SVG, standalone
 from evalcore.core.records import read_current, read_record
 from evalcore.core.reviews import Review
 from evalcore.core.sides import blind_side
@@ -33,10 +37,21 @@ DOCUMENTS = {
 }
 _TABLES = (".csv", ".tsv")
 _NOTES = (".md", ".txt")
-# İçinde betik veya makro çalışabildiği için açılmayanlar. Metinse "Kodu gör" altında okunur.
-_UNSAFE = (".svg", ".html", ".htm", ".xls", ".xlsm", ".doc", ".docm", ".ppt", ".pptm")
-_KINDS = ("picture", "video", "table", "document", "text")  # ekrandaki sıra
+_PAGES = (".html", ".htm")
+# Makro taşıyabildiği için açılmayanlar. Aslında metinse "Kodu gör" altında okunur.
+_UNSAFE = (".xls", ".xlsm", ".doc", ".docm", ".ppt", ".pptm")
+_KINDS = ("picture", "video", "page", "table", "document", "text")  # ekrandaki sıra
 _ROWS, _COLUMNS, _LENGTH, _FILES = 100, 30, 20_000, 60
+
+
+@dataclass(frozen=True)
+class Opened:
+    """Ekranda açılan bir dosya."""
+
+    kind: str
+    content: bytes
+    saved: bool = False  # sayfada görünmez, indirilir
+    locked: bool = False  # içinde betik olabilir, tarayıcı kilitleyerek açmalı
 
 
 def exhibit(experiment: Experiment, review: Review) -> dict:
@@ -47,11 +62,11 @@ def exhibit(experiment: Experiment, review: Review) -> dict:
 
 
 def source_code(experiment: Experiment, review: Review) -> dict:
-    """Ajanın yazdığı, çıktı sayılmayan metin dosyaları."""
+    """Ajanın yazdığı metin dosyaları. Tablo ve notlar zaten okunur halde görünür."""
     found = {}
     for letter in SIDES:
         side, changes = _side(experiment, review, letter)
-        wanted = [piece for piece in _written(side, changes) if _kind(piece) is None]
+        wanted = [piece for piece in _written(side, changes) if _is_code(piece)]
         contents = read_pieces(side, wanted[:_FILES])
         texts = [_text(data) | {"name": p.name} for p, data in contents if is_text(data)]
         found[letter] = {"files": texts, "more": max(0, len(wanted) - _FILES)}
@@ -60,18 +75,39 @@ def source_code(experiment: Experiment, review: Review) -> dict:
 
 def exhibit_file(
     experiment: Experiment, review: Review, letter: str, place: str, name: str
-) -> tuple[str, bytes, bool]:
-    """Görsel, video veya belge: türü, içeriği ve indirilerek mi açılacağı."""
+) -> Opened:
+    """Görsel, video, sayfa veya belge."""
     if letter not in SIDES:
         raise EvalError("Böyle bir dosya yok")
     side, changes = _side(experiment, review, letter)
     for piece in _outputs(side, changes):
         if (piece.place, piece.name) == (place, name):
             suffix = _suffix(name)
-            if kind := (PICTURES | VIDEOS | DOCUMENTS).get(suffix):
-                data = next(data for _, data in read_pieces(side, [piece]))
-                return kind, data, suffix in DOCUMENTS and suffix != ".pdf"
+            if suffix in _PAGES:
+                page = standalone(_decode(_read(side, piece)), name, _neighbours(side, place))
+                return Opened("text/html; charset=utf-8", page.encode(), locked=True)
+            if kind := (PICTURES | SVG | VIDEOS | DOCUMENTS).get(suffix):
+                saved = suffix in DOCUMENTS and suffix != ".pdf"
+                return Opened(kind, _read(side, piece), saved, locked=suffix in SVG)
     raise EvalError("Böyle bir dosya yok")
+
+
+def _read(side: Side, piece: Piece) -> bytes:
+    return next(data for _, data in read_pieces(side, [piece]))
+
+
+def _neighbours(side: Side, place: str) -> Callable[[str], bytes | None]:
+    """Sayfanın yanındaki dosyalar. Kolun kendi dosyaları burada da yoktur."""
+    known = {piece.name: piece for piece in pieces(side) if piece.place == place}
+
+    @cache  # aynı görsel sayfada çok kez geçebilir
+    def load(name: str) -> bytes | None:
+        if name in known:
+            return _read(side, known[name])
+        original = side.restored.get(name) if place == DELIVERY else None
+        return original and original.read_bytes()
+
+    return load
 
 
 def _side(experiment: Experiment, review: Review, letter: str) -> tuple[Side, dict]:
@@ -131,8 +167,10 @@ def _written(side: Side, changes: dict) -> list[Piece]:
 def _kind(piece: Piece) -> str | None:
     """None: çıktı değil, kod veya tanınmayan dosya."""
     suffix = _suffix(piece.name)
-    if suffix in PICTURES:
+    if suffix in PICTURES or suffix in SVG:
         return "picture"
+    if suffix in _PAGES:
+        return "page"
     if suffix in VIDEOS:
         return "video"
     if suffix in _TABLES:
@@ -141,6 +179,10 @@ def _kind(piece: Piece) -> str | None:
         return "document"
     printed = piece.place != DELIVERY and piece.name in LOGS
     return "text" if suffix in _NOTES or printed else None
+
+
+def _is_code(piece: Piece) -> bool:
+    return _kind(piece) is None or _suffix(piece.name) in (*SVG, *_PAGES)
 
 
 def _table(data: bytes, suffix: str) -> dict | None:

@@ -119,12 +119,28 @@ function judge(draft, changed) {
 function jev(draft, changed) {
   const chosen = draft.form.jev;
   const details = h("div");
+  const services = h("div", { class: "options", role: "group", "aria-label": "Jev servisi" });
+  function edited() { renderServices(); changed(); }
+  function renderServices() {
+    show(services, draft.jev_services.map(({ name, ...service }) => {
+      const active = Object.entries(service).every(([field, value]) => chosen[field] === value);
+      return h("button", { type: "button", "aria-pressed": String(active), onclick: () => {
+        Object.assign(chosen, service);
+        render();
+        changed();
+        [...services.children].find((button) => button.textContent === name).focus();
+      } }, name);
+    }));
+  }
   function render() {
+    renderServices();
     show(details, chosen.enabled && [
+      h("p", { class: "label" }, "Jev servisi"),
+      services,
       h("div", { class: "columns" },
-        textField("Jev modeli", chosen, "model", changed),
-        textField("Anahtarı taşıyan ortam değişkeni", chosen, "key", changed, { hint: "Yalnızca adı. Anahtarın kendisini buraya yazma." })),
-      textField("Servis adresi", chosen, "endpoint", changed, { hint: "OpenRouter veya aynı biçimi kullanan başka bir servis." }),
+        textField("Jev modeli", chosen, "model", edited),
+        textField("Anahtarı taşıyan ortam değişkeni", chosen, "key", edited, { hint: "Yalnızca adı. Anahtarın kendisini buraya yazma." })),
+      textField("Servis adresi", chosen, "endpoint", edited, { hint: "Servisi yukarıdan seç veya aynı biçimi kullanan başka bir adres yaz." }),
       draft.tasks.filter(({ checklist }) => checklist.length).map(({ id, checklist }) =>
         [h("p", { class: "label" }, `${id}: sorulacak maddeler`), h("ul", {}, checklist.map((question) => h("li", {}, question)))]),
       h("p", { class: "hint" }, "Maddeler deney klasöründe düzenlenir: ", h("code", {}, "tasks/<görev>/checklist.toml"), "."),

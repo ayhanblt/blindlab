@@ -31,13 +31,20 @@ _BODY_LIMIT = 16 << 20
 _HEADERS = {
     "Content-Security-Policy": (
         "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self';"
-        " media-src 'self';"
+        " media-src 'self'; frame-src 'self';"
         " connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     ),
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
     "Cross-Origin-Resource-Policy": "same-origin",
     "Cache-Control": "no-store",
+}
+# Ajanın yazdığı sayfa: betik çalışmaz, ağa çıkamaz, Studio'nun adresini ve verisini kullanamaz.
+_LOCKED = {
+    "Content-Security-Policy": (
+        "sandbox; default-src 'none'; style-src 'unsafe-inline' data:; img-src data:;"
+        " font-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+    ),
 }
 
 
@@ -159,6 +166,8 @@ class _Handler(BaseHTTPRequestHandler):
     def _file(self, file: File) -> None:
         """Tarayıcı videoyu parça parça ister, istenen aralık verilmezse Safari hiç oynatmaz."""
         headers = {"Accept-Ranges": "bytes"}
+        if file.locked:
+            headers |= _LOCKED
         if file.disposition:
             headers["Content-Disposition"] = file.disposition
         size, asked = len(file.content), _RANGE.fullmatch(self.headers.get("Range", ""))

@@ -45,7 +45,9 @@ def run_cost(record: dict, prices: Prices) -> float | None:
     tokens = record.get("tokens")
     if tokens is None or len(models) != 1 or models[0] is None:
         return None
-    price = prices.get(models[0]) or prices.get(_EFFORT.sub("", models[0]))
+    # Jev'de istenen ad değişen bir takma ad (jev-latest) olabilir, yanıtta asıl sürüm yazar.
+    price = prices.get(record.get("answered_model")) or prices.get(models[0])
+    price = price or prices.get(_EFFORT.sub("", models[0]))
     if price is None:
         return None
     fresh = tokens["input"] - tokens["cached_input"]

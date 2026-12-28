@@ -110,7 +110,9 @@ id = "birim"
 question = "Tutarların birimi yazıyor mu?"   # "evet" cevabı iyi olacak biçimde yazılır
 ```
 
-- Jev metin yazmaz, her soruya evet olasılığı döndürür. Yarı ve üstü "sağlandı" sayılır. [OpenRouter](https://openrouter.ai/docs) dışında aynı biçimi kullanan bir servis de yazılabilir.
+- Jev metin yazmaz, her soruya evet olasılığı döndürür. Yarı ve üstü "sağlandı" sayılır.
+- Studio'da OpenRouter (varsayılan) ile doğrudan [TypeSafe](https://docs.typesafe.ai/api/system-one.md) tek tıkla değişir. Değerleri `core/checklist.py` içindeki `JEV_SERVICES` listesindedir. Aynı biçimi kullanan başka bir servis elle yazılır.
+- OpenRouter maliyeti yanıtta bildirir, TypeSafe bildirmez. O zaman maliyet, yanıtta yazan sürümün fiyatıyla hesaplanır. TypeSafe 64 bin tokendan uzun isteği yalnızca [uzun içerik başlığıyla](https://docs.typesafe.ai/models.md#long-context) kabul eder, bu yüzden başlık her istekte gider.
 - Her geçerli koşunun teslimi tek çağrıyla denetlenir, testi geçemeyen de. `infra` ve `provider` koşuları denetlenmez.
 - Teslimde eklenen ve değişen metin dosyaları ile metin kanıtları gider. Görsel, video, Excel gibi dosyaların yalnızca adı gider. İçeriği gitmeyenler raporda "Jev görmedi" altında yazar. Kol dosyaları hakemdeki gibi çıkarılır.
 - Çağrı bu bilgisayardan yapılır, kaptan değil. Anahtar yalnızca yazılan adrese gider, başka adrese yönlendirme izlenmez. Adres `https` olmalıdır, `http` yalnızca bu bilgisayardaki servis içindir.
@@ -124,8 +126,9 @@ Ayar gerektirmez, "Sonuç ve Paylaş" ekranından açılır.
 - Çiftler AI hakemininkiyle aynı kuralla seçilir, `compare_failed` ikisi için de geçerlidir. Hangi kolun A olacağı çifte göre rastgeledir ve sayfa yenilenince değişmez.
 - Tarayıcıya kol adı, model, süre, maliyet, test sonucu ve AI hakeminin kararı gönderilmez. Dosyalar AI hakemindeki ayıklamadan geçer.
 - Görsel, video (`.mp4`, `.webm`, `.mov`), tablo (`.csv`, `.tsv`) ve metin sayfada görünür. PDF yeni sekmede, Office belgesi indirilerek açılır. Kalan metin dosyaları "Kodu gör" altındadır.
-- Ajan dosyası bilgisayarda komut çalıştırmasın diye makro taşıyabilen belgeler (`.xlsm`, `.xls`), SVG ve HTML açılmaz. Açılamayan dosyalar A veya B başlığının altında yazar, altıdan fazlaysa kalanı sayı olarak. Web sayfası, `[[evidence]]` adımının ürettiği ekran görüntüsüyle kıyaslanır.
-- Kararlar `results/_human/` içine tek tek yazılır, yarım kalan kıyas kaldığı yerden sürer.
+- SVG düz resim olarak görünür. HTML kilitli bir önizlemedir: sayfadaki betik çalışmaz, ağa çıkamaz, Studio'ya erişemez. Kilidi `server.py` içindeki `_LOCKED` başlığı kurar. Sayfanın yanındaki stil, görsel ve yazı tipi dosyaları içine konur (`core/previews.py`).
+- Ajan dosyası bilgisayarda komut çalıştırmasın diye makro taşıyabilen eski Office belgeleri (`.xls`, `.xlsm`, `.doc`, `.docm`, `.ppt`, `.pptm`) açılmaz. Açılamayan dosyalar A veya B başlığının altında yazar, altıdan fazlaysa kalanı sayı olarak. İçeriğini betikle çizen sayfa önizlemede boş kalır, onun için `[[evidence]]` adımıyla ekran görüntüsü üretilir.
+- Kararlar `results/_human/` içine tek tek yazılır, yarım kalan kıyas kaldığı yerden sürer. Verilen karar ve notu sonradan düzeltilebilir, yenisi eskisinin yerine geçer ve rapora girer.
 
 ## Studio
 
@@ -191,8 +194,8 @@ Veritabanı yok. Her deney kendi klasöründe, motorun deposunun dışında duru
 - Kol kimliği çıkarılsa da teslimin tarzı kolu ele verebilir, tam körlük garanti edilmez. Ajan kolun bir dosyasını başka adla kopyalarsa veya kolun değiştirdiği başlangıç dosyasını düzenlerse kolun metni hakeme ulaşır.
 - Hakem olarak yalnızca Claude Code'un araçları okumayla sınırlandı ve teslimdeki `CLAUDE.md` dosyasını yönerge saymadığı denendi. Codex, `agy` ve Gemini CLI hakemken komut çalıştırabilir ve teslimdeki yönerge dosyalarını okuyabilir. Yine de kabın dışına çıkamaz ve kayıtları değiştiremezler.
 
-- Jev'in olasılığı ve teslimdeki yönlendirici bir yazıdan ("evet de" gibi) etkilenip etkilenmediği gerçek servisle denenmedi. Bu sürüm Jev'e görsel göndermez. Çok büyük teslimde yaklaşık 500 bin karakterden sonrası gönderilmez, küçük dosyalar önce gider.
-- İnsan hakeminin verdiği karar ekrandan geri alınamaz. Office belgesinin içindeki yazar adı gibi bilgiler silinmez, kolu ele verebilir.
+- Jev'in olasılığı ve teslimdeki yönlendirici bir yazıdan ("evet de" gibi) etkilenip etkilenmediği gerçek servisle denenmedi. Bu sürüm Jev'e görsel göndermez. TypeSafe'e göre uzun istekte isabet düşebilir. Çok büyük teslimde yaklaşık 500 bin karakterden sonrası gönderilmez, küçük dosyalar önce gider.
+- İnsan hakemi kararını, sonuçları gördükten sonra da düzeltebilir. Rapor düzeltilen kararı ayrıca belirtmez. Office belgesinin içindeki yazar adı gibi bilgiler silinmez, kolu ele verebilir.
 
 ## Eski motordan çıkan dersler
 

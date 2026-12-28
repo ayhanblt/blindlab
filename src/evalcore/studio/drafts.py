@@ -8,7 +8,7 @@ from pathlib import Path
 
 from evalcore.agents.definition import available_agents
 from evalcore.core.access import is_secret_name
-from evalcore.core.checklist import DEFAULT_JEV, load_checklist
+from evalcore.core.checklist import DEFAULT_JEV, JEV_SERVICES, load_checklist
 from evalcore.core.experiment import (
     DEFAULT_REPEATS,
     DEFAULT_TIMEOUT_SECONDS,
@@ -30,6 +30,7 @@ def read_draft(root: Path) -> dict:
     """Formun açılış hali. Dosyada hata varsa nedeni `problem` içindedir."""
     draft = {"path": str(root), "form": None, "problem": None}
     draft |= {"version": _version(root), "tasks": _tasks(root)}
+    draft["jev_services"] = [{"name": name, **jev} for name, jev in JEV_SERVICES.items()]
     draft["agents"] = [
         {"name": agent.name, "needs_model": agent.needs_model}
         for agent in available_agents(root / "agents")

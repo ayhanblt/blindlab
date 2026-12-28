@@ -20,6 +20,15 @@ DEFAULT_JEV = {
     "endpoint": "https://openrouter.ai/api/v1/decisions",
     "key": "OPENROUTER_API_KEY",
 }
+# Studio'da tek tıkla seçilen servisler. Listede olmayan servis elle yazılır.
+JEV_SERVICES = {
+    "OpenRouter": DEFAULT_JEV,
+    "TypeSafe": {
+        "model": "jev-1.14.0",
+        "endpoint": "https://api.typesafe.ai/v1/systemone",
+        "key": "TYPESAFE_API_KEY",
+    },
+}
 _ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _LOCAL = ("127.0.0.1", "localhost")
 

@@ -7,6 +7,7 @@ import pytest
 
 from evalcore.core.experiment import load_experiment
 from evalcore.errors import EvalError
+from evalcore.report.prices import load_prices
 from evalcore.studio.drafts import check_draft, read_draft, save_draft
 
 SECRET = "gizli deger"
@@ -115,6 +116,20 @@ def test_jev_can_be_opened_and_closed_without_touching_the_rest(root):
     _save(root, draft)
     assert load_experiment(root).jev is None
     assert _files(root)[0].strip() == before[0].strip()
+
+
+def test_jev_services_offered_by_the_form_are_complete_and_priced(root):
+    (root / "tasks/g1/checklist.toml").write_text('[[items]]\nid = "m"\nquestion = "Var mı?"\n')
+    names = []
+    for service in read_draft(root)["jev_services"]:
+        names.append(service.pop("name"))
+        draft = read_draft(root)
+        draft["form"]["jev"] = {"enabled": True, **service}
+        _save(root, draft)
+        jev = load_experiment(root).jev
+        assert vars(jev) == service and jev.model in load_prices(root)
+    assert names == ["OpenRouter", "TypeSafe"]
+    assert (jev.host, jev.key) == ("api.typesafe.ai", "TYPESAFE_API_KEY")
 
 
 def test_jev_without_a_checklist_is_refused_before_saving(root):

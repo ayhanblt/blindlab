@@ -26,7 +26,7 @@ function human(key, { problem, total, decided }) {
       h("p", {}, problem || (left ? "Çıktıları yan yana gör, hangisinin kime ait olduğunu bilmeden iyi olanı seç."
         : `${total} çiftin hepsine karar verdin. Sonuç aşağıda, İnsan hakemi bölümünde.`)),
       !problem && left > 0 && decided > 0 && h("p", { class: "hint" }, `${decided}/${total} çift bitti.`)),
-    !problem && left > 0 && h("a", { class: "button", href: `#/${key}/karsilastir` }, label));
+    !problem && h("a", { class: "button", href: `#/${key}/karsilastir` }, left ? label : "Kararlarını düzelt"));
 }
 
 function share(key, name) {

@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING
 
 from evalcore import PRODUCT_NAME, __version__
 from evalcore.core.comparisons import TIE, State, eligible
-from evalcore.core.records import read_record, write_record
+from evalcore.core.records import read_record, replace_record
 from evalcore.core.traces import fingerprint
 from evalcore.errors import EvalError
 
@@ -59,6 +59,11 @@ class Review:
     def note(self) -> str:
         return self.record["note"] if self.record else ""
 
+    @property
+    def decided_at(self) -> str | None:
+        """Kararın sürümü yerine geçer, her yazılışta değişir."""
+        return self.record["decided_at"] if self.record else None
+
 
 def load_reviews(results: Path, current: dict, runs: tuple[Result, ...]) -> tuple[Review, ...]:
     """Bütün çiftler. Hangilerinin sorulacağı AI hakemindekiyle aynı kurala bağlıdır."""
@@ -92,8 +97,11 @@ def load_reviews(results: Path, current: dict, runs: tuple[Result, ...]) -> tupl
     return tuple(found)
 
 
-def decide(results: Path, review: Review, choice: str, note: str) -> None:
-    """Kararı bir kez yazar. Aynı çiftin ikinci kararı (ör. çift tıklama) ilkini değiştirmez."""
+def decide(results: Path, review: Review, choice: str, note: str, seen: str | None) -> None:
+    """Kararı yazar veya düzeltir. `seen`, ekranda görünen kararın `decided_at` değeridir.
+
+    Kayıt o arada değiştiyse (çift tıklama, ikinci sekme) üstüne yazılmaz.
+    """
     if choice not in CHOICES or not review.folder:
         raise EvalError("Bu çift için geçerli bir karar gelmedi")
     folder = results / review.folder
@@ -108,6 +116,7 @@ def decide(results: Path, review: Review, choice: str, note: str) -> None:
         "decided_at": datetime.now(UTC).isoformat(),
     }
     with _writing:
-        if read_record(folder) is None:
-            folder.mkdir(parents=True, exist_ok=True)
-            write_record(folder, record)
+        saved = read_record(folder)
+        if (saved and saved["decided_at"]) != seen:
+            raise EvalError("Bu çiftin kararı başka bir yerde değişmiş, sayfayı yenile")
+        replace_record(folder, record)

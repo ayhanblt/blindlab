@@ -99,6 +99,12 @@ def write_record(attempt: Path, record: dict) -> None:
     partial.unlink()
 
 
+def replace_record(folder: Path, record: dict) -> None:
+    """Var olan kaydın yerine geçer. Yalnızca insanın kendi kararı için, koşu kaydı değişmez."""
+    folder.mkdir(parents=True, exist_ok=True)
+    _write_partial(folder / RECORD, record).replace(folder / RECORD)
+
+
 def write_current(results: Path, current: dict) -> None:
     path = results / CURRENT
     _write_partial(path, current).replace(path)
