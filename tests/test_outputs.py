@@ -1,6 +1,7 @@
 """Ajan çıktısını okuma. Örnekler, gerçek CLI'ların sahte model sunucusuna verdiği çıktıdan."""
 
 import json
+from datetime import UTC, datetime
 
 import pytest
 
@@ -69,12 +70,15 @@ def test_successful_output_of_each_agent():
         ("claude", _claude_error("Failed to authenticate. API Error: 401 x", 401), Problem.LOGIN),
         ("claude", _claude_error("Not logged in", None, api_error="no_credential"), Problem.LOGIN),
         ("claude", _claude_error("You've hit your limit · resets 7pm", 429), Problem.QUOTA),
+        ("claude", _claude_error("You're out of extra usage", 429), Problem.QUOTA),
         ("claude", _claude_error("API Error: Request rejected (429)", 429), Problem.TEMPORARY),
         ("claude", _claude_error("API Error: 529 overloaded_error.", 529), Problem.TEMPORARY),
         ("claude", _claude_error("API Error: 404 model: yok", 404), None),
         ("claude", _claude(is_error=True, subtype="error_max_turns"), None),
         ("codex", _codex_error("unexpected status 401 Unauthorized: x"), Problem.LOGIN),
         ("codex", _codex_error("Quota exceeded. Check your plan."), Problem.QUOTA),
+        ("codex", _codex_error("You hit your spend cap set in your workspace."), Problem.QUOTA),
+        ("codex", _codex_error("To use Codex with your ChatGPT plan, upgrade"), Problem.LOGIN),
         ("codex", _codex_error("retry limit, last status: 429 Too Many"), Problem.TEMPORARY),
         ("codex", _codex_error("The 'yok' model is not supported"), None),
         ("gemini", _gemini("error", (), "[API Error: x UNAUTHENTICATED]"), Problem.LOGIN),
@@ -90,6 +94,18 @@ def test_provider_problems_are_recognized(output, event, problem):
     report = _read(output, event)
     assert report.problem is problem
     assert report.tokens is None or problem is None
+
+
+def test_reset_time_of_a_used_up_limit():
+    limit = {"status": "rejected", "resetsAt": 1798486800}
+    event = {"type": "rate_limit_event", "rate_limit_info": limit}
+    report = _read("claude", event, _claude_error("yeni bir ifade", 429))
+    assert (report.problem, report.resets_at.timestamp()) == (Problem.QUOTA, 1798486800)
+    message = "You’ve hit your usage limit. Try again at Jan 3rd, 2027 3:05 PM."
+    expected = datetime(2027, 1, 3, 15, 5, tzinfo=UTC)
+    assert _read("codex", _codex_error(message)).resets_at == expected
+    unfinished = _read("codex", {"type": "error", "message": message})
+    assert (unfinished.waiting, unfinished.resets_at) == (Problem.QUOTA, expected)
 
 
 GEMINI_RETRY = (

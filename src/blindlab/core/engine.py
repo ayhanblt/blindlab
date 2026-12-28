@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import partial
+from pathlib import Path
 
 from blindlab import PRODUCT_NAME, __version__
 from blindlab.core import jev, judging
@@ -12,6 +14,7 @@ from blindlab.core.audits import Audit
 from blindlab.core.comparisons import Comparison
 from blindlab.core.entries import input_digest, run_entry, run_job
 from blindlab.core.experiment import Experiment
+from blindlab.core.patience import Wait, patiently
 from blindlab.core.plan import Run, Step, plan_runs
 from blindlab.core.records import Attempts, read_record, results_lock, write_current
 from blindlab.core.results import Result, load_result
@@ -52,10 +55,12 @@ def run_experiment(
     experiment: Experiment,
     report: Callable[[Progress], None],
     starting: Callable[[Step], None] = lambda step: None,
+    wait: Wait | None = None,
 ) -> list[dict]:
     """Eksik koşuları ve testleri yapar. Her koşunun son ajan kaydını döndürür.
 
-    `starting`, sırası gelen koşuyu veya kıyası başlamadan önce haber verir.
+    `starting`, sırası gelen koşuyu veya kıyası başlamadan önce haber verir. `wait` verilirse kota
+    dolunca çağrılır, dönünce aynı iş yeniden denenir. Verilmezse deney kota dolunca durur.
     """
     with results_lock(experiment.results):
         setup = _prepare(experiment)
@@ -76,18 +81,10 @@ def run_experiment(
         records = []
         for index, run in enumerate(runs):
             starting(Step(run.task.id, (run.arm.id,), run.repeat))
-            # Dosyalar deney sürerken değişmiş olabilir, özet koşudan hemen önce yeniden alınır.
-            job = _job(experiment, run, setup)
-            entry = run_entry(experiment, run, job)
-            if entry != current["runs"][index]:
-                current["runs"][index] = entry
-                write_current(experiment.results, current)
-            attempts = Attempts(experiment.results / entry["folder"])
-            attempt = attempts.finished()
-            reused = attempt is not None
-            if attempt is None:
-                attempt = run_call(_call(run, job, setup), attempts)
-            if run.task.tests and attempts.finished():
+            work = partial(_run_agent, experiment, run, setup, current, index)
+            attempt, reused = patiently(work, wait)
+            entry = current["runs"][index]
+            if run.task.tests and Attempts(experiment.results / entry["folder"]).finished():
                 bench = tester.Bench(
                     image_id=setup.image_id,
                     owner=setup.owner,
@@ -104,11 +101,27 @@ def run_experiment(
         current["comparisons"] = judging.entries(experiment, setup.judge, current["runs"])
         current["audits"] = jev.entries(experiment, current["runs"])
         write_current(experiment.results, current)
-        for step in judging.compare(experiment, setup.judge, current, starting):
+        for step in judging.compare(experiment, setup.judge, current, starting, wait):
             report(Progress(*step))
         for step in jev.audit(experiment, setup.jev_key, current, starting):
             report(Progress(*step))
         return records
+
+
+def _run_agent(
+    experiment: Experiment, run: Run, setup: _Setup, current: dict, index: int
+) -> tuple[Path, bool]:
+    """Koşunun denemesi ve önceden bitmiş olup olmadığı."""
+    # Dosyalar deney sürerken değişmiş olabilir, özet koşudan hemen önce yeniden alınır.
+    job = _job(experiment, run, setup)
+    entry = run_entry(experiment, run, job)
+    if entry != current["runs"][index]:
+        current["runs"][index] = entry
+        write_current(experiment.results, current)
+    attempts = Attempts(experiment.results / entry["folder"])
+    if finished := attempts.finished():
+        return finished, True
+    return run_call(_call(run, job, setup), attempts), False
 
 
 def _prepare(experiment: Experiment) -> _Setup:

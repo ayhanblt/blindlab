@@ -62,12 +62,14 @@ Ayhan: "Calibra'dan alıp bizim standarda katabileceğimiz 3 iyi fikir bunlar ı
 | Sınıf | Anlamı | Tekrar denenir mi | Başarı paydasına girer mi |
 |---|---|---|---|
 | `infra` | Docker, disk veya motorun kendi hatası | Geçiciyse evet | Hayır |
-| `provider` | Kota, hız sınırı, sunucu hatası, giriş sorunu | Geçiciyse evet. Kota ve giriş sorununda durur | Hayır |
+| `provider` | Kota, hız sınırı, sunucu hatası, giriş sorunu | Geçiciyse evet. Giriş sorununda durur. Kotada durur, `--auto-wait` ile bekler | Hayır |
 | `tool` | Kolun ajan programı, hook'u, MCP'si veya aracı bozuldu | Hayır | Evet, başarısız |
 | `timeout` | Süre sınırı aşıldı | Hayır | Evet, başarısız |
 | `task` | Ajan işi bitirdi ama test geçmedi | Hayır | Evet, başarısız |
 
 Süre dolduğunda ajanın son işareti, yeniden denediği bir sağlayıcı hatasıysa koşu `timeout` değil `provider` sayılır. Yolda atlatılmış hata bunu değiştirmez. Ayhan, 25 Aralık 2026: "Say, Gemini'yi de dene"
+
+`run --auto-wait` ile kota dolunca deney durmaz: sağlayıcının yazdığı yenilenme saatini bekler, saat yazmıyorsa 15 dakikada bir dener ve aynı koşuyu baştan yapar. Ayhan'ın kararı, 29 Aralık 2026.
 
 Tekrar denenen koşunun ilk kaydı silinmez. Paydadan çıkan koşular kol kol gösterilir, çünkü bir kolda fazlaysa kıyas yanıltıcı olur.
 

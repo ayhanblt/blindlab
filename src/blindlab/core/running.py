@@ -9,7 +9,7 @@ from pathlib import Path
 from blindlab.agents.outputs import Problem, Report, read_output
 from blindlab.core.failures import RETRIES, Failure
 from blindlab.core.records import Attempts, write_record
-from blindlab.errors import DockerError, EvalError
+from blindlab.errors import DockerError, EvalError, QuotaReached
 from blindlab.runner import docker, jobs
 from blindlab.runner.masking import mask_text
 
@@ -29,7 +29,8 @@ def run_call(call: Call, attempts: Attempts) -> Path:
     """Yalnızca Docker'ın ve sağlayıcının geçici hatasını yeniden dener. Her kayıt kalır.
 
     Bilgisayardaki dosya hatası (ör. dolu disk) kendiliğinden geçmez, ajanı boşuna
-    çalıştırmamak için yeniden denenmez. Kota ve giriş sorunu bütün deneyi durdurur.
+    çalıştırmamak için yeniden denenmez. Giriş sorunu bütün deneyi durdurur, kota
+    dolunca beklenip beklenmeyeceğine çağıran karar verir (`core/patience.py`).
     """
     job = call.job
     for left in range(RETRIES, -1, -1):
@@ -57,11 +58,14 @@ def run_call(call: Call, attempts: Attempts) -> Path:
         failure = record["failure"]
         if failure is None or Failure(failure["class"]).counts:
             break
-        stops = (report.problem or report.waiting) in (Problem.LOGIN, Problem.QUOTA)
-        if stops and failure["class"] == Failure.PROVIDER:
+        if failure["class"] != Failure.PROVIDER:
+            continue
+        problem, reason = report.problem or report.waiting, f"{call.label}: {failure['detail']}"
+        if problem is Problem.QUOTA:
+            raise QuotaReached(reason, report.resets_at)
+        if problem is Problem.LOGIN:
             raise EvalError(
-                f"{call.label}: {failure['detail']}\n"
-                "Deney durdu. Sorun çözülünce aynı komutla kaldığı yerden devam eder."
+                f"{reason}\nDeney durdu. Sorun çözülünce aynı komutla kaldığı yerden devam eder."
             )
     return attempt
 

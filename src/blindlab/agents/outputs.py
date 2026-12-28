@@ -10,7 +10,10 @@ import json
 import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from enum import Enum
+
+from blindlab.agents.limits import claude_limit, codex_reset
 
 
 class Problem(Enum):
@@ -39,18 +42,20 @@ class Report:
     # Ajan bitmedi ve son işareti, yeniden denediği bir sağlayıcı hatasıydı.
     waiting: Problem | None = None
     detail: str = ""
+    resets_at: datetime | None = None  # dolan kotanın yenileneceği an, ajan yazdıysa
     cut: bool = False  # son satır yarım: çıktı kopmuş
     text: str = ""  # ajanın son mesajı
 
 
 _QUOTA = re.compile(
     r"quota|usage limit|hit your .{0,40}limit|limit reached|credit balance|billing"
-    r"|resource_exhausted|out of credits",
+    r"|resource_exhausted|out of (extra |usage )?(usage|credits)|spend (cap|limit)",
     re.I,
 )
 _LOGIN = re.compile(
     r"unauthenticated|unauthorized|authenticat|api key not valid|(invalid|incorrect) api key"
-    r"|not (logged|signed) in|(log|sign) ?in again|permission_denied",
+    r"|not (logged|signed) in|(log|sign) ?in again|permission_denied"
+    r"|to use codex with your chatgpt plan",  # hesabın planı Codex'i kapsamıyor
     re.I,
 )
 _TEMPORARY = re.compile(
@@ -77,8 +82,14 @@ def read_output(output: str | None, lines: Iterable[str], last_errors: str = "")
                 events.append(last)
     report = FORMATS[output](events)
     if report is None:
-        waiting, detail = _waiting(events[-1] if events else {}, last_errors)
-        return Report(waiting=waiting, detail=detail, cut=bool(events) and last is None)
+        final = events[-1] if events else {}
+        waiting, detail = _waiting(final, last_errors)
+        return Report(
+            waiting=waiting,
+            detail=detail,
+            resets_at=codex_reset(final.get("message"), datetime.now(UTC)),
+            cut=bool(events) and last is None,
+        )
     return report
 
 
@@ -123,9 +134,12 @@ def _claude(events: list[dict]) -> Report | None:
     cached = _sum(parts, "cacheReadInputTokens")
     fresh = _sum(parts, "inputTokens", "cacheCreationInputTokens")
     cost = result.get("total_cost_usd")
-    problem, detail = None, ""
+    problem, detail, resets_at = None, "", None
     if result.get("is_error") and result.get("terminal_reason") == "api_error":
         problem, detail = _provider(result.get("result"), result.get("api_error_status"))
+        rejected, resets_at = claude_limit(events)
+        if rejected and problem is Problem.TEMPORARY and result.get("api_error_status") == 429:
+            problem = Problem.QUOTA
         if result.get("api_error") == "no_credential":
             problem = Problem.LOGIN
     return Report(
@@ -134,6 +148,7 @@ def _claude(events: list[dict]) -> Report | None:
         models=tuple(sorted(usage)),
         problem=problem,
         detail=detail,
+        resets_at=resets_at,
         text=_text(result.get("result")),
     )
 
@@ -141,8 +156,10 @@ def _claude(events: list[dict]) -> Report | None:
 def _codex(events: list[dict]) -> Report | None:
     """Codex çalışan modeli ve maliyeti ekrana yazmaz, ikisi de bilinmiyor kalır."""
     if failed := _last(events, "type", "turn.failed"):
-        problem, detail = _provider(_dict(failed.get("error")).get("message"))
-        return Report(problem=problem, detail=detail)
+        message = _dict(failed.get("error")).get("message")
+        problem, detail = _provider(message)
+        resets_at = codex_reset(message, datetime.now(UTC))
+        return Report(problem=problem, detail=detail, resets_at=resets_at)
     done = _last(events, "type", "turn.completed")
     if done is None:
         return None

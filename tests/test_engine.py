@@ -10,47 +10,7 @@ from blindlab.core.records import results_lock, write_record
 from blindlab.core.results import load_results
 from blindlab.errors import DockerError, DockerUnavailable, EvalError
 from blindlab.runner import docker, jobs, tester
-
-
-def _outcome(**changes):
-    values = {
-        "exit_code": 0,
-        "timed_out": False,
-        "out_of_memory": False,
-        "output_cut": False,
-        "errors_last": False,
-        "started_at": "2026-01-01T00:00:00+00:00",
-        "finished_at": "2026-01-01T00:00:01+00:00",
-        "seconds": 1.0,
-        "delivery": {},
-        "skipped": [],
-    }
-    return jobs.Outcome(**(values | changes))
-
-
-@pytest.fixture
-def runner(monkeypatch):
-    """`steps` listesindeki sonuçları sırayla verir, bitince başarılı sonuç döndürür."""
-
-    class Runner:
-        steps: list = []
-        calls = 0
-
-    def run_job(job, folder, owner):
-        Runner.calls += 1
-        step = Runner.steps.pop(0) if Runner.steps else _outcome()
-        if isinstance(step, Exception):
-            raise step
-        said, outcome = step if isinstance(step, tuple) else ("", step)
-        (folder / "stdout.log").write_text(said)
-        return outcome
-
-    Runner.steps, Runner.calls = [], 0
-    monkeypatch.setattr(docker, "resolve_image", lambda image: "sha256:1")
-    monkeypatch.setattr(docker, "remove_leftovers", lambda owner: 0)
-    monkeypatch.setattr(jobs, "program_version", lambda *args: "sahte 1")
-    monkeypatch.setattr(jobs, "run_job", run_job)
-    return Runner
+from fake_runner import failed_turn, outcome
 
 
 def _run(folder):
@@ -105,19 +65,14 @@ def test_docker_shutdown_stops_the_experiment(ready, runner, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    ("outcome", "expected"),
-    [(_outcome(exit_code=1), "tool"), (_outcome(exit_code=137, timed_out=True), "timeout")],
+    ("ended", "expected"),
+    [(outcome(exit_code=1), "tool"), (outcome(exit_code=137, timed_out=True), "timeout")],
 )
-def test_agent_failures_are_not_retried(ready, runner, outcome, expected):
-    runner.steps = [outcome]
+def test_agent_failures_are_not_retried(ready, runner, ended, expected):
+    runner.steps = [ended]
     assert _run(ready)[0]["failure"]["class"] == expected
     assert _run(ready)[0]["failure"]["class"] == expected
     assert runner.calls == 1
-
-
-def _failed_turn(message):
-    said = json.dumps({"type": "turn.failed", "error": {"message": message}})
-    return said, _outcome(exit_code=1)
 
 
 @pytest.fixture
@@ -127,7 +82,7 @@ def codex_like(ready):
 
 
 def test_temporary_provider_error_is_retried_and_leaves_the_denominator(codex_like, runner):
-    runner.steps = [_failed_turn("exceeded retry limit, last status: 429 Too Many Requests")] * 3
+    runner.steps = [failed_turn("exceeded retry limit, last status: 429 Too Many Requests")] * 3
     [record] = _run(codex_like)
     assert record["failure"]["class"] == "provider" and runner.calls == 3
     [record] = _run(codex_like)
@@ -139,7 +94,7 @@ def test_temporary_provider_error_is_retried_and_leaves_the_denominator(codex_li
 )
 def test_quota_and_login_problems_stop_the_experiment(codex_like, runner, message):
     codex_like.task("g2")
-    runner.steps = [_failed_turn(message)]
+    runner.steps = [failed_turn(message)]
     with pytest.raises(EvalError, match="Deney durdu"):
         _run(codex_like)
     [attempt] = codex_like.attempts()
@@ -150,7 +105,7 @@ def test_quota_and_login_problems_stop_the_experiment(codex_like, runner, messag
 
 
 def test_time_lost_to_the_provider_is_not_the_agents_failure(codex_like, runner):
-    slow = _outcome(exit_code=137, timed_out=True)
+    slow = outcome(exit_code=137, timed_out=True)
     stuck = json.dumps({"type": "error", "message": "Reconnecting... 2/5 (status 503)"})
     recovered = json.dumps({"type": "item.completed", "item": {"type": "agent_message"}})
     runner.steps = [(stuck, slow)]
@@ -167,9 +122,9 @@ def test_time_lost_to_the_provider_is_not_the_agents_failure(codex_like, runner)
 @pytest.mark.parametrize(
     "cut",
     [
-        ("", _outcome(output_cut=True)),
-        ('{"type":"turn.started"}\n{"type":"tu', _outcome()),
-        ('{"type":"error","message":"quota exceeded"}', _outcome(output_cut=True)),
+        ("", outcome(output_cut=True)),
+        ('{"type":"turn.started"}\n{"type":"tu', outcome()),
+        ('{"type":"error","message":"quota exceeded"}', outcome(output_cut=True)),
     ],
 )
 def test_cut_output_is_an_infra_error_and_retried(codex_like, runner, cut):
@@ -183,7 +138,7 @@ def test_cut_output_is_an_infra_error_and_retried(codex_like, runner, cut):
 def test_unknown_usage_is_null_and_reported_usage_is_recorded(codex_like, runner):
     codex_like.experiment(repeats=2)
     usage = {"input_tokens": 100, "cached_input_tokens": 30, "output_tokens": 7}
-    runner.steps = [(json.dumps({"type": "turn.completed", "usage": usage}), _outcome())]
+    runner.steps = [(json.dumps({"type": "turn.completed", "usage": usage}), outcome())]
     known, unknown = _run(codex_like)
     assert known["tokens"] == {"input": 100, "cached_input": 30, "output": 7}
     assert unknown["tokens"] is None

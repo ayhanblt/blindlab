@@ -12,6 +12,7 @@ Kodlama ajanlarının çalışma düzenlerini (kural, hook, hafıza, yöntem) ve
 - Örnek deney, kota harcamaz: `uv run blindlab run examples/merhaba`
 - Raporu kayıtlardan yeniden çıkar, koşu başlatmaz: `uv run blindlab report examples/merhaba` (paylaşılacak dosya: `results/report.html`)
 - Gerçek ajanlar (kota harcar): `docker build --tag blindlab-agents images/agents`, girişler için `docs/architecture.md` "Giriş", sonra `uv run blindlab run examples/ajanlar`
+- Kota dolunca durmasın, yenilenince sürsün: `uv run blindlab run --auto-wait <deney>`
 - Test: `scripts/test.sh` (izolasyon testleri gerçek Docker kabı açar)
 - Commit kontrolü: `node scripts/commit-check.mjs --staged` (commit sırasında kendisi çalışır, Docker testlerini çalıştırmaz)
 

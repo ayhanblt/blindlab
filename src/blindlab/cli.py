@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import signal
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
 from blindlab import PACKAGE_NAME, PRODUCT_NAME, __version__
@@ -15,12 +16,13 @@ from blindlab.core.experiment import load_experiment
 from blindlab.core.jev import describe as describe_jev
 from blindlab.core.judging import describe
 from blindlab.core.login import login_agent
+from blindlab.core.patience import resume_time, sleep_until
 from blindlab.core.results import Results, load_results
-from blindlab.errors import EvalError
+from blindlab.errors import EvalError, QuotaReached
 from blindlab.report import jev, judge, page
 from blindlab.report.prices import load_prices
 from blindlab.report.terminal import describe_run, render
-from blindlab.report.text import clean
+from blindlab.report.text import clean, waiting
 from blindlab.studio.library import FORMER_HOME, HOME
 from blindlab.studio.server import serve
 
@@ -30,6 +32,11 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     run = commands.add_parser("run", help="deneyi çalıştırır, yarıda kaldıysa devam eder")
     run.add_argument("folder", type=Path, help="deney klasörü")
+    run.add_argument(
+        "--auto-wait",
+        action="store_true",
+        help="kota dolunca durmaz, yenilenmesini bekleyip kaldığı koşudan sürer",
+    )
     report = commands.add_parser("report", help="kayıtlardan raporu çıkarır, koşu başlatmaz")
     report.add_argument("folder", type=Path, help="deney klasörü")
     login = commands.add_parser("login", help="ajanın kendi resmî girişini kap içinde açar")
@@ -54,7 +61,12 @@ def main(argv: list[str] | None = None) -> int:
             return _login(args.folder, args.agent)
         if args.command == "studio":
             return _studio(args.folder)
-        return _report(args.folder) if args.command == "report" else _run(args.folder)
+        if args.command == "report":
+            return _report(args.folder)
+        return _run(args.folder, args.auto_wait)
+    except QuotaReached as exc:
+        print(f"Hata: {exc}\nBeklemesi için: run --auto-wait", file=sys.stderr)
+        return 2
     except EvalError as exc:
         print(f"Hata: {exc}", file=sys.stderr)
         return 2
@@ -87,7 +99,7 @@ def _studio(folder: Path) -> int:
     return 0
 
 
-def _run(folder: Path) -> int:
+def _run(folder: Path, auto_wait: bool) -> int:
     experiment = load_experiment(folder)
     prices = load_prices(experiment.root)  # bozuk liste koşulardan önce söylensin
     total = len(experiment.tasks) * len(experiment.arms) * experiment.repeats
@@ -107,13 +119,21 @@ def _run(folder: Path) -> int:
         else:
             print(f"{place} {result.label}: {describe_run(result, prices)}{note}", flush=True)
 
-    run_experiment(experiment, show)
+    run_experiment(experiment, show, wait=_wait if auto_wait else None)
     print()
     results = _report_results(experiment.root)
     print(f"\nKayıtlar: {experiment.results}")
     undecided = any(comparison.state is State.UNDECIDED for comparison in results.comparisons)
     undecided |= any(audit.state is AuditState.UNDECIDED for audit in results.audits)
     return 1 if undecided or not all(result.valid for result in results.runs) else 0
+
+
+def _wait(stop: QuotaReached) -> None:
+    now = datetime.now(UTC)
+    moment, known = resume_time(stop.resets_at, now)
+    print(f"{clean(stop.reason)}\n{waiting(moment, moment - now, known)}", flush=True)
+    sleep_until(moment)
+    print("Bekleme bitti, aynı koşu yeniden deneniyor.", flush=True)
 
 
 def _report(folder: Path) -> int:

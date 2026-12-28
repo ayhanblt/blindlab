@@ -10,7 +10,9 @@ from pathlib import Path
 
 import pytest
 
+from blindlab.runner import docker, jobs
 from blindlab.runner.docker import owner_label
+from fake_runner import outcome
 
 IMAGE = "ubuntu:24.04"
 
@@ -79,3 +81,28 @@ def docker_calls(tmp_path: Path, monkeypatch) -> Path:
 @pytest.fixture
 def folder(tmp_path: Path) -> Folder:
     return Folder(tmp_path / "deney")
+
+
+@pytest.fixture
+def runner(monkeypatch):
+    """`steps` listesindeki sonuçları sırayla verir, bitince başarılı sonuç döndürür."""
+
+    class Runner:
+        steps: list = []
+        calls = 0
+
+    def run_job(job, folder, owner):
+        Runner.calls += 1
+        step = Runner.steps.pop(0) if Runner.steps else outcome()
+        if isinstance(step, Exception):
+            raise step
+        said, ended = step if isinstance(step, tuple) else ("", step)
+        (folder / "stdout.log").write_text(said)
+        return ended
+
+    Runner.steps, Runner.calls = [], 0
+    monkeypatch.setattr(docker, "resolve_image", lambda image: "sha256:1")
+    monkeypatch.setattr(docker, "remove_leftovers", lambda owner: 0)
+    monkeypatch.setattr(jobs, "program_version", lambda *args: "sahte 1")
+    monkeypatch.setattr(jobs, "run_job", run_job)
+    return Runner

@@ -8,6 +8,7 @@ from blindlab.cli import main
 from blindlab.core.comparisons import State
 from blindlab.core.records import read_record
 from blindlab.core.results import load_results
+from blindlab.runner import jobs
 from fake_judge import (
     ALWAYS_FIRST,
     ARMS,
@@ -20,6 +21,7 @@ from fake_judge import (
     rows,
     setup,
 )
+from fake_runner import failed_turn
 
 pytestmark = pytest.mark.docker
 
@@ -89,3 +91,22 @@ def test_changing_the_hidden_test_keeps_the_answers(folder):
     assert main(["run", str(folder.root)]) == 0
     assert asks(folder) == before
     assert json.loads((folder.results / "current.json").read_text())["comparisons"]
+
+
+def test_quota_during_judging_is_waited_out_and_the_question_is_asked_again(folder, monkeypatch):
+    setup(folder, LONGER, BY_ARM)
+    real, waited, limited = jobs.run_job, [], [failed_turn("Quota exceeded.")[0]]
+
+    def run_job(job, place, owner):
+        ended = real(job, place, owner)
+        if not job.keep_delivery and limited:  # yalnızca hakemin ilk sorusu
+            (place / "stdout.log").write_text(limited.pop())
+        return ended
+
+    monkeypatch.setattr(jobs, "run_job", run_job)
+    monkeypatch.setattr("blindlab.cli._wait", waited.append)
+    assert main(["run", "--auto-wait", str(folder.root)]) == 0
+    assert len(waited) == 1 and "hakem" in waited[0].reason
+    assert [path.name for path in asks(folder)] == ["attempt-1", "attempt-2", "attempt-1"]
+    [comparison] = comparisons(folder)
+    assert comparison.state is State.DECIDED and not comparison.contradictory

@@ -41,6 +41,14 @@ Kota harcamayan örneği `examples/merhaba`, gerçek ajanlı örneği `examples/
 - `results/`: motorun yazdığı kayıtlar
 - `results/report.html`: paylaşılabilen rapor. `run` ve `report` her seferinde yeniden yazar
 
+## Kota beklemesi
+
+`blindlab run --auto-wait <deney>`: koşunun veya hakemin ajanı "kota doldu" derse motor bekler, sonra aynı işi temiz kapta baştan yapar (`core/patience.py`).
+
+- Yenilenme saati ajanın çıktısından okunur (`agents/limits.py`): Claude Code olay olarak, Codex mesajın içinde yazar. Üstüne 1 dakika eklenir. Saat yoksa veya geçmişse 15 dakikada bir denenir. Süre üst sınırı yoktur, haftalık kota günlerce bekletebilir. Ekranda saat yazar, Ctrl+C ile durulur.
+- Kotaya takılan deneme `provider` kaydı olarak durur, başarı paydasına ve süreye girmez.
+- Giriş veya plan sorunu yine hemen durdurur. Jev'in kredisi bitince de durur, çünkü kendiliğinden yenilenmez. Studio'da bu seçenek yoktur, orada deney kota dolunca durur.
+
 ## Gizli testler
 
 `tests/tests.toml` içinde `[[tests]]` başarıyı, `[[rules]]` kural ve güvenlik ihlalini belirler. Bütün testleri geçen koşu başarılıdır.
@@ -187,6 +195,7 @@ Veritabanı yok. Her deney kendi klasöründe, motorun deposunun dışında duru
 - HTML raporundaki süzgeç biçime bakar: tanınan anahtar biçimlerini, `API_KEY=...` gibi yazımları ve ev klasörü yollarını siler. Hakem gerekçesinde veya hata mesajında geçen kişi adı, e-posta gibi bilgileri tanımaz. Tırnaksız yazılmış bir yol boşluklu adla bitiyorsa son kelimeleri (`/Users/ali/Yeni Proje` yazısında `Proje`), klasör adında iki nokta veya tırnak varsa yolun devamı kalabilir. Deneyin kendi klasörü bunun dışındadır. Paylaşmadan önce bu bölümlere göz atılmalı.
 - Codex oturumunu [yaklaşık 8 günde bir yeniler](https://learn.chatgpt.com/docs/auth/ci-cd-auth) ve yenisi koşuyla birlikte silinir. Sonrasında motor giriş sorunu deyip durur, yeniden giriş gerekir.
 - Codex ve `agy` gerçekte çalışan modeli doğrulamaz: Codex hiç yazmaz ("bilinmiyor"), `agy` istenen modeli tekrarlar. Codex'in maliyeti bu yüzden istenen modelin fiyatıyla hesaplanır. Maliyeti yalnızca Claude Code bildirir.
+- Kota beklemesi gerçek bir kota dolumuyla denenmedi. Codex saati kabın saat dilimiyle yazar, motor bunu UTC sayar: imaj veya kol `TZ` ayarlıyorsa bekleme saat farkı kadar kayar.
 - Fiyat listesiyle hesaplanan maliyet, istem uzunluğuna göre artan fiyatı ve önbelleğe yazma ücretini katmaz. Zaman aşımında token çoğu zaman bildirilmez, o kolun maliyeti "bilinmiyor" olur.
 - Ajan modeline ulaşmak için internete açıktır. İnternetten hazır çözüm bulma ihtimali sıfır değildir, rapor bunu belirtir.
 - Ajanın kendi giriş bilgisi, çalıştığı kabın içindedir ve ajan onu teknik olarak okuyabilir. Yalnızca güvenilen görevler çalıştırılmalıdır.

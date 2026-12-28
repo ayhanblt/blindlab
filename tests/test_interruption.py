@@ -92,3 +92,24 @@ def test_stopping_while_a_container_is_being_created_leaves_nothing(folder, tmp_
     process.send_signal(signal.SIGINT)
     process.communicate(timeout=30)
     assert process.returncode == 130 and folder.containers() == []
+
+
+def test_stopping_while_waiting_for_the_quota_leaves_nothing_open(folder):
+    folder.experiment()
+    folder.task()
+    failed = '{"type":"turn.failed","error":{"message":"Quota exceeded."}}'
+    folder.agent(f"cat > /dev/null; echo '{failed}'; exit 1", extra='output = "codex"\n')
+    process = subprocess.Popen(
+        [*CLI, "run", "--auto-wait", str(folder.root)],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    while "Ctrl+C" not in (line := process.stdout.readline()):
+        assert line, "deney beklemeden bitti"
+    assert folder.containers() == []
+    process.send_signal(signal.SIGINT)
+    _, error = process.communicate(timeout=30)
+    assert process.returncode == 130 and "devam eder" in error
+    [attempt] = folder.attempts()
+    assert json.loads((attempt / "record.json").read_text())["failure"]["class"] == "provider"

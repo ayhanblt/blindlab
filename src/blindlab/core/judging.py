@@ -12,6 +12,7 @@ import hashlib
 import json
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
+from functools import partial
 from itertools import combinations
 
 from blindlab import PRODUCT_NAME, __version__
@@ -19,6 +20,7 @@ from blindlab.core.access import Access
 from blindlab.core.comparisons import TIE, Comparison, eligible
 from blindlab.core.experiment import DEFAULT_TIMEOUT_SECONDS, Arm, Experiment, Task
 from blindlab.core.failures import Failure
+from blindlab.core.patience import Wait, patiently
 from blindlab.core.plan import Step
 from blindlab.core.records import Attempts
 from blindlab.core.results import load_comparison, load_result
@@ -119,6 +121,7 @@ def compare(
     setup: Setup | None,
     current: dict,
     starting: Callable[[Step], None],
+    wait: Wait | None = None,
 ) -> Iterator[tuple[int, int, Comparison, bool]]:
     """Eksik yanıtları sorar. Sıra, toplam, sonuç ve hepsi önceden sorulmuş mu bilgisini verir."""
     chosen = [entry for entry in current["comparisons"] if entry["folders"]]
@@ -133,7 +136,8 @@ def compare(
             attempts = Attempts(experiment.results / folder, failures_final=False)
             if not attempts.finished():
                 reused = False
-                run_call(_call(experiment, setup, tasks[entry["task"]], order), attempts)
+                call = _call(experiment, setup, tasks[entry["task"]], order)
+                patiently(partial(run_call, call, attempts), wait)
         comparison = load_comparison(experiment.results, entry, current["judge"], runs)
         yield index, len(chosen), comparison, reused
 
