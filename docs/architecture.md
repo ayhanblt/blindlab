@@ -10,15 +10,15 @@ Motor Python 3.12+ ve `uv`, çalışırken ek paket kullanmaz. İzolasyon Docker
 
 | Parça | Ne yapar | Klasör |
 |---|---|---|
-| Çekirdek | Deney tanımını okur, koşu planını çıkarır, sırayı ve kayıtları yönetir | `src/evalcore/core` |
-| Koşucu | Her koşu için temiz Docker kabı açar, ajanı çalıştırır, teslimi ve oturum kaydını dışarı alır, kabı siler | `src/evalcore/runner` |
-| Ajan tanımları | Her CLI ajanı için komut, giriş ve çıktı biçimi. Yerleşik dört ajan `builtin/` içinde, hazır imajı `images/agents` | `src/evalcore/agents` |
-| Testçi | Teslimin kopyasını ayrı ve ağa kapalı kaplarda gizli testlerle sınar | `src/evalcore/runner/tester.py`, kararı `core/testing.py` yazar |
+| Çekirdek | Deney tanımını okur, koşu planını çıkarır, sırayı ve kayıtları yönetir | `src/blindlab/core` |
+| Koşucu | Her koşu için temiz Docker kabı açar, ajanı çalıştırır, teslimi ve oturum kaydını dışarı alır, kabı siler | `src/blindlab/runner` |
+| Ajan tanımları | Her CLI ajanı için komut, giriş ve çıktı biçimi. Yerleşik dört ajan `builtin/` içinde, hazır imajı `images/agents` | `src/blindlab/agents` |
+| Testçi | Teslimin kopyasını ayrı ve ağa kapalı kaplarda gizli testlerle sınar | `src/blindlab/runner/tester.py`, kararı `core/testing.py` yazar |
 | Hakem | Kör A/B kıyası, varsayılan olarak açık | `core/judging.py`, göreceği dosyaları `runner/materials.py` hazırlar, sayıları `report/verdicts.py` hesaplar |
 | Jev | İsteğe bağlı eklenti. Her teslime görevin evet/hayır sorularını sorar | `core/checklist.py` ayar ve sorular, `core/jev.py` denetim, `runner/decisions.py` servis çağrısı, `report/jev.py` sayılar |
 | İnsan hakemi | İsteğe bağlı eklenti. Studio'da çıktı odaklı kör A/B | `core/reviews.py` çiftler ve kararlar, `core/exhibits.py` gösterilecek çıktılar, `studio/review.py` ekranın verisi, `report/human.py` sayılar |
-| Rapor | Kayıtlardan dört sütunu ve Pareto görünümünü çıkarır. Terminal ve HTML aynı içeriği (`report/content.py`) yazar, sayıları ayrı hesaplamaz | `src/evalcore/report` |
-| Studio | Aynı motoru tarayıcıdan kullandıran ince yerel arayüz | `src/evalcore/studio` |
+| Rapor | Kayıtlardan dört sütunu ve Pareto görünümünü çıkarır. Terminal ve HTML aynı içeriği (`report/content.py`) yazar, sayıları ayrı hesaplamaz | `src/blindlab/report` |
+| Studio | Aynı motoru tarayıcıdan kullandıran ince yerel arayüz | `src/blindlab/studio` |
 
 ## Akış
 
@@ -82,7 +82,7 @@ Hakem adımın ekran çıktısını ve `/output` dosyalarını görür. Kolun ke
 [judge]                    # yazılmazsa: agent = "claude", model = "claude-opus-5-6"
 agent = "codex"
 model = "gpt-6-sol"
-image = "evalcore-agents"  # hakemin programı deneyin imajında yoksa
+image = "blindlab-agents"  # hakemin programı deneyin imajında yoksa
 compare_failed = true      # testi geçemeyen teslimler de kıyaslanır, maliyet artar
 ```
 
@@ -132,7 +132,7 @@ Ayar gerektirmez, "Sonuç ve Paylaş" ekranından açılır.
 
 ## Studio
 
-`uv run evalcore studio [klasör]`. Yeni deneyler verilen klasöre, yazılmazsa `~/evalcore-deneyler` içine kurulur. Bulunulan klasördeki deneyler de listelenir. Hazır örnekler motorun `examples/` klasöründen gelir.
+`uv run blindlab studio [klasör]`. Yeni deneyler verilen klasöre, yazılmazsa `~/blindlab-deneyler` içine kurulur. Klasör yazılmadığında eski adlı `~/evalcore-deneyler` de listelenir. Bulunulan klasördeki deneyler de listelenir. Hazır örnekler motorun `examples/` klasöründen gelir.
 
 - **Yeni özellik eklemek:** Sunucu adresi `api.py` içindeki `ROUTES` listesine, ekran `static/js/` içine ayrı dosya olarak eklenir. Kapı ve istek denetimi `server.py`, form `drafts.py`, canlı veri `monitor.py` içindedir.
 - **Ortak görünüm:** Renk, yazı ve ölçüler yalnızca `report/theme/tokens.css` içindedir. "Sonuç ve Paylaş" ekranı, paylaşılan raporla aynı gövdeyi (`report/page.py` `article`) gösterir. Tek farkı, hakemin gördüğü yerel görsellerin de açılmasıdır, bunlar paylaşılan dosyaya girmez.
@@ -171,7 +171,7 @@ Orca ajanı ekranda açıyor, biz ekransız çalıştırıp ölçüyoruz. Bu yü
 
 ## Giriş
 
-- **Resmî giriş (Codex, `agy`):** `evalcore login <deney> <ajan>`, ajanın kendi giriş komutunu kap içinde kullanıcının terminaline açar. Giriş o durmuş kapta kalır, bilgisayara dosya olarak yazılmaz. Her koşu taze bir kopyasını alır, koşudan geriye bir şey yazılmaz.
+- **Resmî giriş (Codex, `agy`):** `blindlab login <deney> <ajan>`, ajanın kendi giriş komutunu kap içinde kullanıcının terminaline açar. Giriş o durmuş kapta kalır, bilgisayara dosya olarak yazılmaz. Her koşu taze bir kopyasını alır, koşudan geriye bir şey yazılmaz.
 - **Ortam değişkeni (Claude Code, Codex, Gemini CLI):** Kullanıcı anahtarı kendi ortamında tutar, motor yalnızca koşan kaba iletir. Claude Code'da tek yol budur, çünkü Anthropic üçüncü taraf geliştiricinin [Claude giriş bilgisini saklamasına izin vermiyor](https://code.claude.com/docs/en/legal-and-compliance). Abonelik için resmî yol [`claude setup-token`](https://code.claude.com/docs/en/authentication#generate-a-long-lived-token).
 - Kolun `env` alanında ajanın bir anahtarı varsa yalnızca o, yoksa resmî giriş, o da yoksa ortamdaki ilk anahtar kullanılır. OpenAI, otomasyonda [API anahtarını öneriyor](https://learn.chatgpt.com/docs/auth), hesapla girişi güvenilen özel bilgisayarlar için destekliyor.
 
@@ -201,5 +201,5 @@ Veritabanı yok. Her deney kendi klasöründe, motorun deposunun dışında duru
 
 Eski kod taşınmaz. İlk hata yeni koşucuda kapatıldı ve testi var (`tests/test_isolation.py`), ikincisi ölçüm standardıyla kapatıldı:
 
-- **Kaptan çıkış:** Eski motorlar, ajanın bıraktığı klasörü bilgisayar tarafında `git` ile okuyor. Ajan bir git ayar dosyasına komut yazarsa bu komut bilgisayarda çalışabiliyor. `eval-core-minimal` dalında bu, klasörün kendi `.git/config` dosyasıyla da oluyor. `main` o yolu kapatmış, ama ajanın alt klasörde açtığı ikinci bir git deposu ikisinde de komut çalıştırıyor. 25 Aralık 2026'da Docker olmadan, ajanın yazacağı dosyalar taklit edilerek zararsız biçimde denendi.
+- **Kaptan çıkış:** Eski motorlar, ajanın bıraktığı klasörü bilgisayar tarafında `git` ile okuyor. Ajan bir git ayar dosyasına komut yazarsa bu komut bilgisayarda çalışabiliyor. `eval-core-minimal` dalında bu, klasörün kendi `.git/config` dosyasıyla da oluyor. `criterialoop/criterialoop` deposunun `main` dalı o yolu kapatmış, ama ajanın alt klasörde açtığı ikinci bir git deposu ikisinde de komut çalıştırıyor. 25 Aralık 2026'da Docker olmadan, ajanın yazacağı dosyalar taklit edilerek zararsız biçimde denendi.
 - **Karma puan:** Testler ve hakem tek 10'luk puanda birleşiyordu, hangi sütunun sonucu değiştirdiği görünmüyordu.

@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from evalcore.studio.server import open_server
+from blindlab.studio.server import open_server
 from studio_client import opened
 
 JSON = "application/json"
@@ -51,7 +51,8 @@ def test_form_of_another_page_cannot_write(client):
 
 
 def test_link_from_another_page_may_open_the_studio_itself(client):
-    assert client.raw("GET", "/", Sec_Fetch_Site="cross-site")[0] == 200
+    status, _, page = client.raw("GET", "/", Sec_Fetch_Site="cross-site")
+    assert status == 200 and b"<title>Blindlab Studio</title>" in page
 
 
 @pytest.mark.parametrize(

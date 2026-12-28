@@ -2,7 +2,7 @@
 
 from base64 import b64decode, b64encode
 
-from evalcore.core.previews import standalone
+from blindlab.core.previews import standalone
 
 FILES = {
     "site/stil/ana.css": b"body { background: url('../img/a.png') } i { background: url(ana.css) }",

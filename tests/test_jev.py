@@ -4,11 +4,11 @@ import json
 
 import pytest
 
-from evalcore.core.experiment import load_experiment
-from evalcore.core.jev import read_answers, resolve_key
-from evalcore.errors import EvalError
-from evalcore.runner import decisions
-from evalcore.runner.decisions import DecisionError, request_decisions
+from blindlab.core.experiment import load_experiment
+from blindlab.core.jev import read_answers, resolve_key
+from blindlab.errors import EvalError
+from blindlab.runner import decisions
+from blindlab.runner.decisions import DecisionError, request_decisions
 from fake_jev import KEY, nouls, serving
 
 LIST = '[[items]]\nid = "x"\nquestion = "Doğru mu?"\n'

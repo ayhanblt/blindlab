@@ -5,10 +5,10 @@ from urllib.parse import urlencode
 
 import pytest
 
-from evalcore.cli import main
-from evalcore.core.comparisons import State
-from evalcore.core.results import load_results
-from evalcore.report.verdicts import score
+from blindlab.cli import main
+from blindlab.core.comparisons import State
+from blindlab.core.results import load_results
+from blindlab.report.verdicts import score
 from fake_judge import ALWAYS_FIRST, JUDGE, rows, setup
 from studio_client import opened
 

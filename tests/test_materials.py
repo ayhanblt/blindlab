@@ -3,7 +3,7 @@
 import io
 import tarfile
 
-from evalcore.runner.materials import Material, Side
+from blindlab.runner.materials import Material, Side
 
 
 def _package(path, *names, links=None):

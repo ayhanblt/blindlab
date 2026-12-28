@@ -3,8 +3,8 @@
 import io
 import tarfile
 
-from evalcore.runner.files import Bundle, changes, store_delivery
-from evalcore.runner.masking import MaskingReader, secrets_in_home
+from blindlab.runner.files import Bundle, changes, store_delivery
+from blindlab.runner.masking import MaskingReader, secrets_in_home
 
 
 def _pack(entries):

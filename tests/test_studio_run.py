@@ -4,9 +4,9 @@ import time
 
 import pytest
 
-from evalcore.cli import main
-from evalcore.core.engine import run_experiment
-from evalcore.core.experiment import load_experiment
+from blindlab.cli import main
+from blindlab.core.engine import run_experiment
+from blindlab.core.experiment import load_experiment
 from fake_judge import ALWAYS_FIRST, setup
 from studio_client import opened
 
@@ -68,7 +68,7 @@ def test_stopped_experiment_leaves_no_container_and_continues(studio, folder):
 
 
 def test_failed_start_says_why(studio, folder):
-    folder.experiment(image="evalcore-boyle-bir-imaj-yok:1")
+    folder.experiment(image="blindlab-boyle-bir-imaj-yok:1")
     folder.task()
     folder.agent("true")
     address = _open(studio, folder)

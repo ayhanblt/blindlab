@@ -4,15 +4,15 @@ from fractions import Fraction
 
 import pytest
 
-from evalcore.core.access import JUDGE, resolve_access
-from evalcore.core.comparisons import Comparison, State, eligible, judged_state
-from evalcore.core.experiment import load_experiment
-from evalcore.core.judging import describe, read_answer
-from evalcore.core.results import Result, Results
-from evalcore.errors import EvalError
-from evalcore.report.judge import announce
-from evalcore.report.terminal import render
-from evalcore.report.verdicts import count_states, judge_cost, score
+from blindlab.core.access import JUDGE, resolve_access
+from blindlab.core.comparisons import Comparison, State, eligible, judged_state
+from blindlab.core.experiment import load_experiment
+from blindlab.core.judging import describe, read_answer
+from blindlab.core.results import Result, Results
+from blindlab.errors import EvalError
+from blindlab.report.judge import announce
+from blindlab.report.terminal import render
+from blindlab.report.verdicts import count_states, judge_cost, score
 
 
 def _ask(winner, cost=None, failure=None, unseen=None):

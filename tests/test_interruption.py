@@ -12,7 +12,7 @@ import pytest
 
 pytestmark = pytest.mark.docker
 
-CLI = [sys.executable, "-m", "evalcore"]
+CLI = [sys.executable, "-m", "blindlab"]
 
 
 def _wait(condition, seconds=30):

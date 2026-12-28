@@ -1,7 +1,7 @@
 """Docker açmadan kurulan, sonucu önceden bilinen koşu ve hakem kayıtları."""
 
-from evalcore.core.comparisons import Comparison, State
-from evalcore.core.results import Result
+from blindlab.core.comparisons import Comparison, State
+from blindlab.core.results import Result
 
 LIMIT = 60
 OK, WRONG, BROKEN = (

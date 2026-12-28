@@ -1,6 +1,6 @@
 """Hakem deneylerinin ortak parçaları: iki kol, sahte ajanlar ve kota harcamayan hakemler."""
 
-from evalcore.core.results import load_results
+from blindlab.core.results import load_results
 
 ARMS = """
 [[arms]]

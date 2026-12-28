@@ -3,12 +3,12 @@
 import re
 from dataclasses import replace
 
-from evalcore.core.audits import Audit, AuditState
-from evalcore.core.comparisons import State
-from evalcore.core.records import write_record
-from evalcore.core.results import Results
-from evalcore.core.reviews import Review, load_reviews
-from evalcore.report import page, terminal
+from blindlab.core.audits import Audit, AuditState
+from blindlab.core.comparisons import State
+from blindlab.core.records import write_record
+from blindlab.core.results import Results
+from blindlab.core.reviews import Review, load_reviews
+from blindlab.report import page, terminal
 from fake_runs import JUDGE, ask, compare, run
 
 QUESTIONS = [{"id": "m1", "question": "Bir mi?"}, {"id": "m2", "question": "İki mi?"}]

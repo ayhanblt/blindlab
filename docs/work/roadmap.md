@@ -1,6 +1,6 @@
 # Yol haritası
 
-Ayhan'ın kabul ettiği işler, onun sırasıyla. Ayhan, 25 Aralık 2026: "Onayla, agy ile"
+Ayhan'ın kabul ettiği işler, onun sırasıyla. Ayhan, 25 Aralık 2026: "Onayla, agy ile". 5. işin bölünmesi, 28 Aralık 2026: "tamam 5 a ve 5b olarak bölebiliriz."
 
 | Sıra | İş | Kullanıcının göreceği sonuç | Durum |
 |---|---|---|---|
@@ -11,7 +11,8 @@ Ayhan'ın kabul ettiği işler, onun sırasıyla. Ayhan, 25 Aralık 2026: "Onayl
 | 2c | HTML raporu | Pareto görünümlü, sunucusuz açılan ve paylaşılabilen rapor dosyası. Maliyeti kısmen bilinen kolda bilinen koşuların alt sınırı da görünür | Bitti |
 | 3 | İnce Studio ve yenilenen HTML raporu | Tek komutla tarayıcıda Deney Kur, Çalıştır ve İzle, Sonuç ve Paylaş. Rapor ve Studio aynı görünümde, açık ve koyu temalı | Bitti |
 | 4 | Eklentiler: Jev ve insan hakemi (kör A/B) | Studio'da çıktıları yan yana görüp seçme ve teslimleri evet/hayır maddeleriyle denetleme. İkisi de isteğe bağlı, raporda ayrı | Bitti. Jev'in gerçek denemesi `current.md` içinde |
-| 5 | İsim, depo, vitrin ve `main` dalına taşıma | Proje yeni adıyla yayında, GPT ile yazılan eski motor `main`'in güncel halinden kalkmış, eski deneyler çalışmaya devam eder | Sırada |
+| 5a | Blindlab adı ve `ayhanblt/blindlab` deposu | Proje yeni adıyla Ayhan'ın hesabında, `main` dalında eski motor yok, eski deneylerin kullandığı commit'ler yeni depoda | Bitti |
+| 5b | Geçmiş üç deneyi yeni depoya yönlendirme, vitrin, en son `criterialoop/criterialoop` deposunu silme | Eski deneyler yeni depodan kurulur, `ayhanblt.github.io/blindlab` açılır, eski depo kalkar | Sırada |
 
 ## Katman ne zaman bitmiş sayılır
 

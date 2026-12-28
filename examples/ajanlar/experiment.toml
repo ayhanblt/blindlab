@@ -1,6 +1,6 @@
 # Dört yerleşik ajan aynı küçük görevde. GERÇEK MODEL ÇALIŞTIRIR, KOTA HARCAR.
-# Önce imajı kur: docker build --tag evalcore-agents images/agents
-image = "evalcore-agents"
+# Önce imajı kur: docker build --tag blindlab-agents images/agents
+image = "blindlab-agents"
 repeats = 1
 timeout_seconds = 300
 

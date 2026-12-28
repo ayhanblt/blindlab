@@ -4,9 +4,9 @@ import re
 from html.parser import HTMLParser
 from pathlib import Path
 
-from evalcore.core.comparisons import Comparison, State
-from evalcore.core.results import Result, Results
-from evalcore.report import page, terminal
+from blindlab.core.comparisons import Comparison, State
+from blindlab.core.results import Result, Results
+from blindlab.report import page, terminal
 from fake_runs import BROKEN, JUDGE, WRONG, ask, compare, run
 
 ROOT = Path("/srv/Gizli Müşteri/deney")

@@ -4,10 +4,10 @@ from pathlib import Path
 
 import pytest
 
-from evalcore.core.comparisons import State
-from evalcore.core.results import Results
-from evalcore.report import page, terminal
-from evalcore.report.privacy import Redactor
+from blindlab.core.comparisons import State
+from blindlab.core.results import Results
+from blindlab.report import page, terminal
+from blindlab.report.privacy import Redactor
 from fake_runs import JUDGE, WRONG, ask, compare, run
 
 ROOT = Path("/srv/Gizli Müşteri/deney")

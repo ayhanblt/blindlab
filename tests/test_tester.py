@@ -4,10 +4,10 @@ import json
 
 import pytest
 
-from evalcore.cli import main
-from evalcore.core.results import load_results
-from evalcore.errors import DockerError
-from evalcore.runner import jobs, tester
+from blindlab.cli import main
+from blindlab.core.results import load_results
+from blindlab.errors import DockerError
+from blindlab.runner import jobs, tester
 
 pytestmark = pytest.mark.docker
 

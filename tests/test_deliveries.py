@@ -5,7 +5,7 @@ import tarfile
 
 import pytest
 
-from evalcore.runner.deliveries import add_delivery
+from blindlab.runner.deliveries import add_delivery
 
 
 def _entry(name, kind=tarfile.REGTYPE, link="", mode=0o644):

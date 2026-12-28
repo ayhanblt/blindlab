@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from evalcore.runner.docker import owner_label
+from blindlab.runner.docker import owner_label
 
 IMAGE = "ubuntu:24.04"
 

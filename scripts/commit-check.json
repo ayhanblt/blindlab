@@ -5,7 +5,7 @@
   "link": [".venv"],
   "checks": [
     { "name": "Lint", "run": ".venv/bin/ruff check --no-cache --output-format concise .", "failures": "^(.+?):\\d+:\\d+: (.+)$" },
-    { "name": "Mimari sınır", "run": "PYTHONPATH=src .venv/bin/lint-imports --no-cache", "failures": "^(evalcore\\S* is not allowed to import \\S+):$" },
+    { "name": "Mimari sınır", "run": "PYTHONPATH=src .venv/bin/lint-imports --no-cache", "failures": "^(blindlab\\S* is not allowed to import \\S+):$" },
     { "name": "Test", "run": ".venv/bin/python -m pytest -q -p no:cacheprovider -m 'not docker'", "failures": "^FAILED (\\S+)" }
   ]
 }

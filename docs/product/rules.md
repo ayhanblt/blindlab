@@ -14,7 +14,8 @@ Bu belgede **kol**, kıyaslanan seçeneklerden biridir (ör. "hook'lu" ve "hook'
 - Studio sonradan yeni parça eklenebilecek biçimde, ayrı parçalarla yazılır. "geliştirilebilir olsun bazı şeyleri eklemek isteyebiliriz bu nedenle spagetti kod olmamalı."
 - Ürün tek bir sağlayıcıya bağlı kalmaz. İlk sürümde Claude Code, Codex ve Google tarafında Antigravity CLI (`agy`) yerleşiktir. Gemini CLI, API anahtarı olanlar için kalır. Yeni ajan, çekirdek koda dokunmadan bir tanım dosyasıyla eklenir. "sonradan başka sağlayıcılar yerel modeller kolayca eklenecek şekilde", "Onayla, agy ile"
   - Nedeni: Gemini CLI 18 Haziran 2026'dan beri [bireysel Google hesaplarında çalışmıyor](https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/). Google, `agy`'nin [başka bir araçtan ekransız çalıştırılmasına izin veriyor](https://antigravity.google/docs/faq).
-- Ürün adı kodda tek yerde durur ki kolay değişsin. `CriteriaLoop` adı yeni kodda ve belgede ürün adı olarak kullanılmaz. "Criterialoop ismini değiştireceğiz"
+- Ürün adı Blindlab'dir. Ayhan, 28 Aralık 2026: "blindlab iyi o zaman ya onu kullanalım". Ad kodda tek yerde durur (`src/blindlab/__init__.py`). Eski adlar (CriteriaLoop, EvalCore, agent-eval-core) ürün adı olarak kullanılmaz.
+- Depo Ayhan'ın kişisel hesabındadır: `ayhanblt/blindlab`. Vitrin `ayhanblt.github.io/blindlab` adresinde olacak. Ayhan, 28 Aralık 2026: "bu yeni yaptığımızı benim kişisel hesabıma taşıyalım. Daha önce konuştuğumuz gibi ayhanblt.github.io/yeni-isim şeklinde olacak."
 
 ## Ölçüm standardı
 
@@ -94,11 +95,12 @@ Sütunları ve üç Calibra fikrini Ayhan seçti. Formül, payda ve beraberlik a
 
 "eval-core-minimal i koruyalım" ve "geçmiş deneyleri koruruz hatta gptnin müdahalelerini temizleriz"
 
-- Yeni çekirdeğe GPT ile yazılan motorun kodu taşınmaz. Yeni çekirdek `main` dalına geçince o kod `main`'in güncel halinde kalmaz, yalnızca geçmişinde durur.
+- GPT ile yazılan motorun kodu Blindlab'e taşınmaz. `ayhanblt/blindlab` deposunun `main` dalında o kod da geçmişi de yoktur.
+- `eval-core-minimal` dalına dokunulmaz, yeni depoya olduğu gibi taşınır. Ayhan, 28 Aralık 2026: "Şimdi eval-core-minimal’e dokunmayın o kalacak."
 - Eski dallar silinmez ve geçmişleri yeniden yazılmaz. Yayımlanmış deneyler motoru commit numarasıyla indiriyor:
-  - `hooks-guardrails-eval` ve `context-rules-memory-eval`: `criterialoop/criterialoop` deposunda `1ed914d`
-  - `sdd-artifacts-planning-eval`: `ayhanblt/agent-eval-core` adresinde `514c384`. Bu adres şu an yönlendirmeyle çalışıyor. Aynı adla yeni depo açılırsa yönlendirme biter ve deney kurulamaz
-- `514c384` GitHub'daki hiçbir dalda yok, yalnızca bu bilgisayardaki `eval-regression` dalında duruyor. O dal silinmemeli.
+  - `hooks-guardrails-eval` ve `context-rules-memory-eval`: `criterialoop/criterialoop` deposunda `1ed914d`. Yeni depoda `eval-core-minimal` dalında durur.
+  - `sdd-artifacts-planning-eval`: `ayhanblt/agent-eval-core` adresinde `514c384`. Bu adres `criterialoop/criterialoop` deposuna yönlendirmeyle çalışıyor. Yeni depoda `engine-514c384` dalında durur.
+- `criterialoop/criterialoop` en son silinir: önce üç deney yeni depoya yönlendirilir ve kurulabildikleri doğrulanır. Daha önce silinirse üçü de kurulamaz. Ayhan, 28 Aralık 2026: "önce ayhanblt/blindlab ı oluşturalım eval-core-minimal branchini de alarak, sonra geçmiş koşuların hepsini buraya yönlendirelim. en son criterialoop u komple silelim."
 
 ## Bilerek yapmadıklarımız (v1)
 
@@ -112,6 +114,4 @@ Sütunları ve üç Calibra fikrini Ayhan seçti. Formül, payda ve beraberlik a
 
 ## Henüz karar verilmedi
 
-- **Ürün adı.** "isme daha var"
-- **Depo ve vitrin adresi:** Ayhan'ın ilk tercihi kişisel GitHub hesabı, kesinleşmedi. Yukarıdaki yönlendirme sorunu bu seçimi etkiler.
-- **GPT temizliğinin kapsamı:** `eval-core-minimal` dalının da temizlenip temizlenmeyeceği. Öneri: ona dokunmamak, temizliği yalnızca `main`'de yapmak.
+- **`eval-regression` dalı yayımlansın mı?** Bu dalda `514c384` sonrasında 31 commit var. İlk 16'sı (`19ea7cf`'ye kadar) `criterialoop/criterialoop` adresinden commit numarasıyla açılabiliyor, son 15'i hiç yayımlanmadı. Yeni depoya yalnızca deneyin kullandığı `514c384` taşınır. Dal Ayhan'ın bilgisayarında durur, silinmemeli.

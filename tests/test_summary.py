@@ -4,11 +4,11 @@ from fractions import Fraction
 
 import pytest
 
-from evalcore.core.results import Result, Results
-from evalcore.errors import EvalError
-from evalcore.report.prices import Price, load_prices, run_cost
-from evalcore.report.summary import Ratio, summarize
-from evalcore.report.terminal import render
+from blindlab.core.results import Result, Results
+from blindlab.errors import EvalError
+from blindlab.report.prices import Price, load_prices, run_cost
+from blindlab.report.summary import Ratio, summarize
+from blindlab.report.terminal import render
 from fake_runs import BROKEN, OK, WRONG
 from fake_runs import run as _run
 

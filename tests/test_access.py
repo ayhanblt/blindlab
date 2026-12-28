@@ -12,9 +12,10 @@ import uuid
 
 import pytest
 
-from evalcore.core.engine import run_experiment
-from evalcore.core.experiment import load_experiment
-from evalcore.runner import docker, logins, network
+from blindlab import FORMER_NAME
+from blindlab.core.engine import run_experiment
+from blindlab.core.experiment import load_experiment
+from blindlab.runner import docker, logins, network
 
 pytestmark = pytest.mark.docker
 
@@ -137,7 +138,7 @@ def test_credential_in_names_and_links_is_erased(folder, monkeypatch):
 def _login(folder, agent):
     """Komutu gerçek bir terminalde çalıştırır."""
     main, terminal = pty.openpty()
-    command = [sys.executable, "-m", "evalcore", "login", str(folder.root), agent]
+    command = [sys.executable, "-m", "blindlab", "login", str(folder.root), agent]
     with subprocess.Popen(command, stdin=terminal, stdout=terminal, stderr=terminal) as process:
         os.close(terminal)
         shown = b""
@@ -170,7 +171,7 @@ def agent_with_login(folder):
 
 def test_login_is_reused_erased_and_never_changed_by_a_run(agent_with_login):
     folder, name, token = agent_with_login
-    with pytest.raises(Exception, match=f"evalcore login .* {name}"):
+    with pytest.raises(Exception, match=f"blindlab login .* {name}"):
         _run(folder)
     code, shown = _login(folder, name)
     assert code == 0, shown
@@ -183,6 +184,20 @@ def test_login_is_reused_erased_and_never_changed_by_a_run(agent_with_login):
         assert json.loads(_delivered(attempt, "goren")) == {"k": "*" * len(token)}
         assert _delivered(attempt, "iz") == ""
     assert token.encode() not in _everything_saved(folder)
+
+
+def test_login_made_under_the_former_name_still_works_until_renewed(agent_with_login):
+    folder, name, token = agent_with_login
+    script = f"mkdir -p /home/agent/.sahte && echo {token} > /home/agent/.sahte/g"
+    label = f"--label={FORMER_NAME}.login={name}"
+    docker.call("run", label, "ubuntu:24.04", "sh", "-c", script)
+    records = _run(folder)
+    assert [(record["failure"], record["access"]) for record in records] == [(None, "login")] * 2
+    assert _delivered(folder.attempts()[0], "goren").strip() == "*" * len(token)
+    [old] = logins._containers(name)
+    assert _login(folder, name)[0] == 0
+    [new] = logins._containers(name)
+    assert new != old
 
 
 def test_key_of_the_arm_replaces_the_saved_login(agent_with_login, monkeypatch):

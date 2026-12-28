@@ -1,9 +1,9 @@
 """Studio'nun canlı sayıları ve raporun özet kartları. Beklenen değerler elle hesaplandı."""
 
-from evalcore.core.results import Result, Results
-from evalcore.report import live
-from evalcore.report.headline import cards
-from evalcore.report.summary import summarize
+from blindlab.core.results import Result, Results
+from blindlab.report import live
+from blindlab.report.headline import cards
+from blindlab.report.summary import summarize
 from fake_runs import JUDGE, WRONG, ask, compare, run
 
 WAITING = Result("g1", "b", 2, None, ("test",))

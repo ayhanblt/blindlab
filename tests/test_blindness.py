@@ -2,8 +2,8 @@
 
 import pytest
 
-from evalcore.cli import main
-from evalcore.core.results import load_results
+from blindlab.cli import main
+from blindlab.core.results import load_results
 from fake_judge import ALWAYS_FIRST, BY_ARM, SAY, asks, comparisons, setup
 
 pytestmark = pytest.mark.docker

@@ -3,7 +3,7 @@ requires = ["hatchling>=1.25"]
 build-backend = "hatchling.build"
 
 [project]
-name = "agent-eval-core"
+name = "blindlab"
 version = "0.0.1"
 description = "Lean local engine for A/B evaluation of coding agents in isolated containers."
 license = "MIT"
@@ -15,10 +15,10 @@ dependencies = []
 dev = ["import-linter>=2.1", "pytest>=8.3", "ruff>=0.7"]
 
 [project.scripts]
-evalcore = "evalcore.cli:main"
+blindlab = "blindlab.cli:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/evalcore"]
+packages = ["src/blindlab"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -39,26 +39,26 @@ select = ["E", "F", "I", "B", "UP", "S602", "S604", "S605", "TID251"]
 "os.popen".msg = "Kabuk komutu çalıştırma. runner.docker işlevlerini kullan."
 
 [tool.ruff.lint.per-file-ignores]
-"src/evalcore/runner/docker.py" = ["TID251"]
+"src/blindlab/runner/docker.py" = ["TID251"]
 "tests/*" = ["TID251"]
 
 [tool.importlinter]
-root_package = "evalcore"
+root_package = "blindlab"
 
 [[tool.importlinter.contracts]]
 name = "Koşucu ve ajan tanımları çekirdeği, çekirdek raporu, rapor Studio'yu bilmez"
 type = "layers"
-layers = ["evalcore.cli", "evalcore.studio", "evalcore.report", "evalcore.core", "evalcore.runner | evalcore.agents", "evalcore.errors"]
+layers = ["blindlab.cli", "blindlab.studio", "blindlab.report", "blindlab.core", "blindlab.runner | blindlab.agents", "blindlab.errors"]
 
 [[tool.importlinter.contracts]]
 name = "Rapor koşu başlatamaz, yalnızca kayıtları okur"
 type = "forbidden"
-source_modules = ["evalcore.report"]
-forbidden_modules = ["evalcore.runner", "evalcore.agents", "evalcore.core.engine"]
+source_modules = ["blindlab.report"]
+forbidden_modules = ["blindlab.runner", "blindlab.agents", "blindlab.core.engine"]
 
 [[tool.importlinter.contracts]]
 name = "Studio Docker'ı doğrudan çağırmaz, çekirdeği kullanır"
 type = "forbidden"
-source_modules = ["evalcore.studio"]
-forbidden_modules = ["evalcore.runner"]
+source_modules = ["blindlab.studio"]
+forbidden_modules = ["blindlab.runner"]
 allow_indirect_imports = true

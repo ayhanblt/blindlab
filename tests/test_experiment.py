@@ -2,9 +2,9 @@
 
 import pytest
 
-from evalcore.core.experiment import load_experiment
-from evalcore.core.plan import plan_runs
-from evalcore.errors import EvalError
+from blindlab.core.experiment import load_experiment
+from blindlab.core.plan import plan_runs
+from blindlab.errors import EvalError
 
 TWO_ARMS = '[[arms]]\nid = "a"\nagent = "sahte"\n[[arms]]\nid = "b"\nagent = "sahte"\n'
 

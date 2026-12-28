@@ -5,10 +5,10 @@ from fractions import Fraction
 
 import pytest
 
-from evalcore.core.results import Results
-from evalcore.report import chart
-from evalcore.report.pareto import Point, pareto
-from evalcore.report.summary import summarize
+from blindlab.core.results import Results
+from blindlab.report import chart
+from blindlab.report.pareto import Point, pareto
+from blindlab.report.summary import summarize
 from fake_runs import WRONG, run
 
 

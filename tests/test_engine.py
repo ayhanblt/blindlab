@@ -4,12 +4,12 @@ import json
 
 import pytest
 
-from evalcore.core.engine import run_experiment
-from evalcore.core.experiment import load_experiment
-from evalcore.core.records import results_lock, write_record
-from evalcore.core.results import load_results
-from evalcore.errors import DockerError, DockerUnavailable, EvalError
-from evalcore.runner import docker, jobs, tester
+from blindlab.core.engine import run_experiment
+from blindlab.core.experiment import load_experiment
+from blindlab.core.records import results_lock, write_record
+from blindlab.core.results import load_results
+from blindlab.errors import DockerError, DockerUnavailable, EvalError
+from blindlab.runner import docker, jobs, tester
 
 
 def _outcome(**changes):

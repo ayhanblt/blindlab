@@ -2,9 +2,9 @@
 
 import pytest
 
-from evalcore.cli import main
-from evalcore.core import jev
-from evalcore.core.results import load_results
+from blindlab.cli import main
+from blindlab.core import jev
+from blindlab.core.results import load_results
 from fake_jev import KEY, nouls, serving
 from fake_judge import rows, setup
 

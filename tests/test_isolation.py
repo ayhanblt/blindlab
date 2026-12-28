@@ -10,9 +10,9 @@ from contextlib import nullcontext
 
 import pytest
 
-from evalcore.core.engine import run_experiment
-from evalcore.core.experiment import load_experiment
-from evalcore.errors import EvalError
+from blindlab.core.engine import run_experiment
+from blindlab.core.experiment import load_experiment
+from blindlab.errors import EvalError
 
 pytestmark = pytest.mark.docker
 
@@ -138,7 +138,7 @@ def test_unusual_names_and_prompt_arrive_intact(folder):
 
 
 def test_missing_agent_program_stops_before_any_run(folder, capsys):
-    from evalcore.cli import main
+    from blindlab.cli import main
 
     folder.experiment()
     folder.task()

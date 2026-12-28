@@ -2,9 +2,9 @@
 
 import pytest
 
-from evalcore.cli import main
-from evalcore.core.results import load_results
-from evalcore.report import page
+from blindlab.cli import main
+from blindlab.core.results import load_results
+from blindlab.report import page
 
 pytestmark = pytest.mark.docker
 

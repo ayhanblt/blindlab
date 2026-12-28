@@ -1,5 +1,5 @@
 # Yerleşik dört ajanın sabit sürümlü imajı. Kendi imajını kullanan deney buna bağlı değildir.
-# Kur: docker build --tag evalcore-agents images/agents
+# Kur: docker build --tag blindlab-agents images/agents
 FROM node:22-bookworm-slim
 
 ARG CLAUDE_VERSION=2.1.358

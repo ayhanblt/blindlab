@@ -4,10 +4,10 @@ import json
 
 import pytest
 
-from evalcore.cli import main
-from evalcore.core.comparisons import State
-from evalcore.core.records import read_record
-from evalcore.core.results import load_results
+from blindlab.cli import main
+from blindlab.core.comparisons import State
+from blindlab.core.records import read_record
+from blindlab.core.results import load_results
 from fake_judge import (
     ALWAYS_FIRST,
     ARMS,

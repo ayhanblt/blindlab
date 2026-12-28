@@ -4,8 +4,8 @@ import json
 
 import pytest
 
-from evalcore.agents.definition import _BUILTIN, find_agent
-from evalcore.agents.outputs import Problem, Report, Tokens, read_output
+from blindlab.agents.definition import _BUILTIN, find_agent
+from blindlab.agents.outputs import Problem, Report, Tokens, read_output
 
 CLAUDE_USAGE = {
     "claude-sonnet-5-6": {

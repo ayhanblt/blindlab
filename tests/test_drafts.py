@@ -5,10 +5,10 @@ import os
 
 import pytest
 
-from evalcore.core.experiment import load_experiment
-from evalcore.errors import EvalError
-from evalcore.report.prices import load_prices
-from evalcore.studio.drafts import check_draft, read_draft, save_draft
+from blindlab.core.experiment import load_experiment
+from blindlab.errors import EvalError
+from blindlab.report.prices import load_prices
+from blindlab.studio.drafts import check_draft, read_draft, save_draft
 
 SECRET = "gizli deger"
 ARMS = f"""\

@@ -2,9 +2,9 @@
 
 import pytest
 
-from evalcore.core.experiment import load_experiment
-from evalcore.errors import EvalError
-from evalcore.studio.library import Library
+from blindlab.core.experiment import load_experiment
+from blindlab.errors import EvalError
+from blindlab.studio.library import Library
 
 
 @pytest.fixture

@@ -5,8 +5,8 @@ from copy import deepcopy
 
 import pytest
 
-from evalcore.errors import EvalError
-from evalcore.studio.toml_edit import revise
+from blindlab.errors import EvalError
+from blindlab.studio.toml_edit import revise
 
 TEXT = """\
 # Deneyin açıklaması
