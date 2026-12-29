@@ -32,7 +32,7 @@ TESTS = "tests"
 EVIDENCE = "evidence"
 OUTPUT = "output"
 FILES = "files.tar"
-_LOGS = ("stdout.log", "stderr.log")
+LOGS = ("stdout.log", "stderr.log")  # ajanın ekran çıktısı
 _FIND_MISSING = 'for name; do command -v "$name" >/dev/null || echo "$name"; done'
 
 
@@ -97,14 +97,14 @@ def require_programs(image_id: str, commands: list[tuple[str, ...]], owner: str)
 def run_check(check: Check, bench: Bench, folder: Path) -> Verdict:
     """Testi çalıştırır, çıktılarını `folder` içine yazar."""
     folder.mkdir()
-    evidence = {f"agent-{name}": bench.attempt / name for name in _LOGS}
+    evidence = {f"agent-{name}": bench.attempt / name for name in LOGS}
     limit = f"{bench.timeout_seconds} saniyede bitmedi"
     if check.run:
         code = _run_delivered_code(check.run, bench, folder)
         if code is None:  # kod takıldı: başarı testi kaldı, kural ise denetlenemedi
             return Verdict(None if check.rule else False, f"teslim edilen kod {limit}")
         (folder / "exit-code").write_text(f"{code}\n")
-        evidence |= {f"run-{name}": folder / name for name in (*_LOGS, "exit-code")}
+        evidence |= {f"run-{name}": folder / name for name in (*LOGS, "exit-code")}
 
     def fill(tar: tarfile.TarFile) -> None:
         add_delivery(tar, bench.attempt / "delivery.tar", read_only=True)

@@ -85,6 +85,17 @@ input[readonly] { background: var(--band); }
 .files { max-height: 16rem; padding: 0; overflow-y: auto; list-style: none; }
 .files li { display: flex; align-items: baseline; gap: 0.75rem; max-width: none; margin: 0; padding: 0.375rem 0; border-bottom: 1px solid var(--line); }
 .files .size { margin-left: auto; color: var(--soft); font-size: 0.8125rem; white-space: nowrap; }
+.confirm { display: inline-flex; gap: 0.75rem; font-size: 0.8125rem; white-space: nowrap; }
+button.danger { color: var(--bad); }
+.golden { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
+.golden h3 { margin-top: 0; }
+.golden details { margin-bottom: 0.75rem; }
+.golden details > * + * { margin-top: 0.75rem; }
+.golden .outcome { margin-bottom: 0.75rem; }
+.outcome th small, .outcome td small { display: block; }
+.outcome .mark { margin-right: 0.5rem; vertical-align: middle; }
+.outcome td { font-family: var(--sans); }
+.outcome tbody th { min-width: 8rem; }
 .examples { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1rem; }
 .new-task { margin-top: 1rem; }
 fieldset .remove { margin-top: 1rem; color: var(--bad); }

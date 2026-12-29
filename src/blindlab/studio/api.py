@@ -13,7 +13,7 @@ from blindlab import __version__
 from blindlab.core import environment, task_files
 from blindlab.errors import EvalError
 from blindlab.report.marks import MARKS
-from blindlab.studio import drafts, monitor, review
+from blindlab.studio import calibration, drafts, monitor, review
 from blindlab.studio.library import Library
 from blindlab.studio.sessions import Session, Sessions
 
@@ -128,22 +128,40 @@ def add_task(request: Request) -> dict:
     return drafts.add_task(request.root, body["version"], body["id"], body["prompt"])
 
 
-def add_start_file(request: Request) -> dict:
+def add_file(request: Request) -> dict:
     body = request.body
     content = base64.b64decode(body["content"], validate=True)
-    task_files.add_start(request.root, body["task"], body["name"], content)
-    return _start_files(request)
+    task_files.add_file(request.root, body["task"], body["place"], body["name"], content)
+    return _files(request)
 
 
-def delete_start_file(request: Request) -> dict:
+def delete_file(request: Request) -> dict:
     body = request.body
-    task_files.delete_start(request.root, body["task"], body["name"])
-    return _start_files(request)
+    task_files.delete_file(request.root, body["task"], body["place"], body["name"])
+    return _files(request)
 
 
-def _start_files(request: Request) -> dict:
+def _files(request: Request) -> dict:
     folder = task_files.task_folder(request.root, request.body["task"])
-    return {"start": task_files.list_start(folder)}
+    return {"files": task_files.list_files(folder, request.body["place"])}
+
+
+def golden_status(request: Request) -> dict:
+    task = request.query["task"]
+    check = request.studio.sessions.check(request.root, task)
+    return calibration.check_view(request.root, task, check)
+
+
+def start_golden(request: Request) -> dict:
+    task = request.body["task"]
+    task_files.solution_folder(request.root, task)  # görev veya çözüm yoksa hemen söylenir
+    request.studio.sessions.start_check(request.root, task)
+    return {}
+
+
+def stop_golden(request: Request) -> dict:
+    request.studio.sessions.stop_check(request.root, request.body["task"])
+    return {}
 
 
 def status(request: Request) -> dict:
@@ -217,8 +235,11 @@ ROUTES: list[tuple[str, re.Pattern[str], Handler]] = [
         ("POST", f"{_ONE}/draft/check", check),
         ("POST", f"{_ONE}/draft", save),
         ("POST", f"{_ONE}/tasks", add_task),
-        ("POST", f"{_ONE}/start/add", add_start_file),
-        ("POST", f"{_ONE}/start/delete", delete_start_file),
+        ("POST", f"{_ONE}/files/add", add_file),
+        ("POST", f"{_ONE}/files/delete", delete_file),
+        ("GET", f"{_ONE}/golden", golden_status),
+        ("POST", f"{_ONE}/golden/start", start_golden),
+        ("POST", f"{_ONE}/golden/stop", stop_golden),
         ("GET", f"{_ONE}/run", status),
         ("GET", f"{_ONE}/run/detail", run_detail),
         ("POST", f"{_ONE}/run/start", start),

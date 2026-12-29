@@ -14,6 +14,7 @@ Motor Python 3.12+ ve `uv`, çalışırken ek paket kullanmaz. İzolasyon Docker
 | Koşucu | Her koşu için temiz Docker kabı açar, ajanı çalıştırır, teslimi ve oturum kaydını dışarı alır, kabı siler | `src/blindlab/runner` |
 | Ajan tanımları | Her CLI ajanı için komut, giriş ve çıktı biçimi. Yerleşik dört ajan `builtin/` içinde, hazır imajı `images/agents` | `src/blindlab/agents` |
 | Testçi | Teslimin kopyasını ayrı ve ağa kapalı kaplarda gizli testlerle sınar | `src/blindlab/runner/tester.py`, kararı `core/testing.py` yazar |
+| Altın çözüm | Gizli testleri ajan çalışmadan doğru çözümde ve başlangıç halinde dener | `core/golden.py`, ekranın verisi `studio/calibration.py` |
 | Hakem | Kör A/B kıyası, varsayılan olarak açık | `core/judging.py`, göreceği dosyaları `runner/materials.py` hazırlar, sayıları `report/verdicts.py` hesaplar |
 | Jev | İsteğe bağlı eklenti. Her teslime görevin evet/hayır sorularını sorar | `core/checklist.py` ayar ve sorular, `core/jev.py` denetim, `runner/decisions.py` servis çağrısı, `report/jev.py` sayılar |
 | İnsan hakemi | İsteğe bağlı eklenti. Studio'da çıktı odaklı kör A/B | `core/reviews.py` çiftler ve kararlar, `core/exhibits.py` gösterilecek çıktılar, `studio/review.py` ekranın verisi, `report/human.py` sayılar |
@@ -35,6 +36,7 @@ Kota harcamayan örneği `examples/merhaba`, gerçek ajanlı örneği `examples/
 - `experiment.toml`: imaj, tekrar sayısı, süre sınırı, kollar, `[judge]` hakem ayarı ve isteğe bağlı `[jev]`
 - `tasks/<görev>/prompt.md` ve `start/`: istem ve başlangıç dosyaları
 - `tasks/<görev>/tests/`: gizli testler, aşağıda. Yoksa o görevde başarı ölçülmez
+- `tasks/<görev>/solution/`: isteğe bağlı altın çözüm. Yalnızca testleri denemek içindir, hiçbir koşuya girmez
 - `tasks/<görev>/checklist.toml`: isteğe bağlı, Jev'in evet/hayır soruları
 - `prices.toml`: isteğe bağlı fiyat listesi. Yerleşik listedeki (`report/prices.toml`) aynı modelin yerine geçer, yenisini ekler
 - `agents/<ajan>.toml`: ajan tanımı. Yerleşik ajan için gerekmez, aynı adla yazılırsa yerleşiğin yerine geçer
@@ -79,6 +81,15 @@ check = ["sh", "toplam.sh"]
 - Son raporun bitmiş koşularını, her birinin kendi imajında test eder. İstem veya kollar sonradan değiştiyse de o koşular raporda kalır. O imaj silinmişse test başlamadan söyler.
 - Testi değişmeyen ve kararı verilmiş koşu yeniden test edilmez. Yarıda kesilirse eski rapor durur, aynı komut kaldığı yerden sürer.
 - Kanıtı değişen teslimin eski hakem ve Jev yanıtı rapordan çıkar, "henüz kıyaslanmadı" veya "henüz denetlenmedi" yazar. Bunları `run` yeniden sorar.
+
+### Altın çözümle doğrulama
+
+Studio'da, gizli testi olan görevin altında durur. Kota harcamaz: ajan, hakem ve Jev çalışmaz.
+
+- Testler ve kurallar iki kez, yine ağa kapalı kaplarda çalışır: altın çözümde ve `start/` halinde. Altın çözüm `start/` dosyalarının üstüne konur, bu yüzden dosya silmeyi gerektiren çözüm böyle anlatılamaz. `[[evidence]]` adımları çalışmaz.
+- Doğru çözüm kalırsa, başlangıç hali bütün testleri zaten geçerse veya bir test karar veremezse uyarır.
+- `start/` ve `results/` değişmez. Sonuç yalnızca Studio'nun belleğindedir, kapanınca silinir. Dosyalar sonradan değişirse sonucun eskidiği yazar.
+- Ajan çalışmadığı için `agent-stdout.log` boştur, ona bakan test altın çözümde kalabilir. Studio'dan yüklenen dosya çalıştırma izni almaz, test onu `sh dosya.sh` gibi başlatmalıdır.
 
 ### Hakem kanıtı
 
@@ -151,7 +162,7 @@ Ayar gerektirmez, "Sonuç ve Paylaş" ekranından açılır.
 `uv run blindlab studio [klasör]`. Yeni deneyler verilen klasöre, yazılmazsa `~/blindlab-deneyler` içine kurulur. Klasör yazılmadığında eski adlı `~/evalcore-deneyler` de listelenir. Bulunulan klasördeki deneyler de listelenir. Hazır örnekler motorun `examples/` klasöründen gelir.
 
 - **Yeni özellik eklemek:** Sunucu adresi `api.py` içindeki `ROUTES` listesine, ekran `static/js/` içine ayrı dosya olarak eklenir. Ayrı süreçte yürüyen işler `worker.py`, onları izleyen `background.py`, kapı ve istek denetimi `server.py`, form `drafts.py`, canlı veri `monitor.py` içindedir.
-- **Elle kurulum:** Boş deney, yeni görev ve başlangıç dosyaları hemen diske yazılır, formun kalanı "Kaydet" ile. Yeni görevi ve `start/` dosyalarını yalnızca `core/task_files.py` yazar ve siler: ad denetlenir, bağlantı (symlink) izlenmez, var olan dosyanın üstüne yazılmaz, çalıştırma izni verilmez. Studio'dan eklenen dosya en çok 10 MB, bir görevin `start/` klasörü en çok 1000 dosyadır. Daha büyüğü klasöre elle konur.
+- **Elle kurulum:** Boş deney, yeni görev ve başlangıç dosyaları hemen diske yazılır, formun kalanı "Kaydet" ile. Yeni görevi, `start/` ve `solution/` dosyalarını yalnızca `core/task_files.py` yazar ve siler: ad denetlenir, bağlantı (symlink) izlenmez, var olan dosyanın üstüne yazılmaz, çalıştırma izni verilmez. Studio'dan eklenen dosya en çok 10 MB, bu klasörlerin her biri en çok 1000 dosyadır. Daha büyüğü klasöre elle konur.
 - **Basit gizli test:** Tek satırlık kabuk komutudur, `check = ["sh", "-c", "..."]` olarak yazılır (`task_drafts.py`). Formun kendi yazdığı biçimin dışındaki her test klasörü elle yazılmış sayılır ve formda düzenlenmez. Kullanıcı değiştirmeyi seçerse eskisi `tests-yedek-1` gibi bir ada taşınır, silinmez.
 - **Ortam kartı:** Deneyler sayfasında durur, `core/environment.py` besler. Docker'ı, `blindlab-agents` imajını, ağ kapısını, kayıtlı Docker girişlerini ve ajan anahtarlarını gösterir. Anahtarın yalnızca var olup olmadığı tarayıcıya gider. "Ortamı Hazırla" eksik imajları ayrı bir süreçte kurar, Studio kapanırsa kurulum da durur. Bilgisayardaki CLI'lar yalnızca bilgidir, koşular onları kullanmaz.
 - **Ortak görünüm:** Renk, yazı ve ölçüler yalnızca `report/theme/tokens.css` içindedir. "Sonuç ve Paylaş" ekranı, paylaşılan raporla aynı gövdeyi (`report/page.py` `article`) gösterir. Tek farkı, hakemin gördüğü yerel görsellerin de açılmasıdır, bunlar paylaşılan dosyaya girmez.

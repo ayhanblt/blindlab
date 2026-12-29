@@ -104,8 +104,9 @@ def test_experiment_is_built_from_nothing_in_the_browser(client):
     draft = client.get(f"{one}/draft")[1]
     added = client.post(f"{one}/tasks", version=draft["version"], id="g1", prompt="topla")[1]
     content = base64.b64encode(b"1\n2\n").decode()
-    files = client.post(f"{one}/start/add", task="g1", name="veri/a.txt", content=content)
-    assert files == (200, {"start": [{"name": "veri/a.txt", "size": 4}]})
+    place = {"task": "g1", "place": "start", "name": "veri/a.txt"}
+    files = client.post(f"{one}/files/add", **place, content=content)
+    assert files == (200, {"files": [{"name": "veri/a.txt", "size": 4}]})
 
     form = draft["form"]
     form["arms"][0] |= {"agent": "codex", "model": "m"}
@@ -123,18 +124,22 @@ def test_experiment_is_built_from_nothing_in_the_browser(client):
     assert task["tests"]["items"] == edit["tests"]["items"] and len(task["checklist"]) == 1
     assert len(client.get(f"{one}/run")[1]["runs"]) == 1
 
-    assert client.post(f"{one}/start/delete", task="g1", name="veri/a.txt")[1] == {"start": []}
+    assert client.post(f"{one}/files/delete", **place)[1] == {"files": []}
     assert not (root / "tasks/g1/start").exists()
 
 
 @pytest.mark.parametrize(
     ("action", "body"),
     [
-        ("start/add", {"task": "selam", "name": "../../x", "content": ""}),
-        ("start/add", {"task": "../..", "name": "x", "content": ""}),
-        ("start/add", {"task": "selam", "name": "x", "content": "base64 değil"}),
-        ("start/add", {"task": "selam", "name": "x"}),
-        ("start/delete", {"task": "selam", "name": "../prompt.md"}),
+        ("files/add", {"task": "selam", "place": "start", "name": "../../x", "content": ""}),
+        ("files/add", {"task": "selam", "place": "solution", "name": "../x", "content": ""}),
+        ("files/add", {"task": "selam", "place": "tests", "name": "x", "content": ""}),
+        ("files/add", {"task": "../..", "place": "start", "name": "x", "content": ""}),
+        ("files/add", {"task": "selam", "place": "start", "name": "x", "content": "base64 değil"}),
+        ("files/add", {"task": "selam", "place": "start", "name": "x"}),
+        ("files/delete", {"task": "selam", "place": "start", "name": "../prompt.md"}),
+        ("golden/start", {"task": "selam"}),  # çözüm eklenmemiş
+        ("golden/start", {"task": "../selam"}),
         ("tasks", {"version": "", "id": "../x", "prompt": "x"}),
     ],
 )

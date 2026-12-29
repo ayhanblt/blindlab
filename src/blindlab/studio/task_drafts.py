@@ -20,7 +20,7 @@ from blindlab.core.checklist import CHECKLIST, load_checklist
 from blindlab.core.fields import identifier
 from blindlab.core.hidden_tests import TESTS, TESTS_FILE
 from blindlab.core.storage import replace_text
-from blindlab.core.task_files import PROMPT, list_start, task_folder
+from blindlab.core.task_files import PROMPT, SOLUTION, START, list_files, task_folder
 from blindlab.errors import EvalError
 from blindlab.studio.toml_edit import revise_list
 
@@ -75,7 +75,7 @@ def read_task(folder: Path) -> dict:
     return {
         "id": folder.name,
         "prompt": (folder / PROMPT).read_text(encoding="utf-8"),
-        "start": list_start(folder),
+        **{place: list_files(folder, place) for place in (START, SOLUTION)},
         "tests": {
             "custom": simple is None,  # elle yazılmış, formda düzenlenmez
             "items": simple or [],

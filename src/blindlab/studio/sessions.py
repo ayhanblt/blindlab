@@ -1,4 +1,4 @@
-"""Studio'nun başlattığı deneyler ve ortam kurulumu."""
+"""Studio'nun başlattığı deneyler, altın çözüm denetimleri ve ortam kurulumu."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from pathlib import Path
 from blindlab.core.audits import Audit
 from blindlab.core.comparisons import Comparison
 from blindlab.core.engine import Progress
+from blindlab.core.golden import Validation
 from blindlab.core.patience import Pause
 from blindlab.core.plan import Step
 from blindlab.errors import EvalError
@@ -44,12 +45,24 @@ class Session(Background):
             self.state = WAITING if self.pause else RUNNING
 
 
+class Check(Background):
+    """Bir görevin altın çözümle denetimi. Sonucu Studio kapanana kadar durur."""
+
+    def __init__(self, root: Path, task: str) -> None:
+        self.validation: Validation | None = None
+        super().__init__(worker.validate, root, task)
+
+    def _follow(self, event: Validation) -> None:
+        self.validation = event
+
+
 class Sessions:
-    """Her deneyin son çalıştırması ve son ortam kurulumu."""
+    """Her deneyin son çalıştırması, görevlerinin son denetimi ve son ortam kurulumu."""
 
     def __init__(self) -> None:
         self.installation: Background | None = None
         self._found: dict[Path, Session] = {}
+        self._checks: dict[tuple[Path, str], Check] = {}
         self._lock = threading.Lock()
 
     def get(self, root: Path) -> Session | None:
@@ -65,6 +78,19 @@ class Sessions:
         if session := self.get(root):
             session.stop()
 
+    def check(self, root: Path, task: str) -> Check | None:
+        return self._checks.get((root, task))
+
+    def start_check(self, root: Path, task: str) -> None:
+        with self._lock:
+            if (check := self.check(root, task)) and check.active:
+                raise EvalError(f"'{task}' görevinin testleri zaten deneniyor")
+            self._checks[root, task] = Check(root, task)
+
+    def stop_check(self, root: Path, task: str) -> None:
+        if check := self.check(root, task):
+            check.stop()
+
     def install(self) -> None:
         """Eksik imajları arkada kurar. Sürüyorsa ikincisi başlamaz."""
         with self._lock:
@@ -74,7 +100,8 @@ class Sessions:
     def close(self) -> int:
         """Açık işleri durdurup bitmelerini bekler. Durdurulan deney sayısını verir."""
         active = [session for session in self._found.values() if session.active]
-        jobs = [*active, self.installation] if self.installation else active
+        jobs = [*active, *self._checks.values()]
+        jobs += [self.installation] if self.installation else []
         for job in jobs:
             job.stop()
         for job in jobs:

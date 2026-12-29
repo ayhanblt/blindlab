@@ -1,16 +1,19 @@
-// Deney Kur'un görevler bölümü: istem, başlangıç dosyaları, gizli testler ve yeni görev.
+// Deney Kur'un görevler bölümü: istem, başlangıç dosyaları, gizli testler, altın çözüm ve yeni görev.
 import { h, notice, show } from "./dom.js";
 import { addTask } from "./drafts.js";
 import { areaField, textField } from "./fields.js";
+import { goldenCheck } from "./golden.js";
 import { hiddenTests } from "./hidden-tests.js";
-import { startFiles } from "./start-files.js";
+import { taskFiles } from "./task-files.js";
 
-export function tasksSection(key, draft, changed, reopen) {
+export function tasksSection(screen, draft, changed, reopen) {
+  const { key } = screen;
   return h("section", {}, h("h2", {}, "Görevler"),
     draft.tasks.map((task) => h("div", { class: "card" },
       areaField(`${task.id}: istem`, draft.prompts, task.id, changed, { rows: 5 }),
-      startFiles(key, task, draft.max_file_bytes),
-      hiddenTests(task, draft.edits[task.id].tests, changed))),
+      taskFiles(key, task, "start", draft.max_file_bytes),
+      hiddenTests(task, draft.edits[task.id].tests, changed),
+      goldenCheck(screen, task, draft.max_file_bytes))),
     newTask(key, draft, reopen));
 }
 

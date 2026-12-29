@@ -11,7 +11,14 @@ import tarfile
 from collections.abc import Set
 from pathlib import Path
 
-from blindlab.runner.files import AGENT_UID, ROOT_UID, WORKSPACE, add_folder, within_limits
+from blindlab.runner.files import (
+    AGENT_UID,
+    ROOT_UID,
+    WORKSPACE,
+    Bundle,
+    add_folder,
+    within_limits,
+)
 
 _MAX_LINKS = 40  # Linux'un tek yolda izlediği en çok bağlantı
 
@@ -50,6 +57,12 @@ def add_delivery(
             (folders if entry.isdir() else files).add(entry.name)
             content = stored.extractfile(entry) if entry.isreg() else None
             tar.addfile(_copy(entry, read_only, root, mtime), content)
+
+
+def pack_delivery(target: Path, *folders: Path | None) -> None:
+    """Ajan çalışmadan, bilgisayardaki dosyalardan teslim kurar. Sonraki klasör öncekini ezer."""
+    with tarfile.open(target, mode="w") as tar:
+        Bundle(*folders).add_to(tar, WORKSPACE, AGENT_UID)
 
 
 def delivered_names(delivery: Path) -> dict[str, bool]:

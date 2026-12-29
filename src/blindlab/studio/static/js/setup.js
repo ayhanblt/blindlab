@@ -62,7 +62,7 @@ export async function setupScreen(screen) {
     h("div", { class: "split" },
       h("div", { class: "form" },
         general(draft.form, changed),
-        tasksSection(key, draft, changed, () => !signal.aborted && setupScreen(screen)),
+        tasksSection(screen, draft, changed, () => !signal.aborted && setupScreen(screen)),
         armsSection(draft, changed),
         judge(draft, changed),
         jev(draft, changed)),

@@ -1,9 +1,9 @@
-"""Studio'dan ayrı bir süreçte yürüyen işler: deney ve ortam kurulumu.
+"""Studio'dan ayrı bir süreçte yürüyen işler: deney, altın çözüm ve ortam kurulumu.
 
 Durdurma, terminaldeki Ctrl+C ile aynı yoldan geçer.
 
 Olaylar: ("step", Step), ("progress", Progress), ("end", durum, açıklama). Kota beklemesi başlarken
-("pause", Pause), bitince ("pause", None).
+("pause", Pause), bitince ("pause", None). Altın çözüm denetimi ("validated", Validation) gönderir.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from multiprocessing import parent_process
 from multiprocessing.connection import Connection, wait
 from pathlib import Path
 
-from blindlab.core import environment
+from blindlab.core import environment, golden
 from blindlab.core.engine import run_experiment
 from blindlab.core.experiment import load_experiment
 from blindlab.core.patience import wait_for_quota
@@ -46,6 +46,10 @@ def run(events: Connection, root: Path, auto_wait: bool) -> None:
         page.save(experiment.results, root.name, load_results(experiment.results), prices)
 
     _work(events, job)
+
+
+def validate(events: Connection, root: Path, task: str) -> None:
+    _work(events, lambda: events.send(("validated", golden.validate(root, task))))
 
 
 def install(events: Connection) -> None:

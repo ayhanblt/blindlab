@@ -1,4 +1,5 @@
-"""Görev klasörüne dosya koyar ve siler: yeni görev ve `start/` içindeki başlangıç dosyaları.
+"""Görev klasörüne dosya koyar ve siler: yeni görev, başlangıç dosyaları (`start/`), altın çözüm
+(`solution/`).
 
 Yol denetimi yalnızca buradadır. Bağlantı (symlink) hiç izlenmez, var olan dosyanın üstüne yazılmaz.
 Dosyalar yalnızca saklanır: çalıştırma izni verilmez, içeriği yorumlanmaz.
@@ -17,6 +18,8 @@ from blindlab.errors import EvalError
 
 PROMPT = "prompt.md"
 START = "start"
+SOLUTION = "solution"  # yalnızca gizli testleri denemek içindir, hiçbir koşuya girmez
+PLACES = (START, SOLUTION)
 # Studio'dan eklenenler için. Daha büyüğü deney klasörüne elle konabilir.
 MAX_FILE_BYTES = 10 * 1024**2
 MAX_FILES = 1000
@@ -52,29 +55,30 @@ def task_folder(root: Path, task: str) -> Path:
     return folder
 
 
-def list_start(folder: Path) -> list[dict]:
-    """Başlangıç dosyaları. Bağlantının boyutu None'dur, hedefi okunmaz."""
+def list_files(folder: Path, place: str) -> list[dict]:
+    """`folder` görevin klasörüdür. Bağlantının boyutu None'dur, hedefi okunmaz."""
+    top = folder / place
     found = []
-    for base, folders, files in os.walk(folder / START, followlinks=False):
+    for base, folders, files in os.walk(top, followlinks=False):
         links = [name for name in folders if os.path.islink(os.path.join(base, name))]
         for name in sorted([*files, *links]):
             path = Path(base) / name
             if name != ".DS_Store":  # koşuya da girmez
                 size = None if path.is_symlink() else path.stat().st_size
-                found.append({"name": path.relative_to(folder / START).as_posix(), "size": size})
+                found.append({"name": path.relative_to(top).as_posix(), "size": size})
     return sorted(found, key=lambda file: file["name"])
 
 
-def add_start(root: Path, task: str, name: str, content: bytes) -> None:
+def add_file(root: Path, task: str, place: str, name: str, content: bytes) -> None:
     folder = task_folder(root, task)
-    target = _start_path(folder, name)
+    target = _path(folder, place, name)
     if len(content) > MAX_FILE_BYTES:
         raise EvalError(f"'{name}' çok büyük, bir dosya en çok {MAX_FILE_BYTES // 1024**2} MB olur")
     if os.path.lexists(target):
         raise EvalError(f"'{name}' zaten var. Değiştirmek için önce eskisini sil.")
-    if len(list_start(folder)) >= MAX_FILES:
-        raise EvalError(f"Başlangıç dosyaları en çok {MAX_FILES} tane olabilir")
-    # Yarım dosya start/ içinde görünmesin, o sırada başlayan koşuya girerdi.
+    if len(list_files(folder, place)) >= MAX_FILES:
+        raise EvalError(f"Bu klasörde en çok {MAX_FILES} dosya olabilir")
+    # Yarım dosya klasörde görünmesin, o sırada başlayan koşuya girerdi.
     handle, partial = tempfile.mkstemp(prefix=".yukleme-", dir=folder)
     try:
         with os.fdopen(handle, "wb") as stream:
@@ -90,9 +94,9 @@ def add_start(root: Path, task: str, name: str, content: bytes) -> None:
         os.unlink(partial)
 
 
-def delete_start(root: Path, task: str, name: str) -> None:
+def delete_file(root: Path, task: str, place: str, name: str) -> None:
     folder = task_folder(root, task)
-    target = _start_path(folder, name)
+    target = _path(folder, place, name)
     if target.is_symlink() or not target.is_file():
         raise EvalError(f"Silinecek dosya bulunamadı: {name}")
     target.unlink()
@@ -102,11 +106,21 @@ def delete_start(root: Path, task: str, name: str) -> None:
         parent = parent.parent
 
 
-def _start_path(folder: Path, name: str) -> Path:
+def solution_folder(root: Path, task: str) -> Path:
+    """Altın çözümün klasörü. Çözüm eklenmediyse hata verir."""
+    folder = task_folder(root, task)
+    if not list_files(folder, SOLUTION):
+        raise EvalError(f"Görev '{task}': önce altın çözümün dosyalarını ekle")
+    return _real_folder(folder, SOLUTION)
+
+
+def _path(folder: Path, place: str, name: str) -> Path:
+    if place not in PLACES:
+        raise EvalError(f"Dosya eklenebilen bir klasör değil: {place!r}")
     parts = name.split("/")
     if "\\" in name or not all(map(_plain_name, parts)):
-        raise EvalError(f"Dosya adı geçersiz, görevin start klasöründe kalmalı: {name!r}")
-    return _real_folder(folder, START, *parts[:-1]) / parts[-1]
+        raise EvalError(f"Dosya adı geçersiz, görevin {place} klasöründe kalmalı: {name!r}")
+    return _real_folder(folder, place, *parts[:-1]) / parts[-1]
 
 
 def _plain_name(part: str) -> bool:
