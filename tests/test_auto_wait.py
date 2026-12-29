@@ -7,6 +7,7 @@ import pytest
 
 from blindlab import cli
 from blindlab.agents.limits import claude_limit, codex_reset
+from blindlab.agents.outputs import Problem, read_output
 from blindlab.core import patience
 from blindlab.core.engine import run_experiment
 from blindlab.core.experiment import load_experiment
@@ -168,3 +169,39 @@ def test_claude_reset_time():
     for broken in (event(status="rejected"), event(status="rejected", resetsAt="x")):
         assert claude_limit([broken]) == (True, None)
     assert claude_limit([{"type": "rate_limit_event"}]) == claude_limit([]) == (False, None)
+
+
+def test_unfinished_output_reads_the_reset_time_in_its_own_format():
+    limit = {"status": "rejected", "resetsAt": 1798486800}
+    events = [
+        {"type": "rate_limit_event", "rate_limit_info": limit},
+        {"type": "error", "message": "x or try again at Jan 3rd, 2027 3:05 PM."},
+    ]
+    lines = [json.dumps(event) for event in events]
+    expected = {
+        "claude": datetime(2026, 12, 28, 19, 40, tzinfo=UTC),
+        "codex": datetime(2027, 1, 3, 15, 5, tzinfo=UTC),
+        "gemini": None,
+        "agy": None,
+    }
+    assert {name: read_output(name, lines).resets_at for name in expected} == expected
+
+
+@pytest.mark.parametrize(
+    ("limit", "status", "waiting"),
+    [
+        ("rejected", 429, Problem.QUOTA),
+        ("rejected", 500, Problem.TEMPORARY),
+        ("allowed", 429, Problem.TEMPORARY),
+    ],
+)
+def test_unfinished_claude_waits_for_the_quota_only_when_it_was_rejected(limit, status, waiting):
+    info = {"status": limit, "resetsAt": 1798486800}
+    retry = {"type": "system", "subtype": "api_retry", "error": "rate_limit"}
+    events = [
+        {"type": "rate_limit_event", "rate_limit_info": info},
+        retry | {"error_status": status},
+    ]
+    report = read_output("claude", [json.dumps(event) for event in events])
+    moment = datetime(2026, 12, 28, 19, 40, tzinfo=UTC) if limit == "rejected" else None
+    assert (report.waiting, report.resets_at) == (waiting, moment)

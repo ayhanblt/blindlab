@@ -84,10 +84,17 @@ def read_output(output: str | None, lines: Iterable[str], last_errors: str = "")
     if report is None:
         final = events[-1] if events else {}
         waiting, detail = _waiting(final, last_errors)
+        resets_at = None
+        if output == "claude":
+            rejected, resets_at = claude_limit(events)
+            if rejected and waiting is Problem.TEMPORARY and final.get("error_status") == 429:
+                waiting = Problem.QUOTA
+        elif output == "codex":
+            resets_at = codex_reset(final.get("message"), datetime.now(UTC))
         return Report(
             waiting=waiting,
             detail=detail,
-            resets_at=codex_reset(final.get("message"), datetime.now(UTC)),
+            resets_at=resets_at,
             cut=bool(events) and last is None,
         )
     return report
