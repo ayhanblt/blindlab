@@ -2,6 +2,7 @@
 
 import json
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 
@@ -98,7 +99,7 @@ def test_without_the_option_the_experiment_stops_and_names_it(ready, runner, clo
     runner.steps = [failed_turn(QUOTA)]
     assert _start(ready) == 2
     error = capsys.readouterr().err
-    assert "Deney durdu" in error and "--auto-wait" in error
+    assert "Deney durdu" in error and "--auto-wait" in error and "aynı komutla" in error
     assert runner.calls == 1 and clock.slept == []
 
 
@@ -150,6 +151,17 @@ def test_studio_shows_the_pause_and_then_the_run_again(ready, runner, clock, mon
         ("progress", "running", None),
     ]
     assert clock.current == datetime(2026, 12, 29, 23, 6, tzinfo=UTC)
+
+
+def test_studio_names_its_own_button_when_the_quota_stops_it(ready, runner, clock, monkeypatch):
+    runner.steps = [failed_turn(QUOTA)]
+    monkeypatch.setattr(worker.signal, "signal", lambda *args: None)
+    monkeypatch.setattr(worker, "_stop_with_parent", lambda: None)
+    sent = []
+    worker.run(SimpleNamespace(send=sent.append), ready.root, False)
+    kind, state, message = sent[-1]
+    assert (kind, state) == ("end", "failed") and "hit your usage limit" in message
+    assert '"Devam et"' in message and "komut" not in message and "auto-wait" not in message
 
 
 def test_files_changed_while_waiting_are_used(ready, runner):

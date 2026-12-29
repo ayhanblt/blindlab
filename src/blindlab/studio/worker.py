@@ -27,6 +27,7 @@ from blindlab.report import page
 from blindlab.report.prices import load_prices
 
 DONE, STOPPED, FAILED = "done", "stopped", "failed"
+_QUOTA_HELP = 'Deney durdu. Kota yenilenince "Devam et" düğmesiyle kaldığı yerden devam eder.'
 
 
 def run(events: Connection, root: Path, auto_wait: bool) -> None:
@@ -63,6 +64,8 @@ def _work(events: Connection, job: Callable[[], None]) -> None:
         end = (DONE, "")
     except KeyboardInterrupt:
         end = (STOPPED, "")
+    except QuotaReached as exc:  # kendi metni terminaldeki komutu anlatır
+        end = (FAILED, f"{exc.reason}\n{_QUOTA_HELP}")
     except EvalError as exc:
         end = (FAILED, str(exc))
     except OSError as exc:

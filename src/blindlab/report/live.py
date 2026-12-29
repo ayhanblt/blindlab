@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 
+from blindlab.core.failures import Failure
 from blindlab.core.results import Result, Results
 from blindlab.report import jev, judge
 from blindlab.report.marks import MARKS, PASSED, mark_of
@@ -22,7 +23,8 @@ def states(results: Results) -> list[dict]:
 
 
 def totals(results: Results, prices: Prices) -> list[Fact]:
-    done = [run for run in results.runs if run.done]
+    # Sağlayıcı hatasına (ör. kota) takılan koşu bitmedi, devam edilince baştan yapılır.
+    done = [run for run in results.runs if run.done and mark_of(run) != Failure.PROVIDER]
     found = [("Biten koşu", f"{len(done)}/{len(results.runs)}")]
     if any(run.tests for run in results.runs):
         found.append(("Testi geçen", str(sum(mark_of(run) == PASSED for run in done))))

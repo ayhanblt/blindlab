@@ -80,6 +80,7 @@ def test_waiting_for_the_quota_is_shown_and_stops_at_once(studio, folder):
     until, reason = status["session"]["pause"]
     assert "yenilenmesi bekleniyor" in until and ".01.2099" in until and "usage limit" in reason
     assert status["session"]["auto_wait"] and folder.containers() == []
+    assert dict(status["totals"])["Biten koşu"] == "0/1"
 
     started = time.monotonic()
     studio.post(f"{address}/run/stop")

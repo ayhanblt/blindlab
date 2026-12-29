@@ -36,6 +36,14 @@ def test_totals_never_count_an_unknown_cost_as_zero():
     assert cost == "en az $0.2500 (1/2 koşuda biliniyor)"
 
 
+def test_run_stopped_by_the_provider_is_not_finished():
+    """Kota beklenirken ve kotada durunca o koşu baştan yapılacak."""
+    limited = run("g1", 2, failure="provider", cost=0.5, seconds=7)
+    totals = dict(live.totals(_results(run("g1", 1, cost=0.25, seconds=2), limited, WAITING), {}))
+    assert totals["Biten koşu"] == "1/3" and totals["Ajanların toplam süresi"] == "2.0 sn"
+    assert "$0.2500" in totals.values()
+
+
 def test_cards_name_the_leader_of_each_measure():
     runs = (
         run("g1", 1, cost=0.30),

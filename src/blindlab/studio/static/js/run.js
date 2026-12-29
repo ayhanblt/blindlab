@@ -89,11 +89,14 @@ export async function runScreen({ page, key, about, signal }) {
 
 function bar({ session, runs, totals }, act, key, options) {
   const active = session?.active;
-  const waiting = runs.filter(({ state }) => state === "waiting").length;
-  const resumed = waiting > 0 && waiting < runs.length;
+  // Sağlayıcı hatasına (ör. kota) takılan koşu da baştan yapılacak.
+  const waiting = runs.filter(({ state }) => state === "waiting" || state === "provider").length;
+  const started = runs.some(({ state }) => state !== "waiting");
+  // Koşular bittikten sonra hakemde de durmuş olabilir.
+  const unfinished = waiting > 0 || (started && ["failed", "stopped"].includes(session?.state));
   const button = active
     ? h("button", { type: "button", class: "stop", disabled: session.state === "stopping", onclick: () => act("stop", button) }, "Durdur")
-    : h("button", { type: "button", class: waiting && "primary", onclick: () => act("start", button) }, resumed ? "Devam et" : "Çalıştır");
+    : h("button", { type: "button", class: unfinished && "primary", onclick: () => act("start", button) }, unfinished && started ? "Devam et" : "Çalıştır");
   return [
     h("div", { class: "lead" }, button, h("div", {},
       h("p", { class: "state", role: "status" }, stateText(session, waiting)),
@@ -107,7 +110,7 @@ function bar({ session, runs, totals }, act, key, options) {
     h("dl", { class: "totals" },
       session && fact("Süre", clock(session.seconds)),
       totals.map(([name, value]) => fact(name, value))),
-    !active && waiting < runs.length && h("a", { class: waiting ? "button" : "button primary", href: `#/${key}/sonuc` }, "Sonuçları aç"),
+    !active && started && h("a", { class: unfinished ? "button" : "button primary", href: `#/${key}/sonuc` }, "Sonuçları aç"),
   ];
 }
 
