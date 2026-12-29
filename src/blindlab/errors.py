@@ -19,12 +19,22 @@ class DeliveryTooLarge(EvalError):
     """Teslim veya kanıt paketi sınırı aştı. Aynı iş tekrarlanırsa yine aşar."""
 
 
-class QuotaReached(EvalError):
+class Halted(EvalError):
+    """Deney yarıda durdu, engel kalkınca kaldığı yerden sürer."""
+
+    def __init__(self, reason: str, state: str) -> None:
+        self.reason = reason
+        self._state = state  # ne oldu, ne zaman sürebilir
+        super().__init__(self.guide("aynı komutla"))
+
+    def guide(self, way: str) -> str:
+        """`way`: kullanıcı deneyi nasıl sürdürecek? Terminalde komutla, Studio'da düğmeyle."""
+        return f"{self.reason}\n{self._state} {way} kaldığı yerden devam eder."
+
+
+class QuotaReached(Halted):
     """Sağlayıcının kotası doldu. Kendiliğinden yenilenebilir."""
 
     def __init__(self, reason: str, resets_at: datetime | None) -> None:
-        super().__init__(
-            f"{reason}\nDeney durdu. Kota yenilenince aynı komutla kaldığı yerden devam eder."
-        )
-        self.reason = reason
+        super().__init__(reason, "Deney durdu. Kota yenilenince")
         self.resets_at = resets_at  # sağlayıcı yazmadıysa None

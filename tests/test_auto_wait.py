@@ -153,7 +153,9 @@ def test_studio_shows_the_pause_and_then_the_run_again(ready, runner, clock, mon
     assert clock.current == datetime(2026, 12, 29, 23, 6, tzinfo=UTC)
 
 
-def test_studio_names_its_own_button_when_the_quota_stops_it(ready, runner, clock, monkeypatch):
+def test_studio_names_its_own_button_when_the_provider_stops_it(
+    ready, runner, clock, monkeypatch, capsys
+):
     runner.steps = [failed_turn(QUOTA)]
     monkeypatch.setattr(worker.signal, "signal", lambda *args: None)
     monkeypatch.setattr(worker, "_stop_with_parent", lambda: None)
@@ -162,6 +164,18 @@ def test_studio_names_its_own_button_when_the_quota_stops_it(ready, runner, cloc
     kind, state, message = sent[-1]
     assert (kind, state) == ("end", "failed") and "hit your usage limit" in message
     assert '"Devam et"' in message and "komut" not in message and "auto-wait" not in message
+
+    runner.steps = [failed_turn("unexpected status 401 Unauthorized: x")]
+    worker.run(SimpleNamespace(send=sent.append), ready.root, False)
+    message = sent[-1][2]
+    assert "401" in message and message.endswith(
+        'Sorun çözülünce "Devam et" düğmesiyle kaldığı yerden devam eder.'
+    )
+    runner.steps = [failed_turn("unexpected status 401 Unauthorized: x")]
+    assert _start(ready) == 2  # terminal kendi komutunu söylemeye devam eder
+    assert capsys.readouterr().err.endswith(
+        "Deney durdu. Sorun çözülünce aynı komutla kaldığı yerden devam eder.\n"
+    )
 
 
 def test_files_changed_while_waiting_are_used(ready, runner):

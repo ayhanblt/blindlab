@@ -9,7 +9,7 @@ from pathlib import Path
 from blindlab.agents.outputs import Problem, Report, read_output
 from blindlab.core.failures import RETRIES, Failure
 from blindlab.core.records import Attempts, write_record
-from blindlab.errors import DeliveryTooLarge, DockerError, EvalError, QuotaReached
+from blindlab.errors import DeliveryTooLarge, DockerError, Halted, QuotaReached
 from blindlab.runner import docker, jobs
 from blindlab.runner.masking import mask_text
 
@@ -65,9 +65,7 @@ def run_call(call: Call, attempts: Attempts) -> Path:
         if problem is Problem.QUOTA:
             raise QuotaReached(reason, report.resets_at)
         if problem is Problem.LOGIN:
-            raise EvalError(
-                f"{reason}\nDeney durdu. Sorun çözülünce aynı komutla kaldığı yerden devam eder."
-            )
+            raise Halted(reason, "Deney durdu. Sorun çözülünce")
     return attempt
 
 

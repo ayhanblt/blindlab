@@ -26,7 +26,7 @@ from blindlab.core.records import Attempts, read_record, write_record
 from blindlab.core.results import load_result
 from blindlab.core.sides import blind_side
 from blindlab.core.traces import locate
-from blindlab.errors import EvalError
+from blindlab.errors import EvalError, Halted
 from blindlab.runner.decisions import DecisionError, request_decisions
 from blindlab.runner.materials import is_text
 from blindlab.runner.pieces import DELIVERY, Piece, pieces, read_pieces
@@ -172,9 +172,9 @@ def _ask(experiment: Experiment, key: str, run: dict, items: list[str], attempts
         if problem is None:
             return
         if problem.account:
-            raise EvalError(
-                f"Jev: {problem}\nDeney durdu. Koşular ve hakem yanıtları kaydedildi. Sorun"
-                " çözülünce aynı komutla kaldığı yerden devam eder."
+            raise Halted(
+                f"Jev: {problem}",
+                "Deney durdu. Koşular ve hakem yanıtları kaydedildi. Sorun çözülünce",
             )
         if not problem.temporary or not left:
             return

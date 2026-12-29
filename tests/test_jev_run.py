@@ -1,10 +1,13 @@
 """Jev baştan sona, gerçek kapla ve sahte servisle: istek, kayıt, sayılar, devam etme."""
 
+from types import SimpleNamespace
+
 import pytest
 
 from blindlab.cli import main
 from blindlab.core import jev
 from blindlab.core.results import load_results
+from blindlab.studio import worker
 from fake_jev import KEY, nouls, serving
 from fake_judge import rows, setup
 
@@ -87,11 +90,21 @@ def test_temporary_error_is_retried_and_unanswered_one_is_asked_again_later(fold
     assert main(["run", str(folder.root)]) == 0 and len(asked.requests) == 8
 
 
-def test_account_problem_stops_after_the_runs_are_saved(folder, asked, capsys):
+def test_account_problem_stops_after_the_runs_are_saved(folder, asked, capsys, monkeypatch):
     asked.answer = lambda request: (402, "kredi yok")
     assert main(["run", str(folder.root)]) == 2 and len(asked.requests) == 1
-    assert "kredi bitti" in capsys.readouterr().err
+    error = capsys.readouterr().err
+    assert "kredi bitti" in error and "aynı komutla kaldığı yerden devam eder" in error
     assert all(run.valid for run in load_results(folder.results).runs)
+
+    # Studio terminaldeki komutu değil kendi düğmesini söyler.
+    monkeypatch.setattr(worker.signal, "signal", lambda *args: None)
+    monkeypatch.setattr(worker, "_stop_with_parent", lambda: None)
+    sent = []
+    worker.run(SimpleNamespace(send=sent.append), folder.root, False)
+    message = sent[-1][2]
+    assert "kredi bitti" in message and '"Devam et" düğmesiyle' in message
+    assert "komut" not in message
 
 
 def test_missing_key_is_said_before_any_agent_runs(folder, asked, monkeypatch, capsys):
