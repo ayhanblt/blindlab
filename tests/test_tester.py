@@ -7,7 +7,7 @@ import pytest
 from blindlab.cli import main
 from blindlab.core.results import load_results
 from blindlab.errors import DockerError
-from blindlab.runner import jobs, tester
+from blindlab.runner import files, jobs, tester
 
 pytestmark = pytest.mark.docker
 
@@ -138,3 +138,19 @@ def test_docker_error_while_testing_is_retried_without_running_the_agent(folder,
     }
     assert json.loads((second / "record.json").read_text())["failure"] is None
     assert len(agent_runs) == 1
+
+
+def test_evidence_over_the_limit_is_recorded_once_and_the_verdict_stays(folder, monkeypatch):
+    folder.experiment()
+    folder.task()
+    folder.agent("echo 42 > cevap")
+    folder.hidden_tests(cevap=ANSWER)
+    step = '[[evidence]]\nid = "film"\nrun = ["sh", "-c", "truncate -s 9000 /output/film"]\n'
+    with (folder.root / "tasks/g1/tests/tests.toml").open("a") as file:
+        file.write(step)
+    monkeypatch.setattr(files, "MAX_DELIVERY_BYTES", 5000)
+    assert main(["run", str(folder.root)]) == 0
+    record = _record(folder)  # tek deneme
+    assert record["failure"]["class"] == "infra" and "çok büyük" in record["failure"]["detail"]
+    [run] = _results(folder)
+    assert run.passed is True and folder.containers() == []

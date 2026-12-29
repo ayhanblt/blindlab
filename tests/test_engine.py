@@ -8,7 +8,7 @@ from blindlab.core.engine import run_experiment
 from blindlab.core.experiment import load_experiment
 from blindlab.core.records import results_lock, write_record
 from blindlab.core.results import load_results
-from blindlab.errors import DockerError, DockerUnavailable, EvalError
+from blindlab.errors import DeliveryTooLarge, DockerError, DockerUnavailable, EvalError
 from blindlab.runner import docker, jobs, tester
 from fake_runner import failed_turn, outcome
 
@@ -41,9 +41,12 @@ def test_lasting_infra_error_is_excluded_and_tried_again_next_time(ready, runner
     assert record["failure"] is None and record["attempt"] == 4
 
 
-def test_full_disk_is_recorded_once_and_the_next_task_runs(ready, runner):
+@pytest.mark.parametrize(
+    "error", [OSError(28, "No space left on device"), DeliveryTooLarge("No space left: 2 GB")]
+)
+def test_lasting_file_problem_is_recorded_once_and_the_next_task_runs(ready, runner, error):
     ready.task("g2")
-    runner.steps = [OSError(28, "No space left on device")]
+    runner.steps = [error]
     first, second = _run(ready)
     assert first["failure"]["class"] == "infra" and "No space left" in first["failure"]["detail"]
     assert second["failure"] is None

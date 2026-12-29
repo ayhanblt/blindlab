@@ -11,6 +11,7 @@ Kodlama ajanlarının çalışma düzenlerini (kural, hook, hafıza, yöntem) ve
 - Studio, tarayıcıda kurma, çalıştırma ve sonuç: `uv run blindlab studio` (yeni deneyler `~/blindlab-deneyler` içine kurulur, başka klasör için yolunu ekle)
 - Örnek deney, kota harcamaz: `uv run blindlab run examples/merhaba`
 - Raporu kayıtlardan yeniden çıkar, koşu başlatmaz: `uv run blindlab report examples/merhaba` (paylaşılacak dosya: `results/report.html`)
+- Gizli test değişince bitmiş koşuları yeniden test et, kota harcamaz: `uv run blindlab retest <deney>`
 - Gerçek ajanlar (kota harcar): `docker build --tag blindlab-agents images/agents`, girişler için `docs/architecture.md` "Giriş", sonra `uv run blindlab run examples/ajanlar`
 - Kota dolunca durmasın, yenilenince sürsün: `uv run blindlab run --auto-wait <deney>`
 - Test: `scripts/test.sh` (izolasyon testleri gerçek Docker kabı açar)

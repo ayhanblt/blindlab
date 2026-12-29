@@ -15,6 +15,10 @@ class DockerUnavailable(DockerError):
     """Docker'a hiç ulaşılamıyor. Tekrar denemek işe yaramaz."""
 
 
+class DeliveryTooLarge(EvalError):
+    """Teslim veya kanıt paketi sınırı aştı. Aynı iş tekrarlanırsa yine aşar."""
+
+
 class QuotaReached(EvalError):
     """Sağlayıcının kotası doldu. Kendiliğinden yenilenebilir."""
 

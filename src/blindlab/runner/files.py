@@ -10,9 +10,11 @@ import hashlib
 import io
 import os
 import tarfile
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import IO
 
+from blindlab.errors import DeliveryTooLarge
 from blindlab.runner.masking import MaskingReader, mask_text
 
 WORKSPACE = "workspace"
@@ -20,6 +22,11 @@ HOME = "home/agent"
 AGENT_UID = 1000
 ROOT_UID = 0  # ajanın ve testin değiştiremeyeceği dosyaların sahibi
 _MTIME = 1_600_000_000
+
+# Teslim ve kanıt paketinin üst sınırı. Bağımlılık klasörü (ör. node_modules) sığsın diye geniştir.
+MAX_DELIVERY_BYTES = 2 * 1024**3
+MAX_DELIVERY_ENTRIES = 200_000
+_TOO_LARGE = "Teslim veya kanıt paketi çok büyük"
 
 # Yol → içeriğin özeti
 Manifest = dict[str, str]
@@ -83,12 +90,25 @@ def add_path(tar: tarfile.TarFile, name: str, path: Path, uid: int) -> None:
         tar.addfile(entry, io.BytesIO(data))
 
 
+def within_limits(entries: Iterable[tarfile.TarInfo]) -> Iterator[tarfile.TarInfo]:
+    """Paketin girdilerini sayarak verir. Sınır aşılınca kesmez, hata verir."""
+    size = 0
+    for count, entry in enumerate(entries, start=1):
+        size += entry.size
+        if count > MAX_DELIVERY_ENTRIES:
+            raise DeliveryTooLarge(f"{_TOO_LARGE}: {MAX_DELIVERY_ENTRIES} girdiden fazlası var")
+        if size > MAX_DELIVERY_BYTES:
+            limit = MAX_DELIVERY_BYTES // 1024**2
+            raise DeliveryTooLarge(f"{_TOO_LARGE}: dosyaların toplamı {limit} MB sınırını aştı")
+        yield entry
+
+
 def store_delivery(
     source: IO[bytes], target: IO[bytes], secrets: tuple[bytes, ...] = (), root: str = WORKSPACE
 ) -> tuple[Manifest, list[str]]:
     """Kaptan gelen `root` klasörünü süzerek saklar. Paketteki adlar hep `workspace` ile başlar.
 
-    Dosya özetlerini ve atlanan girdileri döndürür.
+    Dosya özetlerini ve atlanan girdileri döndürür. Sınırı aşan paket saklanmaz.
     """
     manifest: Manifest = {}
     skipped: list[str] = []
@@ -96,7 +116,7 @@ def store_delivery(
         tarfile.open(fileobj=source, mode="r|") as incoming,
         tarfile.open(fileobj=target, mode="w|") as stored,
     ):
-        for entry in incoming:
+        for entry in within_limits(incoming):
             _mask_names(entry, secrets)
             if root != WORKSPACE:
                 entry = entry.replace(

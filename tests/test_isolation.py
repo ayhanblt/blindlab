@@ -13,6 +13,7 @@ import pytest
 from blindlab.core.engine import run_experiment
 from blindlab.core.experiment import load_experiment
 from blindlab.errors import EvalError
+from blindlab.runner import files, jobs
 
 pytestmark = pytest.mark.docker
 
@@ -167,3 +168,24 @@ def test_failed_collection_keeps_the_docker_message_and_is_retried(folder, tmp_p
     assert first["failure"] == {"class": "infra", "detail": "Teslim alınamadı: i/o error"}
     assert not (failed / "delivery.tar").exists()
     assert record["failure"] is None and _delivered(finished, "is.txt") == "tamam\n"
+
+
+def test_container_has_resource_limits(folder):
+    folder.experiment()
+    folder.task()
+    folder.agent("cd /sys/fs/cgroup; cat memory.max cpu.max pids.max > /workspace/sinir")
+    _run(folder)
+    memory, quota, period, pids = _delivered(folder.attempts()[0], "sinir").split()
+    assert int(memory) == int(jobs.MEMORY_LIMIT.removesuffix("g")) * 1024**3
+    assert int(quota) / int(period) == float(jobs.CPU_LIMIT) and int(pids) == jobs.PIDS_LIMIT
+
+
+def test_delivery_over_the_limit_is_refused_and_leaves_nothing(folder, monkeypatch):
+    monkeypatch.setattr(files, "MAX_DELIVERY_BYTES", 50 * 1024**2)
+    folder.experiment()
+    folder.task()
+    folder.agent("echo tamam > is.txt; truncate -s 100M dev")
+    [record] = _run(folder)
+    [attempt] = folder.attempts()  # ajan ikinci kez çalışmaz
+    assert record["failure"]["class"] == "infra" and "çok büyük" in record["failure"]["detail"]
+    assert not (attempt / "delivery.tar").exists() and folder.containers() == []

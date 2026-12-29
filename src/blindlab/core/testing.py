@@ -10,7 +10,7 @@ from blindlab import PRODUCT_NAME, __version__
 from blindlab.core.failures import RETRIES, Failure
 from blindlab.core.hidden_tests import HiddenTests
 from blindlab.core.records import Attempts, read_record, write_record
-from blindlab.errors import DockerError
+from blindlab.errors import DeliveryTooLarge, DockerError
 from blindlab.runner import docker, tester
 
 
@@ -25,8 +25,8 @@ def tests_folder(tests: HiddenTests, image_id: str, timeout_seconds: int) -> str
     return f"tests-{digest[:12]}"
 
 
-def examine(tests: HiddenTests, folder: str, bench: tester.Bench) -> None:
-    """Karar verilmişse yeniden test etmez.
+def examine(tests: HiddenTests, folder: str, bench: tester.Bench) -> bool:
+    """Karar verilmişse yeniden test etmez. Test çalıştıysa True döndürür.
 
     Hata veren veya süresi dolan ajan zaten başarısızdır, onda yalnızca kurallar denetlenir.
     """
@@ -34,7 +34,7 @@ def examine(tests: HiddenTests, folder: str, bench: tester.Bench) -> None:
     checks = [check for check in tests.checks if check.rule or not failed]
     attempts = Attempts(bench.attempt / folder)
     if not (checks or tests.evidence) or attempts.finished():
-        return
+        return False
     for left in range(RETRIES, -1, -1):
         attempt = attempts.new_attempt()
         verdicts: dict[str, dict] = {}
@@ -45,7 +45,7 @@ def examine(tests: HiddenTests, folder: str, bench: tester.Bench) -> None:
                 verdicts[check.id] = asdict(tester.run_check(check, bench, attempt / check.id))
             for step in tests.evidence:
                 evidence[step.id] = tester.collect_evidence(step, bench, attempt / step.id)
-        except (DockerError, OSError) as exc:
+        except (DockerError, OSError, DeliveryTooLarge) as exc:
             broken = exc
         detail = str(broken) if broken else _undecided(verdicts)
         record = {
@@ -58,9 +58,10 @@ def examine(tests: HiddenTests, folder: str, bench: tester.Bench) -> None:
         }
         write_record(attempt, record)
         if not isinstance(broken, DockerError):
-            return  # bozuk test veya dolu disk kendiliğinden düzelmez
+            break  # bozuk test, dolu disk veya aşırı büyük kanıt kendiliğinden düzelmez
         if left:
             docker.resolve_image(bench.image_id)  # Docker kapandıysa burada durur
+    return True
 
 
 def _undecided(verdicts: dict[str, dict]) -> str:

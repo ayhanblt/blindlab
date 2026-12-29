@@ -3,6 +3,10 @@
 import io
 import tarfile
 
+import pytest
+
+from blindlab.errors import DeliveryTooLarge
+from blindlab.runner import files
 from blindlab.runner.files import Bundle, changes, store_delivery
 from blindlab.runner.masking import MaskingReader, secrets_in_home
 
@@ -79,6 +83,20 @@ def test_delivery_keeps_contents_and_reports_what_it_skips():
         "changed": ["a.txt"],
         "deleted": ["eski.txt"],
     }
+
+
+def test_delivery_over_a_limit_is_refused_instead_of_being_cut(monkeypatch):
+    entries = [(f"workspace/{name}", tarfile.REGTYPE, b"12345", "") for name in "abc"]
+    monkeypatch.setattr(files, "MAX_DELIVERY_BYTES", 15)
+    monkeypatch.setattr(files, "MAX_DELIVERY_ENTRIES", 3)
+    assert len(store_delivery(_pack(entries), io.BytesIO())[0]) == 3  # tam sınırdaki sığar
+    monkeypatch.setattr(files, "MAX_DELIVERY_ENTRIES", 2)
+    with pytest.raises(DeliveryTooLarge, match="2 girdiden fazlası"):
+        store_delivery(_pack(entries), io.BytesIO())
+    monkeypatch.setattr(files, "MAX_DELIVERY_ENTRIES", 3)
+    monkeypatch.setattr(files, "MAX_DELIVERY_BYTES", 14)
+    with pytest.raises(DeliveryTooLarge, match="MB sınırını aştı"):
+        store_delivery(_pack(entries), io.BytesIO())
 
 
 def test_secret_is_found_wherever_the_read_boundary_falls():

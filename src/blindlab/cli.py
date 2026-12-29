@@ -5,13 +5,14 @@ from __future__ import annotations
 import argparse
 import signal
 import sys
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
 from blindlab import PACKAGE_NAME, PRODUCT_NAME, __version__
 from blindlab.core.audits import Audit, AuditState
 from blindlab.core.comparisons import Comparison, State
-from blindlab.core.engine import Progress, run_experiment
+from blindlab.core.engine import Progress, retest_experiment, run_experiment
 from blindlab.core.experiment import load_experiment
 from blindlab.core.jev import describe as describe_jev
 from blindlab.core.judging import describe
@@ -20,7 +21,7 @@ from blindlab.core.patience import resume_time, sleep_until
 from blindlab.core.results import Results, load_results
 from blindlab.errors import EvalError, QuotaReached
 from blindlab.report import jev, judge, page
-from blindlab.report.prices import load_prices
+from blindlab.report.prices import Prices, load_prices
 from blindlab.report.terminal import describe_run, render
 from blindlab.report.text import clean, waiting
 from blindlab.studio.library import FORMER_HOME, HOME
@@ -39,6 +40,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     report = commands.add_parser("report", help="kayıtlardan raporu çıkarır, koşu başlatmaz")
     report.add_argument("folder", type=Path, help="deney klasörü")
+    retest = commands.add_parser(
+        "retest", help="bitmiş koşuları şimdiki gizli testlerle yeniden test eder, ajan çalıştırmaz"
+    )
+    retest.add_argument("folder", type=Path, help="deney klasörü")
     login = commands.add_parser("login", help="ajanın kendi resmî girişini kap içinde açar")
     login.add_argument("folder", type=Path, help="deney klasörü")
     login.add_argument("agent", help="ajanın adı")
@@ -63,6 +68,8 @@ def main(argv: list[str] | None = None) -> int:
             return _studio(args.folder)
         if args.command == "report":
             return _report(args.folder)
+        if args.command == "retest":
+            return _retest(args.folder)
         return _run(args.folder, args.auto_wait)
     except QuotaReached as exc:
         print(f"Hata: {exc}\nBeklemesi için: run --auto-wait", file=sys.stderr)
@@ -109,6 +116,26 @@ def _run(folder: Path, auto_wait: bool) -> int:
     if chosen := describe_jev(experiment):
         print("\n".join([jev.plan(chosen), *jev.warnings(chosen)]), flush=True)
 
+    run_experiment(experiment, _printer(prices), wait=_wait if auto_wait else None)
+    print()
+    results = _report_results(experiment.root)
+    print(f"\nKayıtlar: {experiment.results}")
+    undecided = any(comparison.state is State.UNDECIDED for comparison in results.comparisons)
+    undecided |= any(audit.state is AuditState.UNDECIDED for audit in results.audits)
+    return 1 if undecided or not all(result.valid for result in results.runs) else 0
+
+
+def _retest(folder: Path) -> int:
+    experiment = load_experiment(folder)
+    prices = load_prices(experiment.root)
+    print(f"{experiment.root.name}: yalnızca gizli testler çalışır, kota harcanmaz", flush=True)
+    results = retest_experiment(experiment, _printer(prices))
+    print()
+    _report_results(experiment.root)
+    return 0 if all(result.valid for result in results) else 1
+
+
+def _printer(prices: Prices) -> Callable[[Progress], None]:
     def show(progress: Progress) -> None:
         note = " (önceden yapılmış)" if progress.reused else ""
         place, result = f"[{progress.index}/{progress.total}]", progress.result
@@ -119,13 +146,7 @@ def _run(folder: Path, auto_wait: bool) -> int:
         else:
             print(f"{place} {result.label}: {describe_run(result, prices)}{note}", flush=True)
 
-    run_experiment(experiment, show, wait=_wait if auto_wait else None)
-    print()
-    results = _report_results(experiment.root)
-    print(f"\nKayıtlar: {experiment.results}")
-    undecided = any(comparison.state is State.UNDECIDED for comparison in results.comparisons)
-    undecided |= any(audit.state is AuditState.UNDECIDED for audit in results.audits)
-    return 1 if undecided or not all(result.valid for result in results.runs) else 0
+    return show
 
 
 def _wait(stop: QuotaReached) -> None:

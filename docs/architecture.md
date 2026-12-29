@@ -72,6 +72,14 @@ check = ["sh", "toplam.sh"]
 - `check` kopyasında dosya izinleri okunabilir hale getirilir, teslimin dışını gösteren bağlantılar atılır. Asıl izinler `run` kabında görülür.
 - Hata veren veya süresi dolan ajan zaten başarısızdır, onda yalnızca kurallar denetlenir.
 
+### Yeniden test
+
+`blindlab retest <deney>`: gizli testler değişince saklanan teslimleri yeniden test eder ve raporu günceller. Ajan, hakem ve Jev çalışmaz, giriş veya anahtar gerekmez.
+
+- Son raporun bitmiş koşularını, her birinin kendi imajında test eder. İstem veya kollar sonradan değiştiyse de o koşular raporda kalır. O imaj silinmişse test başlamadan söyler.
+- Testi değişmeyen ve kararı verilmiş koşu yeniden test edilmez. Yarıda kesilirse eski rapor durur, aynı komut kaldığı yerden sürer.
+- Kanıtı değişen teslimin eski hakem ve Jev yanıtı rapordan çıkar, "henüz kıyaslanmadı" veya "henüz denetlenmedi" yazar. Bunları `run` yeniden sorar.
+
 ### Hakem kanıtı
 
 `tests.toml` içindeki `[[evidence]]` adımı yalnızca hakeme kanıt üretir, başarıyı etkilemez:
@@ -156,6 +164,8 @@ Ayar gerektirmez, "Sonuç ve Paylaş" ekranından açılır.
 - Ajan kabı gizli testleri, diğer kolları, önceki koşuları ve Docker'ın kendisini göremez. Yalnızca kendi çalışma kopyasına yazar.
 - Testçi ajanın kabında çalışamaz. Ajan bittikten sonra teslimin kopyasını alır, saklanan teslimi değiştirmez.
 - Beklenen cevaplar teslim edilen kodun çalıştığı kaba konmaz, karşılaştırma dışarıda yapılır.
+- Ajan, hakem, test ve giriş kaplarının her biri en çok 4 GB bellek, 2 işlemci çekirdeği ve 1024 işlem kullanabilir (`runner/jobs.py`). Belleği bitip hata koduyla kapanan ajan `tool` hatası alır.
+- Teslim ve kanıt paketi en çok 2 GB ve 200 bin girdi olabilir (`runner/files.py`). Aşan paket kesilmez, hiç saklanmaz: koşu `infra` olarak dışarıda kalır ve aynı çalıştırmada yeniden denenmez.
 - Kaba bilgisayardan klasör bağlanamaz (mount). Dosyalar paket (tar) olarak girer ve çıkar. Teslim bilgisayarda klasör olarak açılmaz, `delivery.tar` halinde veri olarak okunur.
 - Bu bilgisayardan dışarı istek gönderen tek dosya `runner/decisions.py`, yalnızca Jev açıkken çalışır.
 - Program çalıştıran tek dosya `runner/docker.py`. Komutlar kabuk metni olarak birleştirilemez, argüman listesi olarak verilir. Ortam değerleri argümana yazılamaz, çünkü bilgisayarın işlem listesinde görünür.
@@ -199,6 +209,8 @@ Veritabanı yok. Her deney kendi klasöründe, motorun deposunun dışında duru
 - Fiyat listesiyle hesaplanan maliyet, istem uzunluğuna göre artan fiyatı ve önbelleğe yazma ücretini katmaz. Zaman aşımında token çoğu zaman bildirilmez, o kolun maliyeti "bilinmiyor" olur.
 - Ajan modeline ulaşmak için internete açıktır. İnternetten hazır çözüm bulma ihtimali sıfır değildir, rapor bunu belirtir.
 - Ajanın kendi giriş bilgisi, çalıştığı kabın içindedir ve ajan onu teknik olarak okuyabilir. Yalnızca güvenilen görevler çalıştırılmalıdır.
+- Sınırı aşan teslim reddedilse de Docker onu arkada sonuna kadar okur, kap ancak ondan sonra silinir. Çok büyük teslimde (ör. 1 TB görünen boş dosya) motor bu sırada bekler.
+- Docker'a tek işlemci çekirdeği ayrılmışsa kaplar açılmaz, en az iki çekirdek gerekir.
 - Docker, yolu yaklaşık 4 bin karakteri aşan dosyayı teslime sessizce katmayabilir.
 - Kol kimliği çıkarılsa da teslimin tarzı kolu ele verebilir, tam körlük garanti edilmez. Ajan kolun bir dosyasını başka adla kopyalarsa veya kolun değiştirdiği başlangıç dosyasını düzenlerse kolun metni hakeme ulaşır.
 - Hakem olarak yalnızca Claude Code'un araçları okumayla sınırlandı ve teslimdeki `CLAUDE.md` dosyasını yönerge saymadığı denendi. Codex, `agy` ve Gemini CLI hakemken komut çalıştırabilir ve teslimdeki yönerge dosyalarını okuyabilir. Yine de kabın dışına çıkamaz ve kayıtları değiştiremezler.

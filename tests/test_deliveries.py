@@ -5,7 +5,9 @@ import tarfile
 
 import pytest
 
-from blindlab.runner.deliveries import add_delivery
+from blindlab.errors import DeliveryTooLarge
+from blindlab.runner import files
+from blindlab.runner.deliveries import add_delivery, delivered_names
 
 
 def _entry(name, kind=tarfile.REGTYPE, link="", mode=0o644):
@@ -91,3 +93,13 @@ def test_nothing_is_written_through_a_link(tmp_path, read_only):
     )
     assert "***/sh" not in seen or seen["***"].isdir()  # bağlantı girdiyse altına yazılmaz
     assert "sert" not in seen and "tamam" in seen
+
+
+@pytest.mark.parametrize("limit", ["MAX_DELIVERY_BYTES", "MAX_DELIVERY_ENTRIES"])
+def test_stored_package_over_a_limit_does_not_enter_the_container(tmp_path, monkeypatch, limit):
+    _pass_through(tmp_path, _entry("a"), _entry("b"))
+    monkeypatch.setattr(files, limit, 1)
+    with pytest.raises(DeliveryTooLarge):
+        _pass_through(tmp_path, _entry("a"), _entry("b"))
+    with pytest.raises(DeliveryTooLarge):
+        delivered_names(tmp_path / "delivery.tar")

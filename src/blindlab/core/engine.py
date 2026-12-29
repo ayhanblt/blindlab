@@ -12,14 +12,21 @@ from blindlab.core import jev, judging
 from blindlab.core.access import JUDGE, Access, resolve_access
 from blindlab.core.audits import Audit
 from blindlab.core.comparisons import Comparison
-from blindlab.core.entries import input_digest, run_entry, run_job
-from blindlab.core.experiment import Experiment
+from blindlab.core.entries import input_digest, run_entry, run_job, tests_entry
+from blindlab.core.experiment import Experiment, Task
 from blindlab.core.patience import Wait, patiently
 from blindlab.core.plan import Run, Step, plan_runs
-from blindlab.core.records import Attempts, read_record, results_lock, write_current
+from blindlab.core.records import (
+    Attempts,
+    read_current,
+    read_record,
+    results_lock,
+    write_current,
+)
 from blindlab.core.results import Result, load_result
 from blindlab.core.running import Call, run_call
 from blindlab.core.testing import examine
+from blindlab.core.traces import fingerprint
 from blindlab.errors import EvalError
 from blindlab.runner import docker, jobs, network, tester
 from blindlab.runner.files import changes
@@ -85,14 +92,7 @@ def run_experiment(
             attempt, reused = patiently(work, wait)
             entry = current["runs"][index]
             if run.task.tests and Attempts(experiment.results / entry["folder"]).finished():
-                bench = tester.Bench(
-                    image_id=setup.image_id,
-                    owner=setup.owner,
-                    timeout_seconds=experiment.timeout_seconds,
-                    tests=run.task.tests.folder,
-                    attempt=attempt,
-                )
-                examine(run.task.tests, entry["tests"]["folder"], bench)
+                _examine(experiment, run.task, entry, attempt, setup.image_id, setup.owner)
             records.append(read_record(attempt))
             result = load_result(experiment.results, entry)
             report(Progress(index + 1, len(runs), result, reused))
@@ -106,6 +106,83 @@ def run_experiment(
         for step in jev.audit(experiment, setup.jev_key, current, starting):
             report(Progress(*step))
         return records
+
+
+def retest_experiment(experiment: Experiment, report: Callable[[Progress], None]) -> list[Result]:
+    """Son deneyin bitmiş koşularını şimdiki gizli testlerle sınar. Ajan, hakem ve Jev çalışmaz.
+
+    Koşular current.json'dan, imajları kendi kayıtlarından okunur: giriş gerekmez, istem veya kol
+    sonradan değiştiyse de eski teslimler test edilir. current.json en son yazılır, yarıda kesilirse
+    rapor eski haliyle kalır.
+    """
+    with results_lock(experiment.results):
+        current = read_current(experiment.results)
+        tasks = {task.id: task for task in experiment.tasks}
+        before, after = current["runs"], []
+        waiting: list[tuple[dict, Path, str]] = []
+        for entry in before:
+            folder = Attempts(experiment.results / entry["folder"])
+            latest = folder.latest()
+            if task := tasks.get(entry["task"]):  # silinen görevin eski sonucu kalır
+                image_id = read_record(latest)["image"]["id"] if latest else ""
+                tests = tests_entry(task.tests, image_id, experiment.timeout_seconds)
+                entry = entry | {"tests": tests}
+                if tests and (finished := folder.finished()):
+                    waiting.append((entry, finished, image_id))
+            after.append(entry)
+        if not waiting:
+            raise EvalError(
+                "Yeniden test edilecek koşu yok: bitmiş koşu veya gizli test bulunamadı"
+            )
+
+        owner = docker.owner_label(experiment.results)
+        docker.remove_leftovers(owner)
+        for image_id in dict.fromkeys(image_id for *_, image_id in waiting):
+            docker.resolve_image(image_id)
+            names = {entry["task"] for entry, _, used in waiting if used == image_id}
+            commands = [argv for name in names for argv in tasks[name].tests.commands]
+            tester.require_programs(image_id, commands, owner)
+        seen = _fingerprints(experiment, before)
+        results = []
+        for index, (entry, attempt, image_id) in enumerate(waiting, start=1):
+            task = tasks[entry["task"]]
+            tested = _examine(experiment, task, entry, attempt, image_id, owner)
+            results.append(load_result(experiment.results, entry))
+            report(Progress(index, len(waiting), results[-1], not tested))
+
+        # Kanıtı değişen teslimin eski hakem ve Jev yanıtı artık geçersizdir. `run` yeniden sorar.
+        now = _fingerprints(experiment, after)
+        changed = {place for place in now if now[place] != seen[place]}
+        for entry in current.get("comparisons", []):
+            if any((entry["task"], arm, entry["repeat"]) in changed for arm in entry["arms"]):
+                entry["folders"] = None
+        for entry in current.get("audits", []):
+            if (entry["task"], entry["arm"], entry["repeat"]) in changed:
+                entry["folder"] = None
+        write_current(experiment.results, current | {"runs": after})
+        return results
+
+
+def _fingerprints(experiment: Experiment, runs: list[dict]) -> dict[tuple, dict]:
+    """Bitmiş her koşuda hakemin göreceklerinin özeti."""
+    return {
+        (run["task"], run["arm"], run["repeat"]): fingerprint(experiment.results, run)
+        for run in runs
+        if Attempts(experiment.results / run["folder"]).finished()
+    }
+
+
+def _examine(
+    experiment: Experiment, task: Task, entry: dict, attempt: Path, image_id: str, owner: str
+) -> bool:
+    bench = tester.Bench(
+        image_id=image_id,
+        owner=owner,
+        timeout_seconds=experiment.timeout_seconds,
+        tests=task.tests.folder,
+        attempt=attempt,
+    )
+    return examine(task.tests, entry["tests"]["folder"], bench)
 
 
 def _run_agent(

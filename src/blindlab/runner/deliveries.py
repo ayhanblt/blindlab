@@ -11,7 +11,7 @@ import tarfile
 from collections.abc import Set
 from pathlib import Path
 
-from blindlab.runner.files import AGENT_UID, ROOT_UID, WORKSPACE, add_folder
+from blindlab.runner.files import AGENT_UID, ROOT_UID, WORKSPACE, add_folder, within_limits
 
 _MAX_LINKS = 40  # Linux'un tek yolda izlediği en çok bağlantı
 
@@ -31,7 +31,7 @@ def add_delivery(
     girmez. `mtime` verilirse bütün dosyalar aynı tarihi taşır.
     """
     with tarfile.open(delivery, mode="r:") as stored:
-        members = stored.getmembers()
+        members = list(within_limits(stored))
         links = {entry.name: entry.linkname for entry in members if entry.issym()}
         # Saklanan pakette kök klasörün kendi girdisi yoktur.
         add_folder(tar, root, ROOT_UID if read_only else AGENT_UID)
@@ -55,7 +55,8 @@ def add_delivery(
 def delivered_names(delivery: Path) -> dict[str, bool]:
     """Teslimdeki yollar → klasör mü?"""
     with tarfile.open(delivery, mode="r:") as stored:
-        return {entry.name.removeprefix(f"{WORKSPACE}/"): entry.isdir() for entry in stored}
+        entries = within_limits(stored)
+        return {entry.name.removeprefix(f"{WORKSPACE}/"): entry.isdir() for entry in entries}
 
 
 def _copy(entry: tarfile.TarInfo, read_only: bool, root: str, mtime: int | None) -> tarfile.TarInfo:

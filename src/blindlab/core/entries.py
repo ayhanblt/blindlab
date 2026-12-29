@@ -10,6 +10,7 @@ import json
 
 from blindlab.core.access import Access
 from blindlab.core.experiment import Experiment
+from blindlab.core.hidden_tests import HiddenTests
 from blindlab.core.plan import Run
 from blindlab.core.testing import tests_folder
 from blindlab.runner import jobs
@@ -34,18 +35,21 @@ def run_job(experiment: Experiment, run: Run, image_id: str, access: Access) -> 
 
 def run_entry(experiment: Experiment, run: Run, job: jobs.Job) -> dict:
     """Koşunun current.json içindeki yeri: sonucu hangi klasörde, hangi testlerle ölçülüyor."""
-    tests = run.task.tests
     return {
         "task": run.task.id,
         "arm": run.arm.id,
         "repeat": run.repeat,
         "folder": f"{run.task.id}/{run.arm.id}/r{run.repeat:02d}-{input_digest(job)[:12]}",
-        "tests": tests
-        and {
-            "folder": tests_folder(tests, job.image_id, experiment.timeout_seconds),
-            "tests": tests.ids(rule=False),
-            "rules": tests.ids(rule=True),
-        },
+        "tests": tests_entry(run.task.tests, job.image_id, experiment.timeout_seconds),
+    }
+
+
+def tests_entry(tests: HiddenTests | None, image_id: str, timeout_seconds: int) -> dict | None:
+    """Koşunun hangi testlerle ölçüldüğü ve test kaydının klasörü."""
+    return tests and {
+        "folder": tests_folder(tests, image_id, timeout_seconds),
+        "tests": tests.ids(rule=False),
+        "rules": tests.ids(rule=True),
     }
 
 

@@ -22,6 +22,12 @@ from blindlab.runner.masking import copy_masked
 
 _VERSION_TIMEOUT_SECONDS = 60
 
+# Her kabın kaynak üst sınırı. Yer ayırmaz, takılan veya çığırından çıkan bir kabın bilgisayarı ve
+# yanındaki koşuları kilitlemesini önler.
+MEMORY_LIMIT = "4g"  # CLI ajanı ile Chrome'a birlikte yeter
+CPU_LIMIT = "2"  # Docker'ın gördüğü çekirdekten fazlası yazılırsa kap açılmaz
+PIDS_LIMIT = 1024  # işlem ve iş parçacığı birlikte sayılır, Chrome yüzlercesini açar
+
 
 class Package(Protocol):
     """Kap başlamadan içine konacak dosyalar."""
@@ -115,6 +121,9 @@ def base_options(job: Job, label: str, net: str) -> list[str]:
         f"--user={AGENT_UID}:{AGENT_UID}",
         "--cap-drop=ALL",
         "--security-opt=no-new-privileges",
+        f"--memory={MEMORY_LIMIT}",
+        f"--cpus={CPU_LIMIT}",
+        f"--pids-limit={PIDS_LIMIT}",
         f"--workdir=/{job.workdir}",
         f"--network={net}",
         f"--entrypoint={job.argv[0]}",

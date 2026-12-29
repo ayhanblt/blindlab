@@ -9,7 +9,7 @@ from pathlib import Path
 from blindlab.agents.outputs import Problem, Report, read_output
 from blindlab.core.failures import RETRIES, Failure
 from blindlab.core.records import Attempts, write_record
-from blindlab.errors import DockerError, EvalError, QuotaReached
+from blindlab.errors import DeliveryTooLarge, DockerError, EvalError, QuotaReached
 from blindlab.runner import docker, jobs
 from blindlab.runner.masking import mask_text
 
@@ -28,8 +28,8 @@ class Call:
 def run_call(call: Call, attempts: Attempts) -> Path:
     """Yalnızca Docker'ın ve sağlayıcının geçici hatasını yeniden dener. Her kayıt kalır.
 
-    Bilgisayardaki dosya hatası (ör. dolu disk) kendiliğinden geçmez, ajanı boşuna
-    çalıştırmamak için yeniden denenmez. Giriş sorunu bütün deneyi durdurur, kota
+    Bilgisayardaki dosya hatası (ör. dolu disk) ve sınırı aşan teslim kendiliğinden geçmez,
+    ajanı boşuna çalıştırmamak için yeniden denenmez. Giriş sorunu bütün deneyi durdurur, kota
     dolunca beklenip beklenmeyeceğine çağıran karar verir (`core/patience.py`).
     """
     job = call.job
@@ -45,8 +45,9 @@ def run_call(call: Call, attempts: Attempts) -> Path:
             if left:
                 docker.resolve_image(job.image_id)  # Docker kapandıysa burada durur
             continue
-        except OSError as exc:
-            record["failure"] = {"class": Failure.INFRA, "detail": f"Dosya hatası: {exc}"}
+        except (OSError, DeliveryTooLarge) as exc:
+            detail = f"Dosya hatası: {exc}" if isinstance(exc, OSError) else str(exc)
+            record["failure"] = {"class": Failure.INFRA, "detail": detail}
             write_record(attempt, record)
             break
         record |= _observe(job, outcome, report)
