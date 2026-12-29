@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from urllib.parse import quote
 
 from blindlab import __version__
+from blindlab.core import environment
 from blindlab.errors import EvalError
 from blindlab.report.marks import MARKS
 from blindlab.studio import drafts, monitor, review
@@ -52,12 +53,27 @@ class Request:
         return self.studio.sessions.get(self.root)
 
 
+# "AI ile Hazırla" bu bilgisayardaki CLI'lardan birini kullanacak. Koşular kap içinde çalışır.
+LOCAL_PROGRAMS = ("claude", "codex", "gemini")
+
 Handler = Callable[[Request], dict | File]
 
 
 def about(request: Request) -> dict:
     marks = {name: {"label": mark.label, "icon": mark.icon} for name, mark in MARKS.items()}
     return {"version": __version__, "marks": marks}
+
+
+def show_environment(request: Request) -> dict:
+    installation = request.studio.sessions.installation
+    return asdict(environment.survey(LOCAL_PROGRAMS)) | {
+        "installation": installation and installation.view()
+    }
+
+
+def prepare_environment(request: Request) -> dict:
+    request.studio.sessions.install()
+    return {}
 
 
 def experiments(request: Request) -> dict:
@@ -158,6 +174,8 @@ ROUTES: list[tuple[str, re.Pattern[str], Handler]] = [
     (method, re.compile(address), handler)
     for method, address, handler in (
         ("GET", "/api/about", about),
+        ("GET", "/api/environment", show_environment),
+        ("POST", "/api/environment/prepare", prepare_environment),
         ("GET", "/api/experiments", experiments),
         ("POST", "/api/experiments/open", open_experiment),
         ("POST", "/api/experiments/create", create_experiment),

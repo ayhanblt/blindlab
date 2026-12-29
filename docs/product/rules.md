@@ -9,7 +9,7 @@ Bu belgede **kol**, kıyaslanan seçeneklerden biridir (ör. "hook'lu" ve "hook'
 - Motor yalın bir çekirdektir, haftalık konunun ihtiyaçları deneyin kendi klasöründe durur. "core bir yapı olsun üzerine her hafta konumuzdaki ihtiyaçları ekleriz"
 - Açık kaynaktır, başkaları da kendi araştırmasında kullanabilir. "insanların da araştırmalarını kullanabilmesiydi"
 - Her şey kullanıcının bilgisayarında çalışır: yerel motor ve tarayıcıda açılan yerel Studio. github.io yalnızca durağan vitrindir, orada deney çalışmaz. "ok bana uygun."
-- Studio tek komutla açılır ve üç akışı vardır: Deney Kur, Çalıştır ve İzle, Sonuç ve Paylaş. Adım adım sihirbaz yapılmaz. "studioda her adımı oluştur vs zorlayıcı geldi sanki bana"
+- Studio tek komutla açılır ve üç akışı vardır: Deney Kur, Çalıştır ve İzle, Sonuç ve Paylaş. Elle kurulum tek sayfalık formdur, kullanıcıyı adım adım ilerleten bir sihirbaz yapılmaz. "studioda her adımı oluştur vs zorlayıcı geldi sanki bana" Sonraki adımda eklenecek "AI ile Hazırla" bunun dışındadır, o bir sohbet olacak (30 Aralık 2026).
 - Studio ve paylaşılan rapor aynı görsel dili kullanır. Açık tema varsayılandır, koyu temaya düğmeyle geçilir. "default light olsun dark mode seçeneği de açık koyu geçişiyle yapılabilsin."
 - Studio sonradan yeni parça eklenebilecek biçimde, ayrı parçalarla yazılır. "geliştirilebilir olsun bazı şeyleri eklemek isteyebiliriz bu nedenle spagetti kod olmamalı."
 - Ürün tek bir sağlayıcıya bağlı kalmaz. İlk sürümde Claude Code, Codex ve Google tarafında Antigravity CLI (`agy`) yerleşiktir. Gemini CLI, API anahtarı olanlar için kalır. Yeni ajan, çekirdek koda dokunmadan bir tanım dosyasıyla eklenir. "sonradan başka sağlayıcılar yerel modeller kolayca eklenecek şekilde", "Onayla, agy ile"
@@ -70,6 +70,8 @@ Ayhan: "Calibra'dan alıp bizim standarda katabileceğimiz 3 iyi fikir bunlar ı
 Süre dolduğunda ajanın son işareti, yeniden denediği bir sağlayıcı hatasıysa koşu `timeout` değil `provider` sayılır. Yolda atlatılmış hata bunu değiştirmez. Ayhan, 25 Aralık 2026: "Say, Gemini'yi de dene"
 
 `run --auto-wait` ile kota dolunca deney durmaz: sağlayıcının yazdığı yenilenme saatini bekler, saat yazmıyorsa 15 dakikada bir dener ve aynı koşuyu baştan yapar. Ayhan'ın kararı, 29 Aralık 2026.
+
+Pilot (kalibrasyon) koşularının kayıtları asıl deneyin sonuçlarından ayrı tutulur, asıl sonuca sayılmaz (30 Aralık 2026). Görev pilotun sonucuna bakılarak seçildiği için aynı koşuları yeniden saymak o kolun sonucunu yanlı yapar. Studio'da henüz uygulanmadı.
 
 Tekrar denenen koşunun ilk kaydı silinmez. Paydadan çıkan koşular kol kol gösterilir, çünkü bir kolda fazlaysa kıyas yanıltıcı olur.
 

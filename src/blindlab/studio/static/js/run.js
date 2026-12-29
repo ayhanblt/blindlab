@@ -1,13 +1,13 @@
 // Çalıştır ve İzle: tek başlat / durdur düğmesi, canlı matris ve seçili koşunun özeti.
 import { get, post } from "./api.js";
-import { h, heading, notice, show } from "./dom.js";
+import { clock, h, heading, notice, show } from "./dom.js";
 import { hasUnsavedDraft } from "./drafts.js";
 import { matrix, sameRun } from "./matrix.js";
 import { runDetail } from "./run-detail.js";
 
 const POLL = 1000;
 const STATES = {
-  preparing: "Hazırlanıyor. İmaj ilk kullanımda indirilir, bu biraz sürebilir.",
+  preparing: "Hazırlanıyor. Herkese açık imaj ilk kullanımda indirilir, bu biraz sürebilir.",
   running: "Çalışıyor",
   stopping: "Durduruluyor",
   stopped: "Durduruldu. Kaldığı yerden devam edebilirsin.",
@@ -119,9 +119,4 @@ function stepText({ step, judged, audited, auditing }) {
   if (step.arms.length === 1) return `${step.task} / ${step.arms[0]} / ${step.repeat}. tekrar`;
   const count = judged ? ` (${judged[0]}/${judged[1]} kıyas bitti)` : "";
   return `Hakem: ${step.task} / ${step.repeat}. tekrar / ${step.arms.join(" - ")}${count}`;
-}
-
-function clock(seconds) {
-  const minutes = Math.floor(seconds / 60);
-  return minutes ? `${minutes} dk ${seconds % 60} sn` : `${seconds} sn`;
 }

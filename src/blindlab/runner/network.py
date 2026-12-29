@@ -45,9 +45,13 @@ ip6tables -A OUTPUT -j REJECT
 """
 
 
+def ready() -> bool:
+    return docker.image_id(_IMAGE) is not None
+
+
 def prepare() -> None:
     """Kapı imajını yoksa bir kez kurar. İnternet gerekir."""
-    if docker.image_id(_IMAGE):
+    if ready():
         return
     try:
         docker.call("build", "--quiet", f"--tag={_IMAGE}", "-", data=_DOCKERFILE.encode())

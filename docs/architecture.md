@@ -150,7 +150,8 @@ Ayar gerektirmez, "Sonuç ve Paylaş" ekranından açılır.
 
 `uv run blindlab studio [klasör]`. Yeni deneyler verilen klasöre, yazılmazsa `~/blindlab-deneyler` içine kurulur. Klasör yazılmadığında eski adlı `~/evalcore-deneyler` de listelenir. Bulunulan klasördeki deneyler de listelenir. Hazır örnekler motorun `examples/` klasöründen gelir.
 
-- **Yeni özellik eklemek:** Sunucu adresi `api.py` içindeki `ROUTES` listesine, ekran `static/js/` içine ayrı dosya olarak eklenir. Kapı ve istek denetimi `server.py`, form `drafts.py`, canlı veri `monitor.py` içindedir.
+- **Yeni özellik eklemek:** Sunucu adresi `api.py` içindeki `ROUTES` listesine, ekran `static/js/` içine ayrı dosya olarak eklenir. Ayrı süreçte yürüyen işler `worker.py`, onları izleyen `background.py`, kapı ve istek denetimi `server.py`, form `drafts.py`, canlı veri `monitor.py` içindedir.
+- **Ortam kartı:** Deneyler sayfasında durur, `core/environment.py` besler. Docker'ı, `blindlab-agents` imajını, ağ kapısını, kayıtlı Docker girişlerini ve ajan anahtarlarını gösterir. Anahtarın yalnızca var olup olmadığı tarayıcıya gider. "Ortamı Hazırla" eksik imajları ayrı bir süreçte kurar, Studio kapanırsa kurulum da durur. Bilgisayardaki CLI'lar yalnızca bilgidir, koşular onları kullanmaz.
 - **Ortak görünüm:** Renk, yazı ve ölçüler yalnızca `report/theme/tokens.css` içindedir. "Sonuç ve Paylaş" ekranı, paylaşılan raporla aynı gövdeyi (`report/page.py` `article`) gösterir. Tek farkı, hakemin gördüğü yerel görsellerin de açılmasıdır, bunlar paylaşılan dosyaya girmez.
 - **Tema:** Açık tema varsayılandır. Düğme betiksiz bir onay kutusudur, bu yüzden sunucusuz raporda da çalışır. Studio seçimi tarayıcıda hatırlar.
 - **Çalıştırma:** Her deney ayrı bir süreçte yürür. Durdur, terminaldeki Ctrl+C ile aynı yoldan geçer ve açık kabı siler. Studio kapanırsa deney de durur, kaldığı yerden devam edebilir.

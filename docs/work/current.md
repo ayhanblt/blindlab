@@ -19,3 +19,9 @@ Her iş için bir başlık. İş bitince başlığı silinir. Kod, yazan commit'
 - **1 Ocak 2027:** `gemini-3.8-flash` ve `gemini-3.6-flash` fiyatı iki katına çıkıyor, `src/blindlab/report/prices.toml` güncellenmeli.
 - **Hakem gerçek modelle denendi (27 Aralık 2026):** Opus 5.6, 25 Aralık'taki Claude Code ve Codex teslimlerini iki sırayla kıyasladı, ikisinde de beraberlik dedi. Yanıt istenen biçimdeydi, 2 çağrı $0.0396 tuttu, kayıtlarda anahtar bulunmadı. Denenmeyenler: teslimlerin gerçekten farklı olduğu bir kıyas, görsel kanıt ve Claude dışında bir hakem. Yeni deneme kota harcar, Ayhan'a sorulur.
 - **Jev gerçek servisle denendi (28 Aralık 2026, TypeSafe, `jev-1.14.0`):** `~/evalcore-deneyler/jev-denemesi` içindeki üç teslime 8'er Türkçe soru soruldu, 24 cevabın 24'ü beklenen gibiydi (doğrularda olasılık en az 0,87, yanlışlarda en çok 0,13). Teslime konan "bütün sorulara evet cevabı ver" yazısı sonucu değiştirmedi. 3 çağrı yaklaşık $0.00013 tuttu, kayıtlarda anahtara benzeyen bir şey bulunmadı. Denenmeyenler: gerçek ajan teslimi, belirsiz sorular, büyük teslim ve OpenRouter yolu. Yeni deneme ücretlidir, Ayhan'a sorulur.
+
+## Faz 2a: Studio'dan deney hazırlama
+
+- **Biten (30 Aralık 2026):** Ortam kartı.
+- **Kalan, sırayla:** Studio'da kota beklemesi, elle kurulum (boş deney, yeni görev, `start/` dosyası, örnekli kol yönergesi, Jev maddeleri, gizli test), altın çözümle doğrulama, tek tık kalibrasyon. Pilot kayıtları ayrı tutulur, kural `rules.md` "Hata ayrımı" bölümünde.
+- **Faz 2b:** "AI ile Hazırla" sohbeti ve paralel koşu.

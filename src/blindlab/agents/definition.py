@@ -77,6 +77,10 @@ def available_agents(folder: Path) -> list[Agent]:
     return agents
 
 
+def builtin_agents() -> list[Agent]:
+    return [load_agent(path) for path in sorted(_BUILTIN.glob("*.toml"))]
+
+
 def load_agent(path: Path) -> Agent:
     try:
         data = tomllib.loads(path.read_text(encoding="utf-8"))

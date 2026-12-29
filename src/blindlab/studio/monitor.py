@@ -55,11 +55,7 @@ def status(root: Path, session: Session | None) -> dict:
     }
     if session:
         step = session.step if session.active else None
-        found["session"] = {
-            "active": session.active,
-            "state": session.state,
-            "message": session.message,
-            "seconds": round(session.seconds),
+        found["session"] = session.view() | {
             "judged": session.judged,
             "audited": session.audited,
             "auditing": bool(step and step.audit),

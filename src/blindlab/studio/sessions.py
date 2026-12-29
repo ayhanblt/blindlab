@@ -1,11 +1,8 @@
-"""Studio'nun başlattığı deneyler. Motoru `worker` süreci çalıştırır, burası olayları izler."""
+"""Studio'nun başlattığı deneyler ve ortam kurulumu."""
 
 from __future__ import annotations
 
-import multiprocessing
 import threading
-import time
-from multiprocessing.connection import Connection
 from pathlib import Path
 
 from blindlab.core.audits import Audit
@@ -13,66 +10,23 @@ from blindlab.core.comparisons import Comparison
 from blindlab.core.engine import Progress
 from blindlab.core.plan import Step
 from blindlab.errors import EvalError
-from blindlab.studio.worker import FAILED, STOPPED, work
-
-PREPARING, RUNNING, STOPPING = "preparing", "running", "stopping"
-_CLOSING_SECONDS = 30
+from blindlab.studio import worker
+from blindlab.studio.background import RUNNING, Background
 
 
-class Session:
+class Session(Background):
+    """Bir deneyin çalıştırılması."""
+
     def __init__(self, root: Path) -> None:
-        self.state, self.message = PREPARING, ""
         self.step: Step | None = None
         self.judged: tuple[int, int] | None = None  # biten kıyas, toplam kıyas
         self.audited: tuple[int, int] | None = None  # biten Jev denetimi, toplamı
-        self._stopping = False
-        self._started, self._ended = time.monotonic(), None
-        context = multiprocessing.get_context("spawn")
-        events, writer = context.Pipe(duplex=False)
-        self._process = context.Process(target=work, args=(root, writer), daemon=True)
-        self._process.start()
-        writer.close()  # yazan uç yalnızca süreçte kalsın ki kapanınca burada görülsün
-        self._reader = threading.Thread(target=self._listen, args=(events,), daemon=True)
-        self._reader.start()
-
-    @property
-    def active(self) -> bool:
-        return self._ended is None
+        super().__init__(worker.run, root)
 
     @property
     def planned(self) -> bool:
         """Motor planını yazdı mı? Yazmadıysa current.json bir önceki çalıştırmaya aittir."""
         return self.step is not None
-
-    @property
-    def seconds(self) -> float:
-        return (self._ended or time.monotonic()) - self._started
-
-    def stop(self) -> None:
-        if self.active and not self._stopping:
-            self._stopping, self.state = True, STOPPING
-            self._process.terminate()
-
-    def join(self) -> None:
-        self._reader.join(_CLOSING_SECONDS)
-
-    def _listen(self, events: Connection) -> None:
-        end = None
-        while end is None:
-            try:
-                kind, *content = events.recv()
-            except Exception:  # süreç kapandı veya mesajı yarıda kesildi
-                break
-            if kind == "end":
-                end = content
-            else:
-                self._follow(content[0])
-        self._process.join()
-        unexpected = "Motor beklenmedik biçimde kapandı. Ayrıntısı Studio'nun terminalinde."
-        self.state, self.message = end or (
-            (STOPPED, "") if self._stopping else (FAILED, unexpected)
-        )
-        self._ended = time.monotonic()
 
     def _follow(self, event: Step | Progress) -> None:
         if isinstance(event, Step):
@@ -86,9 +40,10 @@ class Session:
 
 
 class Sessions:
-    """Her deneyin son çalıştırması."""
+    """Her deneyin son çalıştırması ve son ortam kurulumu."""
 
     def __init__(self) -> None:
+        self.installation: Background | None = None
         self._found: dict[Path, Session] = {}
         self._lock = threading.Lock()
 
@@ -105,11 +60,18 @@ class Sessions:
         if session := self.get(root):
             session.stop()
 
+    def install(self) -> None:
+        """Eksik imajları arkada kurar. Sürüyorsa ikincisi başlamaz."""
+        with self._lock:
+            if self.installation is None or not self.installation.active:
+                self.installation = Background(worker.install)
+
     def close(self) -> int:
-        """Açık deneyleri durdurup kaplarının silinmesini bekler."""
+        """Açık işleri durdurup bitmelerini bekler. Durdurulan deney sayısını verir."""
         active = [session for session in self._found.values() if session.active]
-        for session in active:
-            session.stop()
-        for session in active:
-            session.join()
+        jobs = [*active, self.installation] if self.installation else active
+        for job in jobs:
+            job.stop()
+        for job in jobs:
+            job.join()
         return len(active)

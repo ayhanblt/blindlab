@@ -1,12 +1,14 @@
 // Deney seçme: bulunan deneyler, hazır örnekten başlama, başka klasör açma.
 import { get, post } from "./api.js";
+import { environmentCard } from "./environment.js";
 import { h, heading, notice, show } from "./dom.js";
 
-export async function libraryScreen({ page }) {
+export async function libraryScreen({ page, signal }) {
   const { experiments, templates, folder } = await get("experiments");
   show(
     page,
     heading("Deneyler", h("p", {}, "Var olan bir deneyi aç veya hazır örneğin kopyasıyla başla.")),
+    environmentCard(signal),
     h("div", { class: "split" },
       h("section", {}, experiments.length ? h("ul", { class: "rows" }, experiments.map(row)) : empty()),
       h("aside", {}, fromTemplate(templates, folder), otherFolder())),

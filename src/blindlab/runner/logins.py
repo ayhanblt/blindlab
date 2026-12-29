@@ -37,8 +37,17 @@ def login(agent: str, image_id: str, argv: tuple[str, ...]) -> None:
 
 def saved_home(agent: str) -> bytes | None:
     """Son başarılı girişin ev klasörü (tar). Giriş yapılmamışsa None."""
-    found = _containers(agent, "--filter=status=exited", "--filter=exited=0")
+    found = _finished(agent)
     return docker.copy_out(found[0], f"/{HOME}", lambda stream: stream.read()) if found else None
+
+
+def has_login(agent: str) -> bool:
+    """Kayıtlı giriş var mı? İçeriğini okumaz."""
+    return bool(_finished(agent))
+
+
+def _finished(agent: str) -> list[str]:
+    return _containers(agent, "--filter=status=exited", "--filter=exited=0")
 
 
 def _containers(agent: str, *filters: str) -> list[str]:

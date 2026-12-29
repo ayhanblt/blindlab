@@ -19,9 +19,14 @@ def owner_label(results: Path) -> str:
     return f"{PACKAGE_NAME}.results={results}"
 
 
+def check(timeout: int | None = None) -> None:
+    """Docker'a ulaşılamıyorsa nedenini söyler. `timeout` saniyede yanıt gelmezse de hata verir."""
+    call("version", "--format", "{{.Server.Version}}", error=DockerUnavailable, timeout=timeout)
+
+
 def resolve_image(image: str) -> str:
     """İmajın değişmez kimliğini döndürür. İmaj bilgisayarda yoksa indirir."""
-    call("version", "--format", "{{.Server.Version}}", error=DockerUnavailable)
+    check()
     if found := image_id(image):
         return found
     try:
@@ -147,8 +152,9 @@ def call(
     data: bytes | None = None,
     env: dict[str, str] | None = None,
     error: type[DockerError] = DockerError,
+    timeout: int | None = None,
 ) -> str:
-    result = _run(*args, stdin=stdin, data=data, env=env)
+    result = _run(*args, stdin=stdin, data=data, env=env, timeout=timeout)
     if result.returncode != 0:
         message = _message(result) or f"docker {args[0]} başarısız"
         if error is DockerUnavailable:
@@ -162,6 +168,7 @@ def _run(
     stdin: IO[bytes] | None = None,
     data: bytes | None = None,
     env: dict[str, str] | None = None,
+    timeout: int | None = None,
 ) -> subprocess.CompletedProcess[bytes]:
     source = {"input": data} if data is not None else {"stdin": stdin or subprocess.DEVNULL}
     try:
@@ -172,9 +179,14 @@ def _run(
             capture_output=True,
             check=False,
             start_new_session=True,
+            timeout=timeout,
         )
     except FileNotFoundError:
         raise DockerUnavailable("Docker kurulu değil") from None
+    except subprocess.TimeoutExpired:
+        raise DockerUnavailable(
+            f"Docker {timeout} saniyede yanıt vermedi. Açılıyorsa biraz bekleyip yeniden dene."
+        ) from None
 
 
 def _message(result: subprocess.CompletedProcess[bytes]) -> str:

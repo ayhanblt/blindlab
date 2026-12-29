@@ -28,6 +28,11 @@ export function heading(title, ...rest) {
   return h("header", { class: "title" }, h("h1", {}, title), ...rest);
 }
 
+export function clock(seconds) {
+  const minutes = Math.floor(seconds / 60);
+  return minutes ? `${minutes} dk ${seconds % 60} sn` : `${seconds} sn`;
+}
+
 // Klasör yolu ve kopyalama düğmesi.
 export function path(value) {
   const copy = h("button", { type: "button", class: "quiet", onclick: async () => {

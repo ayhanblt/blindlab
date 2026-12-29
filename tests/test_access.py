@@ -175,6 +175,7 @@ def test_login_is_reused_erased_and_never_changed_by_a_run(agent_with_login):
         _run(folder)
     code, shown = _login(folder, name)
     assert code == 0, shown
+    assert logins.has_login(name)
     assert _login(folder, name)[0] == 0
     assert len(logins._containers(name)) == 1
 
@@ -225,4 +226,4 @@ def test_failed_login_leaves_nothing_behind(agent_with_login):
     folder.agent("true", name, extra='login = ["false"]\n')
     code, shown = _login(folder, name)
     assert code == 2 and "tamamlanmadı" in shown
-    assert logins._containers(name) == []
+    assert logins._containers(name) == [] and not logins.has_login(name)

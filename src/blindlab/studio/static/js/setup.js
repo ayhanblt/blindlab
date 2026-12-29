@@ -77,7 +77,7 @@ function general(form, changed) {
     h("div", { class: "columns" },
       numberField("Tekrar sayısı", form, "repeats", changed, { hint: "Her kol, her görevi bu kadar kez yapar." }),
       numberField("Süre sınırı (saniye)", form, "timeout_seconds", changed, { hint: "Bir koşu bu süreyi aşarsa başarısız sayılır." })),
-    textField("Docker imajı", form, "image", changed, { hint: "Koşuların açılacağı kabın imajı. Bilgisayarda yoksa indirilir." }));
+    textField("Docker imajı", form, "image", changed, { hint: "Koşuların açılacağı kabın imajı. blindlab-agents indirilmez, Deneyler sayfasındaki Ortam kartından kurulur. Herkese açık bir imaj (ör. python:3.12-slim) bilgisayarda yoksa indirilir." }));
 }
 
 function tasks(draft, changed) {

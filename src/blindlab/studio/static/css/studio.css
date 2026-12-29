@@ -90,6 +90,18 @@ fieldset details > .field:first-of-type { margin-top: 1rem; }
 .rows .fault { color: var(--bad); white-space: pre-wrap; }
 .tag { padding: 0 0.5rem; border: 1px solid var(--warn-line); border-radius: 4px; background: var(--warn); font-size: 0.8125rem; }
 
+/* Ortam kartı */
+.environment { margin-bottom: 2.5rem; }
+.survey { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 1.5rem 3.5rem; }
+.agents { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem 2.5rem; margin-bottom: 1rem; }
+.environment .lead { margin-bottom: 1.25rem; }
+.environment h3 { margin: 0 0 0.5rem; }
+.environment .checks + h3 { margin-top: 1.25rem; }
+.environment h4 { margin: 0 0 0.125rem; font: 600 0.8125rem/1.55 var(--mono); }
+.checks { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.25rem 1rem; margin: 0; }
+.checks dd { margin: 0; color: var(--soft); text-align: right; }
+.checks .present { color: var(--good); }
+
 /* Çalıştır ve İzle */
 .controls { display: grid; gap: 1.25rem; justify-items: start; margin-bottom: 1rem; }
 .controls .problem { width: 100%; margin: 0; }
@@ -173,7 +185,7 @@ button.enlarge { display: block; width: 100%; padding: 0; border: 1px solid var(
 .large img { display: block; max-width: 100%; margin: 0 auto; }
 
 @media (max-width: 60rem) {
-  .split, .watch { grid-template-columns: minmax(0, 1fr); }
+  .split, .watch, .survey { grid-template-columns: minmax(0, 1fr); }
   .sticky { position: static; max-height: none; }
 }
 @media (max-width: 44rem) {
