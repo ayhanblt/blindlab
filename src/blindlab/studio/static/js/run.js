@@ -2,6 +2,7 @@
 import { get, post } from "./api.js";
 import { clock, h, heading, notice, show } from "./dom.js";
 import { hasUnsavedDraft } from "./drafts.js";
+import { checkField } from "./fields.js";
 import { matrix, sameRun } from "./matrix.js";
 import { runDetail } from "./run-detail.js";
 
@@ -9,6 +10,7 @@ const POLL = 1000;
 const STATES = {
   preparing: "Hazırlanıyor. Herkese açık imaj ilk kullanımda indirilir, bu biraz sürebilir.",
   running: "Çalışıyor",
+  waiting: "Kota doldu, bekleniyor",
   stopping: "Durduruluyor",
   stopped: "Durduruldu. Kaldığı yerden devam edebilirsin.",
   done: "Bitti",
@@ -22,6 +24,7 @@ export async function runScreen({ page, key, about, signal }) {
   const board = h("section", { class: "card" });
   const detail = h("section", { class: "card detail", "aria-live": "polite" });
   let status = await get(address);
+  const options = { auto_wait: status.session?.auto_wait ?? false };
   let selected = null;
   let drawn = "";
   let timer;
@@ -44,7 +47,7 @@ export async function runScreen({ page, key, about, signal }) {
   async function act(name, button) {
     button.disabled = true;
     try {
-      await post(`${address}/${name}`);
+      await post(`${address}/${name}`, name === "start" ? options : {});
       await refresh();
     } catch (error) {
       show(before, notice(error.message, "problem"));
@@ -62,8 +65,8 @@ export async function runScreen({ page, key, about, signal }) {
     const { session } = status;
     const step = session?.step;
     const runs = status.runs.map((run) =>
-      step?.arms.length === 1 && !session.auditing && sameRun(run, { ...step, arm: step.arms[0] }) ? { ...run, state: "running" } : run);
-    show(controls, bar(status, act, key));
+      step?.arms.length === 1 && !session.auditing && !session.pause && sameRun(run, { ...step, arm: step.arms[0] }) ? { ...run, state: "running" } : run);
+    show(controls, bar(status, act, key, options));
     show(before, !session?.active && [
       hasUnsavedDraft(key) && notice("Deney Kur ekranında kaydedilmemiş değişikliğin var. Çalıştırınca kayıtlı hali kullanılır."),
       ...status.warnings.map((line) => notice(line)),
@@ -84,7 +87,7 @@ export async function runScreen({ page, key, about, signal }) {
   render();
 }
 
-function bar({ session, runs, totals }, act, key) {
+function bar({ session, runs, totals }, act, key, options) {
   const active = session?.active;
   const waiting = runs.filter(({ state }) => state === "waiting").length;
   const resumed = waiting > 0 && waiting < runs.length;
@@ -95,7 +98,11 @@ function bar({ session, runs, totals }, act, key) {
     h("div", { class: "lead" }, button, h("div", {},
       h("p", { class: "state", role: "status" }, stateText(session, waiting)),
       session?.active && session.step && h("p", { class: "hint" }, stepText(session)),
-      !active && h("p", { class: "hint" }, "Biten ve ayarı değişmeyen koşular yeniden yapılmaz."))),
+      active && session.pause?.map((line) => h("p", { class: "hint" }, line)),
+      active && session.auto_wait && !session.pause && h("p", { class: "hint" }, "Kota dolarsa yenilenmesi beklenecek."),
+      !active && h("p", { class: "hint" }, "Biten ve ayarı değişmeyen koşular yeniden yapılmaz.")),
+      !active && checkField("Kota dolunca bekle (auto-wait)", options, "auto_wait", () => {}, {
+        hint: "Deney durmaz, kota yenilenince aynı koşu baştan yapılır. Haftalık kota günlerce bekletebilir." })),
     session?.message && notice(session.message, "problem"),
     h("dl", { class: "totals" },
       session && fact("Süre", clock(session.seconds)),

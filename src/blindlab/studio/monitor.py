@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from html import escape
 from pathlib import Path
 from urllib.parse import urlencode
@@ -17,6 +18,7 @@ from blindlab.core.results import load_result, load_results, read_results
 from blindlab.errors import EvalError
 from blindlab.report import jev, judge, live, page
 from blindlab.report.prices import load_prices
+from blindlab.report.text import clean, waiting
 from blindlab.studio.library import online_agents, scale
 from blindlab.studio.sessions import Session
 
@@ -55,7 +57,10 @@ def status(root: Path, session: Session | None) -> dict:
     }
     if session:
         step = session.step if session.active else None
+        pause = session.pause if session.active else None
         found["session"] = session.view() | {
+            "auto_wait": session.auto_wait,
+            "pause": pause and [waiting(pause, datetime.now(UTC)), clean(pause.reason)],
             "judged": session.judged,
             "audited": session.audited,
             "auditing": bool(step and step.audit),

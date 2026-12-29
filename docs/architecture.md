@@ -43,11 +43,11 @@ Kota harcamayan örneği `examples/merhaba`, gerçek ajanlı örneği `examples/
 
 ## Kota beklemesi
 
-`blindlab run --auto-wait <deney>`: koşunun veya hakemin ajanı "kota doldu" derse motor bekler, sonra aynı işi temiz kapta baştan yapar (`core/patience.py`).
+`blindlab run --auto-wait <deney>` veya Studio'daki "Kota dolunca bekle" kutusu: koşunun veya hakemin ajanı "kota doldu" derse motor bekler, sonra aynı işi temiz kapta baştan yapar (`core/patience.py`).
 
-- Yenilenme saati ajanın çıktısından okunur (`agents/limits.py`): Claude Code olay olarak, Codex mesajın içinde yazar. Üstüne 1 dakika eklenir. Saat yoksa veya geçmişse 15 dakikada bir denenir. Süre üst sınırı yoktur, haftalık kota günlerce bekletebilir. Ekranda saat yazar, Ctrl+C ile durulur.
+- Yenilenme saati ajanın çıktısından okunur (`agents/limits.py`): Claude Code olay olarak, Codex mesajın içinde yazar. Üstüne 1 dakika eklenir. Saat yoksa veya geçmişse 15 dakikada bir denenir. Süre üst sınırı yoktur, haftalık kota günlerce bekletebilir. Ekranda saat yazar, Ctrl+C veya Studio'daki Durdur hemen keser.
 - Kotaya takılan deneme `provider` kaydı olarak durur, başarı paydasına ve süreye girmez.
-- Giriş veya plan sorunu yine hemen durdurur. Jev'in kredisi bitince de durur, çünkü kendiliğinden yenilenmez. Studio'da bu seçenek yoktur, orada deney kota dolunca durur.
+- Giriş veya plan sorunu yine hemen durdurur. Jev'in kredisi bitince de durur, çünkü kendiliğinden yenilenmez. Studio'da kutu kapalı başlar, işaretlenmezse deney kota dolunca durur.
 
 ## Gizli testler
 

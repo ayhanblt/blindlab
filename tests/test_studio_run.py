@@ -1,5 +1,6 @@
 """Studio'dan çalıştırma, gerçek kapla: izleme, durdurma, devam etme, sonuç ve görsel kanıt."""
 
+import json
 import time
 
 import pytest
@@ -65,6 +66,32 @@ def test_stopped_experiment_leaves_no_container_and_continues(studio, folder):
     states = _states(studio.get(f"{address}/run")[1])
     assert states == {("g1", "a", 1): "finished", ("g2", "a", 1): "waiting"}
     assert studio.get(f"{address}/results")[1]["outdated"] is True
+
+
+def test_waiting_for_the_quota_is_shown_and_stops_at_once(studio, folder):
+    folder.experiment()
+    folder.task()
+    said = "You’ve hit your usage limit, try again at Jan 3rd, 2099 3:05 PM."
+    failed = json.dumps({"type": "turn.failed", "error": {"message": said}}, ensure_ascii=False)
+    folder.agent(f"cat > /dev/null; echo '{failed}'; exit 1", extra='output = "codex"\n')
+    address = _open(studio, folder)
+    studio.post(f"{address}/run/start", auto_wait=True)
+    status = _until(studio, address, lambda s: s["session"]["state"] == "waiting")
+    until, reason = status["session"]["pause"]
+    assert "yenilenmesi bekleniyor" in until and ".01.2099" in until and "usage limit" in reason
+    assert status["session"]["auto_wait"] and folder.containers() == []
+
+    started = time.monotonic()
+    studio.post(f"{address}/run/stop")
+    status = _until(studio, address, lambda s: not s["session"]["active"])
+    assert time.monotonic() - started < 5, "bekleme adımı 30 saniyedir, sonu beklenmemeli"
+    assert status["session"]["state"] == "stopped" and status["session"]["pause"] is None
+
+    # Kilit bırakıldı, yeniden başlar. Seçenek yazılmazsa kota dolunca durur.
+    studio.post(f"{address}/run/start")
+    status = _until(studio, address, lambda s: not s["session"]["active"])
+    assert status["session"]["state"] == "failed" and "Deney durdu" in status["session"]["message"]
+    assert len(folder.attempts()) == 2 and folder.containers() == []
 
 
 def test_failed_start_says_why(studio, folder):

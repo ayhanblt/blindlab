@@ -22,6 +22,6 @@ Her iş için bir başlık. İş bitince başlığı silinir. Kod, yazan commit'
 
 ## Faz 2a: Studio'dan deney hazırlama
 
-- **Biten (30 Aralık 2026):** Ortam kartı.
-- **Kalan, sırayla:** Studio'da kota beklemesi, elle kurulum (boş deney, yeni görev, `start/` dosyası, örnekli kol yönergesi, Jev maddeleri, gizli test), altın çözümle doğrulama, tek tık kalibrasyon. Pilot kayıtları ayrı tutulur, kural `rules.md` "Hata ayrımı" bölümünde.
+- **Biten (30 Aralık 2026):** Ortam kartı ve Studio'da kota beklemesi.
+- **Kalan, sırayla:** Elle kurulum (boş deney, yeni görev, `start/` dosyası, örnekli kol yönergesi, Jev maddeleri, gizli test), altın çözümle doğrulama, tek tık kalibrasyon. Pilot kayıtları ayrı tutulur, kural `rules.md` "Hata ayrımı" bölümünde.
 - **Faz 2b:** "AI ile Hazırla" sohbeti ve paralel koşu.

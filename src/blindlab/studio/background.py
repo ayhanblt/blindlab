@@ -10,7 +10,7 @@ from multiprocessing.connection import Connection
 
 from blindlab.studio.worker import FAILED, STOPPED
 
-PREPARING, RUNNING, STOPPING = "preparing", "running", "stopping"
+PREPARING, RUNNING, WAITING, STOPPING = "preparing", "running", "waiting", "stopping"
 _CLOSING_SECONDS = 30
 
 

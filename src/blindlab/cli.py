@@ -17,7 +17,7 @@ from blindlab.core.experiment import load_experiment
 from blindlab.core.jev import describe as describe_jev
 from blindlab.core.judging import describe
 from blindlab.core.login import login_agent
-from blindlab.core.patience import resume_time, sleep_until
+from blindlab.core.patience import Pause, wait_for_quota
 from blindlab.core.results import Results, load_results
 from blindlab.errors import EvalError, QuotaReached
 from blindlab.report import jev, judge, page
@@ -150,10 +150,11 @@ def _printer(prices: Prices) -> Callable[[Progress], None]:
 
 
 def _wait(stop: QuotaReached) -> None:
-    now = datetime.now(UTC)
-    moment, known = resume_time(stop.resets_at, now)
-    print(f"{clean(stop.reason)}\n{waiting(moment, moment - now, known)}", flush=True)
-    sleep_until(moment)
+    def show(pause: Pause) -> None:
+        line = f"{waiting(pause, datetime.now(UTC))} Durdurmak için Ctrl+C."
+        print(f"{clean(pause.reason)}\n{line}", flush=True)
+
+    wait_for_quota(stop, show)
     print("Bekleme bitti, aynı koşu yeniden deneniyor.", flush=True)
 
 

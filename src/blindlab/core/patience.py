@@ -1,9 +1,10 @@
-"""Kota dolunca bekleme (`run --auto-wait`). Beklerken açık kap yoktur, biten kayıtlar durur."""
+"""Kota dolunca bekleme (`--auto-wait`). Beklerken açık kap yoktur, biten kayıtlar durur."""
 
 from __future__ import annotations
 
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from blindlab.errors import QuotaReached
@@ -12,8 +13,15 @@ Wait = Callable[[QuotaReached], None]
 
 # Sağlayıcı saati dakikaya yuvarlayarak yazıyor, erken deneme boşa gitmesin.
 _MARGIN = timedelta(minutes=1)
-_UNKNOWN = timedelta(minutes=15)  # yenilenme saati bilinmiyorsa bu aralıkla yeniden denenir
+RETRY_INTERVAL = timedelta(minutes=15)  # yenilenme saati bilinmiyorsa bu aralıkla yeniden denenir
 _SLICE_SECONDS = 30
+
+
+@dataclass(frozen=True)
+class Pause:
+    reason: str
+    until: datetime  # yeniden deneme anı
+    known: bool  # bu an, sağlayıcının yazdığı saate mi dayanıyor?
 
 
 def patiently[T](work: Callable[[], T], wait: Wait | None) -> T:
@@ -31,7 +39,14 @@ def resume_time(resets_at: datetime | None, now: datetime) -> tuple[datetime, bo
     """Yeniden deneme anı ve bunun sağlayıcının yazdığı saate dayanıp dayanmadığı."""
     if resets_at is not None and resets_at > now:
         return resets_at + _MARGIN, True
-    return now + _UNKNOWN, False
+    return now + RETRY_INTERVAL, False
+
+
+def wait_for_quota(stop: QuotaReached, announce: Callable[[Pause], None]) -> None:
+    """Ne kadar bekleneceğini haber verir, sonra bekler."""
+    pause = Pause(stop.reason, *resume_time(stop.resets_at, datetime.now(UTC)))
+    announce(pause)
+    sleep_until(pause.until)
 
 
 def sleep_until(moment: datetime) -> None:

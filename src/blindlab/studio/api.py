@@ -118,7 +118,7 @@ def status(request: Request) -> dict:
 
 
 def start(request: Request) -> dict:
-    request.studio.sessions.start(request.root)
+    request.studio.sessions.start(request.root, request.body.get("auto_wait") is True)
     return {}
 
 

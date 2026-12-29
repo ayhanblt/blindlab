@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime
 from fractions import Fraction
 
+from blindlab.core.patience import RETRY_INTERVAL, Pause
 from blindlab.report.summary import Ratio
 
 ESTIMATE = "API karşılığı tahmin"
@@ -46,11 +47,13 @@ def clean(text: str) -> str:
     return "".join(c for c in " ".join(text.split()) if c.isprintable())
 
 
-def waiting(moment: datetime, left: timedelta, known: bool) -> str:
+def waiting(pause: Pause, now: datetime) -> str:
     """Kota beklenirken yazılan satır. Saat bu bilgisayarın saat dilimiyle yazılır."""
-    hours, minutes = divmod(max(1, round(left.total_seconds() / 60)), 60)
+    hours, minutes = divmod(max(1, round((pause.until - now).total_seconds() / 60)), 60)
     parts = [f"{hours} saat"] if hours else []
     parts += [f"{minutes} dakika"] if minutes else []
-    why = "Kotanın yenilenmesi bekleniyor" if known else "Yenilenme saati bilinmiyor, ara verildi"
-    until = f"{moment.astimezone():%d.%m.%Y %H:%M} (yaklaşık {' '.join(parts)})"
-    return f"{why}: {until}. Durdurmak için Ctrl+C."
+    until = f"{pause.until.astimezone():%d.%m.%Y %H:%M} (yaklaşık {' '.join(parts)})"
+    if pause.known:
+        return f"Kotanın yenilenmesi bekleniyor: {until}."
+    interval = f"{RETRY_INTERVAL.total_seconds() / 60:.0f} dakika aralıkla deneniyor"
+    return f"Yenilenme saati bilinmiyor, {interval}. Sıradaki deneme: {until}."

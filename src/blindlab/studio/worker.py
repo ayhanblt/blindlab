@@ -2,7 +2,8 @@
 
 Durdurma, terminaldeki Ctrl+C ile aynı yoldan geçer.
 
-Olaylar: ("step", Step), ("progress", Progress), ("end", durum, açıklama).
+Olaylar: ("step", Step), ("progress", Progress), ("end", durum, açıklama). Kota beklemesi başlarken
+("pause", Pause), bitince ("pause", None).
 """
 
 from __future__ import annotations
@@ -19,15 +20,20 @@ from pathlib import Path
 from blindlab.core import environment
 from blindlab.core.engine import run_experiment
 from blindlab.core.experiment import load_experiment
+from blindlab.core.patience import wait_for_quota
 from blindlab.core.results import load_results
-from blindlab.errors import EvalError
+from blindlab.errors import EvalError, QuotaReached
 from blindlab.report import page
 from blindlab.report.prices import load_prices
 
 DONE, STOPPED, FAILED = "done", "stopped", "failed"
 
 
-def run(events: Connection, root: Path) -> None:
+def run(events: Connection, root: Path, auto_wait: bool) -> None:
+    def wait_and_tell(stop: QuotaReached) -> None:
+        wait_for_quota(stop, lambda pause: events.send(("pause", pause)))
+        events.send(("pause", None))
+
     def job() -> None:
         experiment = load_experiment(root)
         prices = load_prices(root)  # bozuk liste koşulardan önce söylensin
@@ -35,6 +41,7 @@ def run(events: Connection, root: Path) -> None:
             experiment,
             lambda progress: events.send(("progress", progress)),
             lambda step: events.send(("step", step)),
+            wait_and_tell if auto_wait else None,
         )
         page.save(experiment.results, root.name, load_results(experiment.results), prices)
 

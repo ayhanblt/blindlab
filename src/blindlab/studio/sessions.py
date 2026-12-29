@@ -8,35 +8,40 @@ from pathlib import Path
 from blindlab.core.audits import Audit
 from blindlab.core.comparisons import Comparison
 from blindlab.core.engine import Progress
+from blindlab.core.patience import Pause
 from blindlab.core.plan import Step
 from blindlab.errors import EvalError
 from blindlab.studio import worker
-from blindlab.studio.background import RUNNING, Background
+from blindlab.studio.background import RUNNING, WAITING, Background
 
 
 class Session(Background):
     """Bir deneyin çalıştırılması."""
 
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: Path, auto_wait: bool) -> None:
+        self.auto_wait = auto_wait
+        self.pause: Pause | None = None  # kota bekleniyorsa ne zamana kadar
         self.step: Step | None = None
         self.judged: tuple[int, int] | None = None  # biten kıyas, toplam kıyas
         self.audited: tuple[int, int] | None = None  # biten Jev denetimi, toplamı
-        super().__init__(worker.run, root)
+        super().__init__(worker.run, root, auto_wait)
 
     @property
     def planned(self) -> bool:
         """Motor planını yazdı mı? Yazmadıysa current.json bir önceki çalıştırmaya aittir."""
         return self.step is not None
 
-    def _follow(self, event: Step | Progress) -> None:
-        if isinstance(event, Step):
+    def _follow(self, event: Step | Progress | Pause | None) -> None:
+        if event is None or isinstance(event, Pause):
+            self.pause = event
+        elif isinstance(event, Step):
             self.step = event
         elif isinstance(event.result, Comparison):
             self.judged = (event.index, event.total)
         elif isinstance(event.result, Audit):
             self.audited = (event.index, event.total)
         if not self._stopping:
-            self.state = RUNNING
+            self.state = WAITING if self.pause else RUNNING
 
 
 class Sessions:
@@ -50,11 +55,11 @@ class Sessions:
     def get(self, root: Path) -> Session | None:
         return self._found.get(root)
 
-    def start(self, root: Path) -> None:
+    def start(self, root: Path, auto_wait: bool = False) -> None:
         with self._lock:
             if (session := self.get(root)) and session.active:
                 raise EvalError("Bu deney zaten çalışıyor")
-            self._found[root] = Session(root)
+            self._found[root] = Session(root, auto_wait)
 
     def stop(self, root: Path) -> None:
         if session := self.get(root):

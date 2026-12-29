@@ -13,6 +13,9 @@ from blindlab.core.engine import run_experiment
 from blindlab.core.experiment import load_experiment
 from blindlab.core.results import load_results
 from blindlab.errors import QuotaReached
+from blindlab.studio import worker
+from blindlab.studio.background import Background
+from blindlab.studio.sessions import Session
 from fake_runner import failed_turn, outcome
 
 NOW = datetime(2026, 12, 29, 21, 30, tzinfo=UTC)
@@ -88,7 +91,7 @@ def test_unknown_or_past_reset_is_tried_again_at_intervals(ready, runner, clock,
     runner.steps = [failed_turn(QUOTA), failed_turn(f"{QUOTA} or try again at 1:00 PM.")]
     assert _start(ready, "--auto-wait") == 0
     assert clock.current - NOW == timedelta(minutes=30)
-    assert capsys.readouterr().out.count("Yenilenme saati bilinmiyor") == 2
+    assert capsys.readouterr().out.count("bilinmiyor, 15 dakika aralıkla deneniyor") == 2
 
 
 def test_without_the_option_the_experiment_stops_and_names_it(ready, runner, clock, capsys):
@@ -126,6 +129,27 @@ def test_ctrl_c_while_waiting_stops_and_the_same_command_resumes(
     assert "devam eder" in capsys.readouterr().err
     assert _start(ready, "--auto-wait") == 0
     assert runner.calls == 3 and len(ready.attempts("g1")) == 1
+
+
+def test_studio_shows_the_pause_and_then_the_run_again(ready, runner, clock, monkeypatch):
+    runner.steps = [failed_turn(f"{QUOTA} or try again at 11:05 PM.")]
+    monkeypatch.setattr(worker, "_work", lambda events, job: job())  # aynı süreçte yürüsün
+    monkeypatch.setattr(Background, "__init__", lambda self, *args: vars(self).update(_stopping=0))
+    session, seen = Session(ready.root, True), []
+
+    class Events:
+        def send(self, event):
+            session._follow(event[1])
+            seen.append((event[0], session.state, session.pause and session.pause.known))
+
+    worker.run(Events(), ready.root, True)
+    assert seen[:4] == [
+        ("step", "running", None),
+        ("pause", "waiting", True),
+        ("pause", "running", None),
+        ("progress", "running", None),
+    ]
+    assert clock.current == datetime(2026, 12, 29, 23, 6, tzinfo=UTC)
 
 
 def test_files_changed_while_waiting_are_used(ready, runner):
