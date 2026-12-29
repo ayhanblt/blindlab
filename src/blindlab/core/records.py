@@ -10,6 +10,7 @@ results/<görev>/<kol>/r01-<girdi özeti>/attempt-1/
 results/_judge/               hakemin yanıtları, düzeni `core/judging.py` içinde
 results/_jev/                 Jev'in yanıtları, düzeni `core/jev.py` içinde
 results/_human/               insan hakeminin kararları, düzeni `core/reviews.py` içinde
+results/_pilot/               V0 pilotunun kayıtları, aynı düzende. Asıl deney bunları hiç okumaz
 results/current.json         son başlatılan deneyin koşuları ve klasörleri, rapor buradan okur
 
 Girdi özeti klasör adındadır: istem, dosyalar, ajan veya imaj değişince koşu yeniden yapılır,
@@ -38,7 +39,7 @@ _ATTEMPT = re.compile(r"attempt-(\d+)")
 @contextmanager
 def results_lock(results: Path) -> Iterator[None]:
     """Aynı deneyi iki motorun birden çalıştırmasını önler."""
-    results.mkdir(exist_ok=True)
+    results.mkdir(parents=True, exist_ok=True)
     with (results / ".lock").open("w") as handle:
         try:
             fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)

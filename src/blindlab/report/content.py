@@ -43,7 +43,7 @@ def groups(arms: list[ArmSummary], results: Results) -> list[Group]:
     if len(arms) > 1:
         points = pareto(arms)
         efficiency.append(("Pareto", lambda arm: _standing(arm, points)))
-    efficiency.append(("Ortanca süre", _median))
+    efficiency.append(("Ortanca süre", median))
     openness: list[tuple[str, Cell]] = [
         ("Geçerli koşu", lambda arm: f"{arm.valid}/{arm.planned}"),
         ("Başarısız", lambda arm: _count(arm, counts=True)),
@@ -75,7 +75,7 @@ def run_lists(results: Results) -> list[tuple[str, list[str]]]:
     # Hiç denetlenmemiş koşu burada tek tek sayılmaz, tablonun paydası onu gösterir.
     checked = [run for run in results.runs if run.verdicts is not None]
     return [
-        ("Dışarıda kalan koşular", _excluded(results.runs)),
+        ("Dışarıda kalan koşular", excluded(results.runs)),
         ("İhlaller", _rules(checked, lambda run: run.violations)),
         ("Denetlenemeyen kurallar", _rules(checked, lambda run: run.unchecked)),
     ]
@@ -160,7 +160,7 @@ def _standing(arm: ArmSummary, points: dict[str, Point]) -> str:
     return f"geride (önünde: {', '.join(point.ahead)})" if point.ahead else "önde"
 
 
-def _median(arm: ArmSummary) -> str:
+def median(arm: ArmSummary) -> str:
     if arm.median_seconds is None:
         return "hesaplanamaz"
     return f"{arm.median_seconds:.1f} sn ({arm.valid} koşu)"
@@ -171,7 +171,7 @@ def _count(arm: ArmSummary, *, counts: bool) -> str:
     return ", ".join(found) or "yok"
 
 
-def _excluded(runs: Iterable[Result]) -> list[str]:
+def excluded(runs: Iterable[Result]) -> list[str]:
     return [
         f"{run.label}: {run.failure['class']}: {run.failure['detail']}"
         for run in runs

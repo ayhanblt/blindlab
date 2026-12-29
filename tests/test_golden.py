@@ -112,7 +112,7 @@ def _until_idle(client, address):
     return check
 
 
-def test_studio_runs_the_check(ready):
+def test_studio_runs_the_check_and_the_pilot(ready):
     ready.write("tasks/g1/solution/cevap", "42")
     with opened(ready.root.parent) as client:
         key = client.post("experiments/open", path=str(ready.root))[1]["id"]
@@ -123,3 +123,28 @@ def test_studio_runs_the_check(ready):
         check = _until_idle(client, f"{one}/golden")
         assert check["state"] == "done" and check["result"]["current"]
         assert check["result"]["passed"] is True and not ready.results.exists()
+
+        ready.agent("sleep 30")
+        assert client.post(f"{one}/pilot/start", repeats=1)[0] == 200
+        assert "pilotu çalışıyor" in client.post(f"{one}/run/start")[1]["error"]
+        limit = time.monotonic() + 30
+        while not (client.get(f"{one}/pilot")[1]["session"]["step"]):
+            assert time.monotonic() < limit
+            time.sleep(0.05)
+        client.post(f"{one}/pilot/stop")
+        while (view := client.get(f"{one}/pilot")[1])["session"]["active"]:
+            assert time.monotonic() < limit
+            time.sleep(0.05)
+        assert view["session"]["state"] == "stopped"
+
+        ready.agent("printf 42 > cevap")
+        assert client.post(f"{one}/pilot/start", repeats=1)[0] == 200
+        while (view := client.get(f"{one}/pilot")[1])["session"]["active"]:
+            assert time.monotonic() < limit
+            time.sleep(0.05)
+        [row] = view["rows"]
+        assert (view["session"]["state"], row["band"]["label"]) == ("done", "Tavan")
+        assert row["success"] == "%100.0 (1/1 koşu)"
+        assert client.get(f"{one}/results")[1]["html"] == ""
+        assert [path.name for path in ready.results.iterdir()] == ["_pilot"]
+        assert not (ready.results / "_pilot/report.html").exists()

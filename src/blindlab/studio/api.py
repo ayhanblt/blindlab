@@ -11,6 +11,8 @@ from urllib.parse import quote
 
 from blindlab import __version__
 from blindlab.core import environment, task_files
+from blindlab.core.experiment import load_experiment
+from blindlab.core.pilot import pilot_of
 from blindlab.errors import EvalError
 from blindlab.report.marks import MARKS
 from blindlab.studio import calibration, drafts, monitor, review
@@ -178,6 +180,24 @@ def stop(request: Request) -> dict:
     return {}
 
 
+def pilot_status(request: Request) -> dict:
+    asked = request.query.get("repeats")
+    session = request.studio.sessions.pilot(request.root)
+    return calibration.pilot_view(request.root, session, int(asked) if asked else None)
+
+
+def start_pilot(request: Request) -> dict:
+    body = request.body
+    repeats = pilot_of(load_experiment(request.root), body["repeats"]).repeats
+    request.studio.sessions.start_pilot(request.root, body.get("auto_wait") is True, repeats)
+    return {}
+
+
+def stop_pilot(request: Request) -> dict:
+    request.studio.sessions.stop_pilot(request.root)
+    return {}
+
+
 def run_detail(request: Request) -> dict:
     query = request.query
     place = query["task"], query["arm"], int(query["repeat"])
@@ -240,6 +260,9 @@ ROUTES: list[tuple[str, re.Pattern[str], Handler]] = [
         ("GET", f"{_ONE}/golden", golden_status),
         ("POST", f"{_ONE}/golden/start", start_golden),
         ("POST", f"{_ONE}/golden/stop", stop_golden),
+        ("GET", f"{_ONE}/pilot", pilot_status),
+        ("POST", f"{_ONE}/pilot/start", start_pilot),
+        ("POST", f"{_ONE}/pilot/stop", stop_pilot),
         ("GET", f"{_ONE}/run", status),
         ("GET", f"{_ONE}/run/detail", run_detail),
         ("POST", f"{_ONE}/run/start", start),

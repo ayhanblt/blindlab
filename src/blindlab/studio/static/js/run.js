@@ -1,21 +1,14 @@
 // Çalıştır ve İzle: tek başlat / durdur düğmesi, canlı matris ve seçili koşunun özeti.
 import { get, post } from "./api.js";
-import { clock, h, heading, notice, show } from "./dom.js";
+import { h, heading, notice, show } from "./dom.js";
 import { hasUnsavedDraft } from "./drafts.js";
 import { checkField } from "./fields.js";
 import { matrix, sameRun } from "./matrix.js";
+import { pilotCard } from "./pilot.js";
+import { STATES, progress, totalsList } from "./progress.js";
 import { runDetail } from "./run-detail.js";
 
 const POLL = 1000;
-const STATES = {
-  preparing: "Hazırlanıyor. Herkese açık imaj ilk kullanımda indirilir, bu biraz sürebilir.",
-  running: "Çalışıyor",
-  waiting: "Kota doldu, bekleniyor",
-  stopping: "Durduruluyor",
-  stopped: "Durduruldu. Kaldığı yerden devam edebilirsin.",
-  done: "Bitti",
-  failed: "Durdu",
-};
 
 export async function runScreen({ page, key, about, signal }) {
   const address = `experiments/${key}/run`;
@@ -82,7 +75,8 @@ export async function runScreen({ page, key, about, signal }) {
     if (session?.active) timer = setTimeout(refresh, POLL);
   }
 
-  show(page, heading(status.name, status.plan.map((line) => h("p", {}, line))), before, controls,
+  show(page, heading(status.name, status.plan.map((line) => h("p", {}, line))), before,
+    pilotCard({ key, about, signal, open: !status.runs.some(({ state }) => state !== "waiting") }), controls,
     h("div", { class: "watch" }, board, detail));
   render();
 }
@@ -100,33 +94,17 @@ function bar({ session, runs, totals }, act, key, options) {
   return [
     h("div", { class: "lead" }, button, h("div", {},
       h("p", { class: "state", role: "status" }, stateText(session, waiting)),
-      session?.active && session.step && h("p", { class: "hint" }, stepText(session)),
-      active && session.pause?.map((line) => h("p", { class: "hint" }, line)),
-      active && session.auto_wait && !session.pause && h("p", { class: "hint" }, "Kota dolarsa yenilenmesi beklenecek."),
+      active && progress(session),
       !active && h("p", { class: "hint" }, "Biten ve ayarı değişmeyen koşular yeniden yapılmaz.")),
       !active && checkField("Kota dolunca bekle (auto-wait)", options, "auto_wait", () => {}, {
         hint: "Deney durmaz, kota yenilenince aynı koşu baştan yapılır. Haftalık kota günlerce bekletebilir." })),
     session?.message && notice(session.message, "problem"),
-    h("dl", { class: "totals" },
-      session && fact("Süre", clock(session.seconds)),
-      totals.map(([name, value]) => fact(name, value))),
+    totalsList(session, totals),
     !active && started && h("a", { class: unfinished ? "button" : "button primary", href: `#/${key}/sonuc` }, "Sonuçları aç"),
   ];
 }
 
-const fact = (name, value) => h("div", {}, h("dt", {}, name), h("dd", { class: /^[$\d][\d./]*( dk \d+)?( sn)?$/.test(value) && "number" }, value));
-
 function stateText(session, waiting) {
   if (session) return STATES[session.state];
   return waiting ? `${waiting} koşu bekliyor` : "Bütün koşular yapılmış";
-}
-
-function stepText({ step, judged, audited, auditing }) {
-  if (auditing) {
-    const count = audited ? ` (${audited[0]}/${audited[1]} teslim bitti)` : "";
-    return `Jev: ${step.task} / ${step.arms[0]} / ${step.repeat}. tekrar${count}`;
-  }
-  if (step.arms.length === 1) return `${step.task} / ${step.arms[0]} / ${step.repeat}. tekrar`;
-  const count = judged ? ` (${judged[0]}/${judged[1]} kıyas bitti)` : "";
-  return `Hakem: ${step.task} / ${step.repeat}. tekrar / ${step.arms.join(" - ")}${count}`;
 }

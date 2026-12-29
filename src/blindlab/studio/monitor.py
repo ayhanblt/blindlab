@@ -46,32 +46,34 @@ def preflight(experiment: Experiment) -> dict:
 
 def status(root: Path, session: Session | None) -> dict:
     experiment = load_experiment(root)
-    results = read_results(experiment.results, _plan(experiment, session))
+    results = read_results(experiment.results, plan_of(experiment, session))
     found = {
         "tasks": results.tasks,
         "arms": results.arms,
         "repeats": results.repeats,
         "runs": live.states(results),
         "totals": live.totals(results, load_prices(root)),
-        "session": None,
+        "session": session and session_view(session),
     }
-    if session:
-        step = session.step if session.active else None
-        pause = session.pause if session.active else None
-        found["session"] = session.view() | {
-            "auto_wait": session.auto_wait,
-            "pause": pause and [waiting(pause, datetime.now(UTC)), clean(pause.reason)],
-            "judged": session.judged,
-            "audited": session.audited,
-            "auditing": bool(step and step.audit),
-            "step": step and {"task": step.task, "arms": step.arms, "repeat": step.repeat},
-        }
     return found | preflight(experiment)
+
+
+def session_view(session: Session) -> dict:
+    step = session.step if session.active else None
+    pause = session.pause if session.active else None
+    return session.view() | {
+        "auto_wait": session.auto_wait,
+        "pause": pause and [waiting(pause, datetime.now(UTC)), clean(pause.reason)],
+        "judged": session.judged,
+        "audited": session.audited,
+        "auditing": bool(step and step.audit),
+        "step": step and {"task": step.task, "arms": step.arms, "repeat": step.repeat},
+    }
 
 
 def run_detail(root: Path, session: Session | None, task: str, arm: str, repeat: int) -> dict:
     experiment = load_experiment(root)
-    entry = _entry(_plan(experiment, session), task, arm, repeat)
+    entry = _entry(plan_of(experiment, session), task, arm, repeat)
     agent = next((known.agent for known in experiment.arms if known.id == arm), None)
     result = load_result(experiment.results, entry)
     said = read_transcript(experiment.results, entry, agent and agent.output)
@@ -112,7 +114,7 @@ def picture(root: Path, query: dict[str, str]) -> tuple[str, bytes]:
     return read_picture(folder, entry, Picture(query["step"], query["name"]))
 
 
-def _plan(experiment: Experiment, session: Session | None) -> dict:
+def plan_of(experiment: Experiment, session: Session | None) -> dict:
     """Deney sürerken motorun planı geçerlidir, sonrasında dosyaların şimdiki hali."""
     if session and session.active and session.planned:
         return read_current(experiment.results)

@@ -14,6 +14,7 @@ from blindlab.core.hidden_tests import TESTS, TESTS_FILE, HiddenTests, load_test
 from blindlab.errors import EvalError
 
 DEFINITION = "experiment.toml"
+RESULTS = "results"
 DEFAULT_REPEATS = 1
 DEFAULT_TIMEOUT_SECONDS = 900
 _EXPERIMENT_KEYS = {"image", "repeats", "timeout_seconds", "arms", "judge", "jev"}
@@ -65,10 +66,11 @@ class Experiment:
     tasks: tuple[Task, ...]
     judge: Judge | None = None  # kapalıysa veya tek kol varsa None
     jev: Jev | None = None  # yazılmadıysa kapalı
+    records: str = RESULTS  # kayıtların deney klasöründeki yeri
 
     @property
     def results(self) -> Path:
-        return self.root / "results"
+        return self.root / self.records
 
 
 def load_experiment(root: Path) -> Experiment:

@@ -140,6 +140,9 @@ def test_experiment_is_built_from_nothing_in_the_browser(client):
         ("files/delete", {"task": "selam", "place": "start", "name": "../prompt.md"}),
         ("golden/start", {"task": "selam"}),  # çözüm eklenmemiş
         ("golden/start", {"task": "../selam"}),
+        ("pilot/start", {"repeats": 3}),
+        ("pilot/start", {"repeats": True}),
+        ("pilot/start", {}),
         ("tasks", {"version": "", "id": "../x", "prompt": "x"}),
     ],
 )

@@ -1,16 +1,55 @@
-"""Koşulardan önceki denetimin ekran verisi: altın çözüm."""
+"""Koşulardan önceki iki denetimin ekran verisi: V0 pilotu ve altın çözüm."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
+from blindlab.core.experiment import load_experiment
 from blindlab.core.golden import Validation, Verdicts, is_current
+from blindlab.core.pilot import REPEATS, agent_runs_left, last_repeats, pilot_of
+from blindlab.core.results import read_results
+from blindlab.report import live
+from blindlab.report import pilot as report
 from blindlab.report.marks import PASSED
+from blindlab.report.prices import load_prices
 from blindlab.report.summary import Ratio
 from blindlab.report.text import clean, pair
-from blindlab.studio.sessions import Check
+from blindlab.studio.library import online_agents
+from blindlab.studio.monitor import plan_of, session_view
+from blindlab.studio.sessions import Check, Session
 
 _STATES = {True: PASSED, False: "task", None: "infra"}  # report/marks.py içindeki adlar
+
+
+def pilot_view(root: Path, session: Session | None, repeats: int | None) -> dict:
+    """`repeats` seçilmediyse son pilotunki. Pilot sürerken onunki geçerlidir."""
+    experiment = load_experiment(root)
+    if session and session.active:
+        repeats = session.pilot_repeats
+    pilot = pilot_of(experiment, repeats or last_repeats(experiment))
+    results, prices = read_results(pilot.results, plan_of(pilot, session)), load_prices(root)
+    left = agent_runs_left(pilot)
+    return {
+        "arm": pilot.arms[0].id,
+        "repeats": pilot.repeats,
+        "choices": REPEATS,
+        "warning": _quota_warning(online_agents(pilot), left, len(results.runs)),
+        "started": any(run.record for run in results.runs),
+        "unfinished": not all(run.valid for run in results.runs),
+        "rows": report.rows(results, prices),
+        "totals": live.totals(results, prices),
+        "session": session and session_view(session),
+    }
+
+
+def _quota_warning(online: list[str], left: int, total: int) -> str:
+    if online:
+        text = f"Gerçek model çalıştırır, kota harcar ({left} koşu, ajan: {', '.join(online)})."
+    else:
+        text = f"Bu kolun ajanı internete çıkmıyor, kota harcamaz ({left} koşu)."
+    if left < total:
+        text += " Biten koşular yeniden yapılmaz, yalnızca Docker imajı değiştiyse baştan yapılır."
+    return text
 
 
 def check_view(root: Path, task: str, check: Check | None) -> dict:

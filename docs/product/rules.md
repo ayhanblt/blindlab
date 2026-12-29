@@ -71,7 +71,7 @@ Süre dolduğunda ajanın son işareti, yeniden denediği bir sağlayıcı hatas
 
 `run --auto-wait` ile kota dolunca deney durmaz: sağlayıcının yazdığı yenilenme saatini bekler, saat yazmıyorsa 15 dakikada bir dener ve aynı koşuyu baştan yapar. Ayhan'ın kararı, 29 Aralık 2026.
 
-Pilot (kalibrasyon) koşularının kayıtları asıl deneyin sonuçlarından ayrı tutulur, asıl sonuca sayılmaz (30 Aralık 2026). Görev pilotun sonucuna bakılarak seçildiği için aynı koşuları yeniden saymak o kolun sonucunu yanlı yapar. Studio'da henüz uygulanmadı.
+Pilot (kalibrasyon) koşularının kayıtları asıl deneyin sonuçlarından ayrı tutulur, asıl sonuca sayılmaz (30 Aralık 2026). Görev pilotun sonucuna bakılarak seçildiği için aynı koşuları yeniden saymak o kolun sonucunu yanlı yapar. Pilot yalnızca ilk kolu koşar, hakem ve Jev kapalıdır. Görevin sonucu üç bantta söylenir: %100 Tavan (görev kolay olabilir), %0 Taban (görev aşırı zor veya test hatalı olabilir), arası Orta bant (kıyas için uygun).
 
 Tekrar denenen koşunun ilk kaydı silinmez. Paydadan çıkan koşular kol kol gösterilir, çünkü bir kolda fazlaysa kıyas yanıltıcı olur.
 

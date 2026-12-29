@@ -1,4 +1,4 @@
-"""Studio'dan ayrı bir süreçte yürüyen işler: deney, altın çözüm ve ortam kurulumu.
+"""Studio'dan ayrı bir süreçte yürüyen işler: deney, V0 pilotu, altın çözüm ve ortam kurulumu.
 
 Durdurma, terminaldeki Ctrl+C ile aynı yoldan geçer.
 
@@ -19,8 +19,9 @@ from pathlib import Path
 
 from blindlab.core import environment, golden
 from blindlab.core.engine import run_experiment
-from blindlab.core.experiment import load_experiment
+from blindlab.core.experiment import Experiment, load_experiment
 from blindlab.core.patience import wait_for_quota
+from blindlab.core.pilot import pilot_of
 from blindlab.core.results import load_results
 from blindlab.errors import EvalError, Halted, QuotaReached
 from blindlab.report import page
@@ -30,20 +31,19 @@ DONE, STOPPED, FAILED = "done", "stopped", "failed"
 
 
 def run(events: Connection, root: Path, auto_wait: bool) -> None:
-    def wait_and_tell(stop: QuotaReached) -> None:
-        wait_for_quota(stop, lambda pause: events.send(("pause", pause)))
-        events.send(("pause", None))
-
     def job() -> None:
         experiment = load_experiment(root)
         prices = load_prices(root)  # bozuk liste koşulardan önce söylensin
-        run_experiment(
-            experiment,
-            lambda progress: events.send(("progress", progress)),
-            lambda step: events.send(("step", step)),
-            wait_and_tell if auto_wait else None,
-        )
+        _follow(events, experiment, auto_wait)
         page.save(experiment.results, root.name, load_results(experiment.results), prices)
+
+    _work(events, job)
+
+
+def pilot(events: Connection, root: Path, auto_wait: bool, repeats: int) -> None:
+    def job() -> None:
+        load_prices(root)
+        _follow(events, pilot_of(load_experiment(root), repeats), auto_wait)
 
     _work(events, job)
 
@@ -54,6 +54,19 @@ def validate(events: Connection, root: Path, task: str) -> None:
 
 def install(events: Connection) -> None:
     _work(events, environment.prepare)
+
+
+def _follow(events: Connection, experiment: Experiment, auto_wait: bool) -> None:
+    def wait_and_tell(stop: QuotaReached) -> None:
+        wait_for_quota(stop, lambda pause: events.send(("pause", pause)))
+        events.send(("pause", None))
+
+    run_experiment(
+        experiment,
+        lambda progress: events.send(("progress", progress)),
+        lambda step: events.send(("step", step)),
+        wait_and_tell if auto_wait else None,
+    )
 
 
 def _work(events: Connection, job: Callable[[], None]) -> None:

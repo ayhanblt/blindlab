@@ -15,6 +15,7 @@ Motor Python 3.12+ ve `uv`, çalışırken ek paket kullanmaz. İzolasyon Docker
 | Ajan tanımları | Her CLI ajanı için komut, giriş ve çıktı biçimi. Yerleşik dört ajan `builtin/` içinde, hazır imajı `images/agents` | `src/blindlab/agents` |
 | Testçi | Teslimin kopyasını ayrı ve ağa kapalı kaplarda gizli testlerle sınar | `src/blindlab/runner/tester.py`, kararı `core/testing.py` yazar |
 | Altın çözüm | Gizli testleri ajan çalışmadan doğru çözümde ve başlangıç halinde dener | `core/golden.py`, ekranın verisi `studio/calibration.py` |
+| V0 pilotu | Asıl deneyden önce yalnızca ilk kolu koşar, görevin zorluğunu gösterir | `core/pilot.py`, sayıları ve bandı `report/pilot.py`, ekranın verisi `studio/calibration.py` |
 | Hakem | Kör A/B kıyası, varsayılan olarak açık | `core/judging.py`, göreceği dosyaları `runner/materials.py` hazırlar, sayıları `report/verdicts.py` hesaplar |
 | Jev | İsteğe bağlı eklenti. Her teslime görevin evet/hayır sorularını sorar | `core/checklist.py` ayar ve sorular, `core/jev.py` denetim, `runner/decisions.py` servis çağrısı, `report/jev.py` sayılar |
 | İnsan hakemi | İsteğe bağlı eklenti. Studio'da çıktı odaklı kör A/B | `core/reviews.py` çiftler ve kararlar, `core/exhibits.py` gösterilecek çıktılar, `studio/review.py` ekranın verisi, `report/human.py` sayılar |
@@ -42,6 +43,14 @@ Kota harcamayan örneği `examples/merhaba`, gerçek ajanlı örneği `examples/
 - `agents/<ajan>.toml`: ajan tanımı. Yerleşik ajan için gerekmez, aynı adla yazılırsa yerleşiğin yerine geçer
 - `results/`: motorun yazdığı kayıtlar
 - `results/report.html`: paylaşılabilen rapor. `run` ve `report` her seferinde yeniden yazar
+
+## V0 pilotu
+
+Studio'da "Çalıştır ve İzle" ekranındaki Kalibrasyon kartı. Aynı motorla yalnızca ilk kolu, 1 veya 2 tekrarla koşar, hakem ve Jev kapalıdır. Başlamadan kaç koşu yapılacağını söyler ve onay ister. Kota beklemesi, Durdur ve kaldığı yerden devam burada da çalışır.
+
+- Kayıtlar `results/_pilot/` içindedir, düzeni `results/` ile aynıdır. Asıl deney, rapor ve `retest` bu klasörü okumaz, pilot da asıl koşuları kullanmaz.
+- Bant yalnızca görevin planlanan bütün koşuları geçerliyse yazılır: hepsi geçtiyse Tavan, hiçbiri geçmediyse Taban, arası Orta bant.
+- Studio aynı deneyin pilotunu ve asıl koşularını aynı anda çalıştırmaz.
 
 ## Kota beklemesi
 

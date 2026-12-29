@@ -1,4 +1,4 @@
-"""Studio'nun başlattığı deneyler, altın çözüm denetimleri ve ortam kurulumu."""
+"""Studio'nun başlattığı deneyler, pilotlar, altın çözüm denetimleri ve ortam kurulumu."""
 
 from __future__ import annotations
 
@@ -17,15 +17,19 @@ from blindlab.studio.background import RUNNING, WAITING, Background
 
 
 class Session(Background):
-    """Bir deneyin çalıştırılması."""
+    """Bir deneyin veya V0 pilotunun çalıştırılması."""
 
-    def __init__(self, root: Path, auto_wait: bool) -> None:
+    def __init__(self, root: Path, auto_wait: bool, pilot_repeats: int | None = None) -> None:
         self.auto_wait = auto_wait
+        self.pilot_repeats = pilot_repeats  # pilot değilse None
         self.pause: Pause | None = None  # kota bekleniyorsa ne zamana kadar
         self.step: Step | None = None
         self.judged: tuple[int, int] | None = None  # biten kıyas, toplam kıyas
         self.audited: tuple[int, int] | None = None  # biten Jev denetimi, toplamı
-        super().__init__(worker.run, root, auto_wait)
+        if pilot_repeats is None:
+            super().__init__(worker.run, root, auto_wait)
+        else:
+            super().__init__(worker.pilot, root, auto_wait, pilot_repeats)
 
     @property
     def planned(self) -> bool:
@@ -57,11 +61,12 @@ class Check(Background):
 
 
 class Sessions:
-    """Her deneyin son çalıştırması, görevlerinin son denetimi ve son ortam kurulumu."""
+    """Her deneyin son çalıştırması, son pilotu, görevlerinin son denetimi ve son ortam kurulumu."""
 
     def __init__(self) -> None:
         self.installation: Background | None = None
         self._found: dict[Path, Session] = {}
+        self._pilots: dict[Path, Session] = {}
         self._checks: dict[tuple[Path, str], Check] = {}
         self._lock = threading.Lock()
 
@@ -70,13 +75,31 @@ class Sessions:
 
     def start(self, root: Path, auto_wait: bool = False) -> None:
         with self._lock:
-            if (session := self.get(root)) and session.active:
-                raise EvalError("Bu deney zaten çalışıyor")
+            self._require_idle(root)
             self._found[root] = Session(root, auto_wait)
 
     def stop(self, root: Path) -> None:
         if session := self.get(root):
             session.stop()
+
+    def pilot(self, root: Path) -> Session | None:
+        return self._pilots.get(root)
+
+    def start_pilot(self, root: Path, auto_wait: bool, repeats: int) -> None:
+        with self._lock:
+            self._require_idle(root)
+            self._pilots[root] = Session(root, auto_wait, repeats)
+
+    def stop_pilot(self, root: Path) -> None:
+        if session := self.pilot(root):
+            session.stop()
+
+    def _require_idle(self, root: Path) -> None:
+        """Deneyin koşuları sırayla yürür, pilot ile asıl deney de aynı anda çalışmaz."""
+        if (session := self.get(root)) and session.active:
+            raise EvalError("Bu deney zaten çalışıyor")
+        if (pilot := self.pilot(root)) and pilot.active:
+            raise EvalError("Bu deneyin pilotu çalışıyor. Bitmesini bekle veya durdur.")
 
     def check(self, root: Path, task: str) -> Check | None:
         return self._checks.get((root, task))
@@ -99,7 +122,8 @@ class Sessions:
 
     def close(self) -> int:
         """Açık işleri durdurup bitmelerini bekler. Durdurulan deney sayısını verir."""
-        active = [session for session in self._found.values() if session.active]
+        sessions = [*self._found.values(), *self._pilots.values()]
+        active = [session for session in sessions if session.active]
         jobs = [*active, *self._checks.values()]
         jobs += [self.installation] if self.installation else []
         for job in jobs:
