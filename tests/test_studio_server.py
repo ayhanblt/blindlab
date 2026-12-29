@@ -1,5 +1,6 @@
 """Studio sunucusu: yalnızca bu bilgisayara ve kendi sayfasına yanıt verir."""
 
+import base64
 import json
 
 import pytest
@@ -94,6 +95,63 @@ def test_new_experiment_is_edited_checked_and_saved(client):
     assert saved[1]["form"]["repeats"] == 3 and saved[1]["tasks"][0]["prompt"] == "yeni"
     stale = client.post(f"experiments/{key}/draft", version=draft["version"], form=form, prompts={})
     assert stale[0] == 400 and "kaydedilmedi" in stale[1]["error"]
+
+
+def test_experiment_is_built_from_nothing_in_the_browser(client):
+    key = client.post("experiments/blank", name="bos")[1]["id"]
+    one, root = f"experiments/{key}", client.studio.library.folder / "bos"
+    assert client.get(f"{one}/run")[0] == 400  # yarım deney çalıştırılamaz, nedeni söylenir
+    draft = client.get(f"{one}/draft")[1]
+    added = client.post(f"{one}/tasks", version=draft["version"], id="g1", prompt="topla")[1]
+    content = base64.b64encode(b"1\n2\n").decode()
+    files = client.post(f"{one}/start/add", task="g1", name="veri/a.txt", content=content)
+    assert files == (200, {"start": [{"name": "veri/a.txt", "size": 4}]})
+
+    form = draft["form"]
+    form["arms"][0] |= {"agent": "codex", "model": "m"}
+    form["jev"]["enabled"] = True
+    edit = {
+        "checklist": [{"origin": None, "id": "madde-1", "question": "Doğru mu?"}],
+        "tests": {"items": [{"id": "test-1", "command": "true"}], "replace": False},
+    }
+    asked = {"form": form, "prompts": {"g1": "hepsini topla"}, "tasks": {"g1": edit}}
+    checked = client.post(f"{one}/draft/check", **asked)[1]
+    assert checked["problem"] is None and not (root / "tasks/g1/tests").exists()
+    status, saved = client.post(f"{one}/draft", version=added["version"], **asked)
+    task = saved["tasks"][0]
+    assert status == 200 and saved["problem"] is None and task["prompt"] == "hepsini topla"
+    assert task["tests"]["items"] == edit["tests"]["items"] and len(task["checklist"]) == 1
+    assert len(client.get(f"{one}/run")[1]["runs"]) == 1
+
+    assert client.post(f"{one}/start/delete", task="g1", name="veri/a.txt")[1] == {"start": []}
+    assert not (root / "tasks/g1/start").exists()
+
+
+@pytest.mark.parametrize(
+    ("action", "body"),
+    [
+        ("start/add", {"task": "selam", "name": "../../x", "content": ""}),
+        ("start/add", {"task": "../..", "name": "x", "content": ""}),
+        ("start/add", {"task": "selam", "name": "x", "content": "base64 değil"}),
+        ("start/add", {"task": "selam", "name": "x"}),
+        ("start/delete", {"task": "selam", "name": "../prompt.md"}),
+        ("tasks", {"version": "", "id": "../x", "prompt": "x"}),
+    ],
+)
+def test_new_write_addresses_refuse_bad_and_foreign_requests(client, capsys, action, body):
+    key = client.post("experiments/create", template="merhaba", name="ilk")[1]["id"]
+    folder = client.studio.library.folder
+    before = sorted(folder.parent.rglob("*"))
+    path = f"experiments/{key}/{action}"
+    assert client.post(path, **body)[0] == 400
+    valid = {"task": "selam", "name": "isim.txt", "content": "", "version": "", "id": "g2"}
+    for headers in (
+        {"Content_Type": JSON, "Origin": "https://kotu.example"},
+        {"Content_Type": JSON, "Host": "kotu.example"},
+        {"Content_Type": "text/plain"},
+    ):
+        assert client.raw("POST", f"/api/{path}", json.dumps(valid), **headers)[0] == 403
+    assert sorted(folder.parent.rglob("*")) == before
 
 
 def test_warnings_are_known_before_anything_runs(client):

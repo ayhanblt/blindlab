@@ -1,4 +1,4 @@
-// Deney seçme: bulunan deneyler, hazır örnekten başlama, başka klasör açma.
+// Deney seçme: bulunan deneyler, boş veya hazır örnekle başlama, başka klasör açma.
 import { get, post } from "./api.js";
 import { environmentCard } from "./environment.js";
 import { h, heading, notice, show } from "./dom.js";
@@ -7,11 +7,11 @@ export async function libraryScreen({ page, signal }) {
   const { experiments, templates, folder } = await get("experiments");
   show(
     page,
-    heading("Deneyler", h("p", {}, "Var olan bir deneyi aç veya hazır örneğin kopyasıyla başla.")),
+    heading("Deneyler", h("p", {}, "Var olan bir deneyi aç, boş bir deney kur veya hazır örneğin kopyasıyla başla.")),
     environmentCard(signal),
     h("div", { class: "split" },
       h("section", {}, experiments.length ? h("ul", { class: "rows" }, experiments.map(row)) : empty()),
-      h("aside", {}, fromTemplate(templates, folder), otherFolder())),
+      h("aside", {}, blank(folder), fromTemplate(templates, folder), otherFolder())),
   );
 }
 
@@ -26,6 +26,13 @@ function row({ id, name, about, path, scale, online, problem }) {
 }
 
 const empty = () => h("p", { class: "blank" }, "Burada henüz deney yok. Hazır örnekle başlayabilirsin.");
+
+function blank(folder) {
+  const name = h("input", { id: "blank-name", required: true, placeholder: "ilk-deneyim" });
+  return panel("Boş deney kur", "Kur", "", () => post("experiments/blank", { name: name.value }),
+    h("p", { class: "hint" }, "Görevleri ve kolları formda kendin eklersin. Kurulacağı klasör: ", h("code", {}, folder)),
+    labelled("Yeni deneyin adı", name));
+}
 
 function fromTemplate(templates, folder) {
   if (!templates.length) return null;

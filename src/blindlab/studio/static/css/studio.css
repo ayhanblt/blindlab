@@ -76,6 +76,17 @@ input[type="number"] { font-family: var(--mono); font-variant-numeric: tabular-n
 input[readonly] { background: var(--band); }
 ::placeholder { color: var(--soft); opacity: 1; }
 .variable { display: grid; grid-template-columns: 1fr 1fr auto; gap: 0.5rem; margin-bottom: 0.5rem; }
+.variable.test { grid-template-columns: minmax(7rem, 1fr) minmax(0, 2.5fr) auto; }
+.variable.item { grid-template-columns: minmax(0, 1fr) auto; }
+.variable .command { font-family: var(--mono); font-size: 0.8125rem; }
+.form .card > details { margin-top: 0.75rem; }
+.form .card > details > * + * { margin-top: 0.75rem; }
+.form details > div > .hint { margin-bottom: 0.75rem; }
+.files { max-height: 16rem; padding: 0; overflow-y: auto; list-style: none; }
+.files li { display: flex; align-items: baseline; gap: 0.75rem; max-width: none; margin: 0; padding: 0.375rem 0; border-bottom: 1px solid var(--line); }
+.files .size { margin-left: auto; color: var(--soft); font-size: 0.8125rem; white-space: nowrap; }
+.examples { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1rem; }
+.new-task { margin-top: 1rem; }
 fieldset .remove { margin-top: 1rem; color: var(--bad); }
 fieldset details { margin-top: 0.25rem; }
 fieldset details > .field:first-of-type { margin-top: 1rem; }

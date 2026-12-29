@@ -6,9 +6,10 @@ import hashlib
 import os
 import re
 import shutil
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
+from blindlab.core.environment import AGENTS_IMAGE
 from blindlab.core.experiment import DEFINITION, Experiment, load_experiment
 from blindlab.errors import EvalError
 
@@ -16,6 +17,12 @@ HOME = "~/blindlab-deneyler"
 FORMER_HOME = "~/evalcore-deneyler"  # önceki adla kurulan deneyler burada, listelenmeye devam eder
 _EXAMPLES = Path(__file__).parents[3] / "examples"
 _DEPTH = 2
+# Ajanı ve görevi formda kullanıcı seçer.
+_BLANK = f'''image = "{AGENTS_IMAGE}"
+
+[[arms]]
+id = "kol-1"
+'''
 _NAME = re.compile(r"[^\W_][\w .-]{0,79}")
 
 
@@ -47,20 +54,34 @@ class Library:
         return self._remember(root.resolve())
 
     def create(self, template: str, name: str) -> str:
-        """Örneği kayıtları olmadan kopyalar. Kopyalama yarıda kalırsa deney oluşmaz."""
+        """Örneği kayıtları olmadan kopyalar."""
         source = next((root for root in _find(_EXAMPLES, 1) if root.name == template), None)
         if source is None:
             raise EvalError(f"Örnek bulunamadı: {template}")
+        ignore = shutil.ignore_patterns("results", ".DS_Store")
+        return self._place(name, lambda folder: shutil.copytree(source, folder, ignore=ignore))
+
+    def create_blank(self, name: str) -> str:
+        """Görevi ve ajanı henüz seçilmemiş deney."""
+
+        def fill(folder: Path) -> None:
+            folder.mkdir()
+            (folder / DEFINITION).write_text(_BLANK, encoding="utf-8")
+
+        return self._place(name, fill)
+
+    def _place(self, name: str, fill: Callable[[Path], object]) -> str:
+        """Var olan klasöre dokunmaz. Yarıda kalırsa deney oluşmaz."""
         name = name.strip()
         if not _NAME.fullmatch(name):
             raise EvalError("Deney adı harf veya rakamla başlamalı, içinde / olmamalı")
         target = self.folder / name
-        if target.exists():
+        if os.path.lexists(target):
             raise EvalError(f"Bu adda bir klasör zaten var: {target}")
         self.folder.mkdir(parents=True, exist_ok=True)
         partial = self.folder / f".{name}.partial"
         shutil.rmtree(partial, ignore_errors=True)
-        shutil.copytree(source, partial, ignore=shutil.ignore_patterns("results", ".DS_Store"))
+        fill(partial)
         partial.rename(target)
         return self._remember(target)
 

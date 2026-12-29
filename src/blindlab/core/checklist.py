@@ -81,10 +81,19 @@ def _safe(endpoint: str) -> bool:
 def load_checklist(folder: Path, where: str) -> tuple[Item, ...]:
     """Dosya yoksa bu görevde Jev çalışmaz."""
     try:
-        data = tomllib.loads((folder / CHECKLIST).read_text(encoding="utf-8"))
+        text = (folder / CHECKLIST).read_text(encoding="utf-8")
     except FileNotFoundError:
         return ()
-    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
+    except UnicodeDecodeError as exc:
+        raise EvalError(f"{where}: {CHECKLIST} okunamadı: {exc}") from None
+    return read_checklist(text, where)
+
+
+def read_checklist(text: str, where: str) -> tuple[Item, ...]:
+    """`text`, dosyaya henüz yazılmamış da olabilir."""
+    try:
+        data = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as exc:
         raise EvalError(f"{where}: {CHECKLIST} okunamadı: {exc}") from None
     where = f"{where}, {CHECKLIST}"
     known(data, {"items"}, where)

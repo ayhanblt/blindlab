@@ -1,9 +1,10 @@
-"""Deney klasörleri: örnekten kurma, açma ve adla dışarı çıkamama."""
+"""Deney klasörleri: boş ve örnekten kurma, açma ve adla dışarı çıkamama."""
 
 import pytest
 
 from blindlab.core.experiment import load_experiment
 from blindlab.errors import EvalError
+from blindlab.studio.drafts import add_task, check_draft, read_draft, save_draft
 from blindlab.studio.library import Library
 
 
@@ -21,18 +22,45 @@ def test_example_becomes_a_working_experiment_without_old_results(library):
     assert [found["name"] for found in library.experiments()] == ["ilk deney"]
 
 
-def test_existing_folder_is_never_overwritten(library):
+def test_blank_experiment_opens_in_the_form_and_says_what_is_missing(library):
+    root = library.root(library.create_blank(" bos deney "))
+    assert root == library.folder / "bos deney"
+    assert [path.name for path in root.iterdir()] == ["experiment.toml"]
+    draft = read_draft(root)
+    assert "ajan seçilmemiş" in draft["problem"] and draft["tasks"] == []
+    draft["form"]["arms"][0]["agent"] = "codex"
+    draft["form"]["arms"][0]["model"] = "m"
+    with pytest.raises(EvalError, match="görev yok"):
+        check_draft(root, draft["form"], {})
+    added = add_task(root, draft["version"], "ilk", "yap")
+    save_draft(root, added["version"], draft["form"], {})
+    assert [arm.agent.name for arm in load_experiment(root).arms] == ["codex"]
+
+
+def test_existing_folder_is_never_overwritten(library, tmp_path):
     root = library.root(library.create("merhaba", "bir"))
     (root / "not.txt").write_text("benim")
-    with pytest.raises(EvalError, match="zaten var"):
-        library.create("merhaba", "bir")
+    (library.folder / "bos-klasor").mkdir()
+    (library.folder / "kirik").symlink_to(tmp_path / "yok")
+    before = sorted(library.folder.rglob("*"))
+    for name in ("bir", "bos-klasor", "kirik"):
+        with pytest.raises(EvalError, match="zaten var"):
+            library.create("merhaba", name)
+        with pytest.raises(EvalError, match="zaten var"):
+            library.create_blank(name)
     assert (root / "not.txt").read_text() == "benim"
+    assert sorted(library.folder.rglob("*")) == before
 
 
-@pytest.mark.parametrize("name", ["", "../disari", "a/b", ".gizli", "a\nb", "x" * 81])
+@pytest.mark.parametrize(
+    "name", ["", "..", "../disari", "/tmp/kacak", "a/b", ".gizli", "a\nb", "x" * 81]
+)
 def test_name_cannot_leave_the_folder(library, name):
     with pytest.raises(EvalError, match="Deney adı"):
         library.create("merhaba", name)
+    with pytest.raises(EvalError, match="Deney adı"):
+        library.create_blank(name)
+    assert not library.folder.exists()
     with pytest.raises(EvalError, match="Örnek bulunamadı"):
         library.create(name or "..", "iyi-ad")
 

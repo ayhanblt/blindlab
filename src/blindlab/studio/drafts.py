@@ -1,4 +1,4 @@
-"""Deney Kur ekranının formu. experiment.toml ve prompt.md dosyalarını okur, denetler ve yazar."""
+"""Deney Kur ekranının formu. experiment.toml dosyasını ve görevleri okur, denetler ve yazar."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from pathlib import Path
 
 from blindlab.agents.definition import available_agents
 from blindlab.core.access import is_secret_name
-from blindlab.core.checklist import DEFAULT_JEV, JEV_SERVICES, load_checklist
+from blindlab.core.checklist import CHECKLIST, DEFAULT_JEV, JEV_SERVICES
 from blindlab.core.experiment import (
     DEFAULT_REPEATS,
     DEFAULT_TIMEOUT_SECONDS,
@@ -18,9 +18,12 @@ from blindlab.core.experiment import (
     read_definition,
     with_default_judge,
 )
+from blindlab.core.hidden_tests import TESTS, TESTS_FILE
 from blindlab.core.storage import replace_text
+from blindlab.core.task_files import MAX_FILE_BYTES, PROMPT, create_task
 from blindlab.errors import EvalError
 from blindlab.report.prices import load_prices
+from blindlab.studio.task_drafts import find_changes, read_task, read_tasks
 from blindlab.studio.toml_edit import revise
 
 _ARM_TEXTS = ("model", "files", "prompt_before", "prompt_after")
@@ -29,7 +32,8 @@ _ARM_TEXTS = ("model", "files", "prompt_before", "prompt_after")
 def read_draft(root: Path) -> dict:
     """Formun açılış hali. Dosyada hata varsa nedeni `problem` içindedir."""
     draft = {"path": str(root), "form": None, "problem": None}
-    draft |= {"version": _version(root), "tasks": _tasks(root)}
+    draft |= {"version": _version(root), "tasks": read_tasks(root)}
+    draft["max_file_bytes"] = MAX_FILE_BYTES
     draft["jev_services"] = [{"name": name, **jev} for name, jev in JEV_SERVICES.items()]
     draft["agents"] = [
         {"name": agent.name, "needs_model": agent.needs_model}
@@ -45,9 +49,15 @@ def read_draft(root: Path) -> dict:
     return draft
 
 
-def check_draft(root: Path, form: dict, prompts: dict[str, str]) -> Experiment:
-    """Kaydedilse geçerli olur muydu? Dosyaya dokunmaz."""
-    experiment = build_experiment(root, _compose(read_definition(root)[1], form)[0])
+def check_draft(
+    root: Path, form: dict, prompts: dict[str, str], tasks: dict[str, dict] | None = None
+) -> Experiment:
+    """Kaydedilse geçerli olur muydu? Dosyaya dokunmaz.
+
+    `tasks`, görevlerin formdaki Jev maddeleri ve gizli testleridir, biçimi `task_drafts.py` içinde.
+    """
+    unsaved = find_changes(root, tasks or {}).texts
+    experiment = build_experiment(root, _compose(read_definition(root)[1], form)[0], unsaved)
     for task, prompt in prompts.items():
         if task not in {known.id for known in experiment.tasks}:
             raise EvalError(f"Bu deneyde '{task}' görevi yok")
@@ -56,22 +66,44 @@ def check_draft(root: Path, form: dict, prompts: dict[str, str]) -> Experiment:
     return experiment
 
 
-def save_draft(root: Path, version: str, form: dict, prompts: dict[str, str]) -> None:
+def save_draft(
+    root: Path,
+    version: str,
+    form: dict,
+    prompts: dict[str, str],
+    tasks: dict[str, dict] | None = None,
+) -> None:
     """`version`, formun açıldığı haldir. Dosya bu arada değiştiyse üstüne yazılmaz."""
-    if version != _version(root):
-        raise EvalError(
-            "Deney dosyaları bu sayfa açıldıktan sonra değişmiş. Hiçbir şey kaydedilmedi."
-            " Sayfayı yenileyip değişikliğini yeniden yap."
-        )
-    check_draft(root, form, prompts)
+    _require_same(root, version)
+    check_draft(root, form, prompts, tasks)
+    changes = find_changes(root, tasks or {})
     text, data = read_definition(root)
     revised = revise(text, *_compose(data, form))
     for task, prompt in prompts.items():
         path = _prompt(root, task)
         if _plain(path.read_text(encoding="utf-8")) != _plain(prompt):
             replace_text(path, prompt)
+    # Sıra önemli, kayıt yarıda kalırsa deney bozulmasın: Jev açılırken listesi önce yazılır,
+    # kapanırken en son silinir.
+    changes.write()
     if revised != text:
         replace_text(root / DEFINITION, revised)
+    changes.remove()
+
+
+def add_task(root: Path, version: str, task: str, prompt: str) -> dict:
+    """Yeni görevi hemen kurar. Formun kaydedilmemiş kısmı yeni `version` ile sürer."""
+    _require_same(root, version)
+    create_task(root, task, prompt)
+    return {"version": _version(root), "task": read_task(root / "tasks" / task)}
+
+
+def _require_same(root: Path, version: str) -> None:
+    if version != _version(root):
+        raise EvalError(
+            "Deney dosyaları bu sayfa açıldıktan sonra değişmiş. Hiçbir şey kaydedilmedi."
+            " Sayfayı yenileyip değişikliğini yeniden yap."
+        )
 
 
 def _form(data: dict) -> dict:
@@ -190,39 +222,18 @@ def _put(data: dict, key: str, value: object, default: object) -> None:
         data[key] = value
 
 
-def _tasks(root: Path) -> list[dict]:
-    base = root / "tasks"
-    folders = sorted(path for path in base.iterdir() if path.is_dir()) if base.is_dir() else []
-    return [
-        {
-            "id": folder.name,
-            "prompt": _prompt(root, folder.name).read_text(encoding="utf-8"),
-            "start": (folder / "start").is_dir(),
-            "tests": (folder / "tests").is_dir(),
-            "checklist": _checklist(folder),
-        }
-        for folder in folders
-        if _prompt(root, folder.name).is_file()
-    ]
-
-
-def _checklist(folder: Path) -> list[str]:
-    """Jev'in soruları. Dosya bozuksa hatayı deneyin denetimi zaten söyler."""
-    try:
-        return [item.question for item in load_checklist(folder, folder.name)]
-    except EvalError:
-        return []
-
-
 def _prompt(root: Path, task: str) -> Path:
-    return root / "tasks" / task / "prompt.md"
+    return root / "tasks" / task / PROMPT
 
 
 def _version(root: Path) -> str:
     digest = hashlib.sha256()
-    for path in [root / DEFINITION, *sorted((root / "tasks").glob("*/prompt.md"))]:
+    names = (PROMPT, CHECKLIST, f"{TESTS}/{TESTS_FILE}")
+    found = [path for name in names for path in sorted((root / "tasks").glob(f"*/{name}"))]
+    for path in [root / DEFINITION, *found]:
         content = path.read_bytes() if path.is_file() else b""
-        digest.update(f"{path.name}:{path.parent.name}:{len(content)}:".encode() + content)
+        place = path.relative_to(root).as_posix()
+        digest.update(f"{place}:{len(content)}:".encode() + content)
     return digest.hexdigest()
 
 

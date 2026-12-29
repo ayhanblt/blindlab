@@ -16,6 +16,9 @@ from blindlab.errors import EvalError
 from blindlab.runner.files import Bundle, Manifest
 from blindlab.runner.tester import Check, Evidence
 
+TESTS = "tests"
+TESTS_FILE = "tests.toml"
+
 
 @dataclass(frozen=True)
 class HiddenTests:
@@ -37,12 +40,20 @@ class HiddenTests:
 
 
 def load_tests(folder: Path, where: str) -> HiddenTests:
-    path = folder / "tests.toml"
     try:
-        data = tomllib.loads(path.read_text(encoding="utf-8"))
+        text = (folder / TESTS_FILE).read_text(encoding="utf-8")
     except FileNotFoundError:
         raise EvalError(f"{where}: tests klasöründe tests.toml yok") from None
-    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
+    except UnicodeDecodeError as exc:
+        raise EvalError(f"{where}: tests.toml okunamadı: {exc}") from None
+    return read_tests(folder, text, where)
+
+
+def read_tests(folder: Path, text: str, where: str) -> HiddenTests:
+    """`text`, dosyaya henüz yazılmamış da olabilir."""
+    try:
+        data = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as exc:
         raise EvalError(f"{where}: tests.toml okunamadı: {exc}") from None
     known(data, {"tests", "rules", "evidence"}, f"{where}, tests.toml")
     checks = tuple(

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import re
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
@@ -9,7 +10,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from blindlab import __version__
-from blindlab.core import environment
+from blindlab.core import environment, task_files
 from blindlab.errors import EvalError
 from blindlab.report.marks import MARKS
 from blindlab.studio import drafts, monitor, review
@@ -94,14 +95,21 @@ def create_experiment(request: Request) -> dict:
     return {"id": library.create(request.body["template"], request.body["name"])}
 
 
+def create_blank(request: Request) -> dict:
+    return {"id": request.studio.library.create_blank(request.body["name"])}
+
+
 def draft(request: Request) -> dict:
     return drafts.read_draft(request.root) | {"name": request.root.name}
 
 
 def check(request: Request) -> dict:
     """Kaydedilmemiş formun hatası ve uyarıları."""
+    body = request.body
     try:
-        experiment = drafts.check_draft(request.root, request.body["form"], request.body["prompts"])
+        experiment = drafts.check_draft(
+            request.root, body["form"], body["prompts"], body.get("tasks")
+        )
     except EvalError as exc:
         return {"problem": str(exc), "plan": [], "warnings": []}
     return {"problem": None} | monitor.preflight(experiment)
@@ -109,8 +117,33 @@ def check(request: Request) -> dict:
 
 def save(request: Request) -> dict:
     body = request.body
-    drafts.save_draft(request.root, body["version"], body["form"], body["prompts"])
+    drafts.save_draft(
+        request.root, body["version"], body["form"], body["prompts"], body.get("tasks")
+    )
     return draft(request)
+
+
+def add_task(request: Request) -> dict:
+    body = request.body
+    return drafts.add_task(request.root, body["version"], body["id"], body["prompt"])
+
+
+def add_start_file(request: Request) -> dict:
+    body = request.body
+    content = base64.b64decode(body["content"], validate=True)
+    task_files.add_start(request.root, body["task"], body["name"], content)
+    return _start_files(request)
+
+
+def delete_start_file(request: Request) -> dict:
+    body = request.body
+    task_files.delete_start(request.root, body["task"], body["name"])
+    return _start_files(request)
+
+
+def _start_files(request: Request) -> dict:
+    folder = task_files.task_folder(request.root, request.body["task"])
+    return {"start": task_files.list_start(folder)}
 
 
 def status(request: Request) -> dict:
@@ -179,9 +212,13 @@ ROUTES: list[tuple[str, re.Pattern[str], Handler]] = [
         ("GET", "/api/experiments", experiments),
         ("POST", "/api/experiments/open", open_experiment),
         ("POST", "/api/experiments/create", create_experiment),
+        ("POST", "/api/experiments/blank", create_blank),
         ("GET", f"{_ONE}/draft", draft),
         ("POST", f"{_ONE}/draft/check", check),
         ("POST", f"{_ONE}/draft", save),
+        ("POST", f"{_ONE}/tasks", add_task),
+        ("POST", f"{_ONE}/start/add", add_start_file),
+        ("POST", f"{_ONE}/start/delete", delete_start_file),
         ("GET", f"{_ONE}/run", status),
         ("GET", f"{_ONE}/run/detail", run_detail),
         ("POST", f"{_ONE}/run/start", start),

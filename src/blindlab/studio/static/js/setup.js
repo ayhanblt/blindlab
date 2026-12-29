@@ -1,8 +1,10 @@
-// Deney Kur: istemler, kollar, tekrar, süre, hakem ve Jev. Yanında çalıştırmadan önce bilinecekler durur.
+// Deney Kur: görevler, kollar, tekrar, süre, hakem ve Jev. Yanında çalıştırmadan önce bilinecekler durur.
 import { armsSection } from "./arms.js";
+import { checklist, dropBlanks } from "./checklist.js";
 import { h, heading, notice, path, show } from "./dom.js";
 import { checkDraft, forgetDraft, isDirty, loadDraft, saveDraft } from "./drafts.js";
-import { areaField, checkField, choiceField, numberField, textField } from "./fields.js";
+import { checkField, choiceField, numberField, textField } from "./fields.js";
+import { tasksSection } from "./tasks.js";
 
 const CHECK_DELAY = 350; // yazarken her tuşta sunucuya sorulmasın
 
@@ -60,7 +62,7 @@ export async function setupScreen(screen) {
     h("div", { class: "split" },
       h("div", { class: "form" },
         general(draft.form, changed),
-        tasks(draft, changed),
+        tasksSection(key, draft, changed, () => !signal.aborted && setupScreen(screen)),
         armsSection(draft, changed),
         judge(draft, changed),
         jev(draft, changed)),
@@ -78,18 +80,6 @@ function general(form, changed) {
       numberField("Tekrar sayısı", form, "repeats", changed, { hint: "Her kol, her görevi bu kadar kez yapar." }),
       numberField("Süre sınırı (saniye)", form, "timeout_seconds", changed, { hint: "Bir koşu bu süreyi aşarsa başarısız sayılır." })),
     textField("Docker imajı", form, "image", changed, { hint: "Koşuların açılacağı kabın imajı. blindlab-agents indirilmez, Deneyler sayfasındaki Ortam kartından kurulur. Herkese açık bir imaj (ör. python:3.12-slim) bilgisayarda yoksa indirilir." }));
-}
-
-function tasks(draft, changed) {
-  return h("section", {}, h("h2", {}, "Görevler"),
-    draft.tasks.map(({ id, start, tests, checklist }) => h("div", { class: "card" },
-      areaField(`${id}: istem`, draft.prompts, id, changed, { rows: 5 }),
-      h("p", { class: "hint" },
-        start ? "Başlangıç dosyaları var. " : "Başlangıç dosyası yok. ",
-        tests ? "Gizli testler var." : "Gizli test yok, bu görevde başarı ölçülmez.",
-        checklist.length > 0 && ` Jev kontrol listesi: ${checklist.length} madde.`))),
-    h("p", { class: "hint" }, "Yeni görev, başlangıç dosyaları ve gizli testler deney klasöründe düzenlenir: ",
-      h("code", {}, "tasks/<görev>/start"), " ve ", h("code", {}, "tasks/<görev>/tests"), "."));
 }
 
 function judge(draft, changed) {
@@ -141,13 +131,16 @@ function jev(draft, changed) {
         textField("Jev modeli", chosen, "model", edited),
         textField("Anahtarı taşıyan ortam değişkeni", chosen, "key", edited, { hint: "Yalnızca adı. Anahtarın kendisini buraya yazma." })),
       textField("Servis adresi", chosen, "endpoint", edited, { hint: "Servisi yukarıdan seç veya aynı biçimi kullanan başka bir adres yaz." }),
-      draft.tasks.filter(({ checklist }) => checklist.length).map(({ id, checklist }) =>
-        [h("p", { class: "label" }, `${id}: sorulacak maddeler`), h("ul", {}, checklist.map((question) => h("li", {}, question)))]),
-      h("p", { class: "hint" }, "Maddeler deney klasöründe düzenlenir: ", h("code", {}, "tasks/<görev>/checklist.toml"), "."),
+      draft.tasks.map(({ id }) => checklist(id, draft.edits[id].checklist, changed)),
+      h("p", { class: "hint" }, "Her madde, cevabı \"evet\" olunca iyi sayılan bir sorudur. Ajan bunları görmez."),
     ]);
   }
   render();
   return h("section", {}, h("h2", {}, "Jev kontrol listesi"), h("div", { class: "card" },
-    checkField("Jev açık", chosen, "enabled", () => { render(); changed(); }, { hint: "Her teslime görevin evet/hayır sorularını sorar. İsteğe bağlıdır, sonucu ayrı gösterilir." }),
+    checkField("Jev açık", chosen, "enabled", () => {
+      if (!chosen.enabled) dropBlanks(draft);
+      render();
+      changed();
+    }, { hint: "Her teslime görevin evet/hayır sorularını sorar. İsteğe bağlıdır, sonucu ayrı gösterilir." }),
     details));
 }

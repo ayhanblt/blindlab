@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import tomllib
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from blindlab.agents.definition import DEFAULT_JUDGE, Agent, find_agent, read_env
-from blindlab.core.checklist import CHECKLIST, Item, Jev, load_checklist, read_jev
+from blindlab.core.checklist import CHECKLIST, Item, Jev, load_checklist, read_checklist, read_jev
 from blindlab.core.fields import identifier, known, unique
-from blindlab.core.hidden_tests import HiddenTests, load_tests
+from blindlab.core.hidden_tests import TESTS, TESTS_FILE, HiddenTests, load_tests, read_tests
 from blindlab.errors import EvalError
 
 DEFINITION = "experiment.toml"
@@ -18,6 +19,8 @@ DEFAULT_TIMEOUT_SECONDS = 900
 _EXPERIMENT_KEYS = {"image", "repeats", "timeout_seconds", "arms", "judge", "jev"}
 _ARM_KEYS = {"id", "agent", "model", "files", "prompt_before", "prompt_after", "env"}
 _JUDGE_KEYS = {"agent", "model", "image", "compare_failed"}
+# Kontrol listesi ve test dosyalarının henüz yazılmamış hali. Silinecekse None.
+Unsaved = Mapping[Path, str | None]
 
 
 @dataclass(frozen=True)
@@ -84,7 +87,7 @@ def read_definition(root: Path) -> tuple[str, dict]:
         raise EvalError(f"experiment.toml okunamadı: {exc}") from None
 
 
-def build_experiment(root: Path, data: dict) -> Experiment:
+def build_experiment(root: Path, data: dict, unsaved: Unsaved | None = None) -> Experiment:
     """`data`, dosyaya henüz yazılmamış bir tanım da olabilir."""
     known(data, _EXPERIMENT_KEYS, "experiment.toml")
 
@@ -96,7 +99,7 @@ def build_experiment(root: Path, data: dict) -> Experiment:
         raise EvalError("experiment.toml: en az bir [[arms]] gerekli")
     arms = tuple(_arm(raw, root) for raw in raw_arms)
     unique([arm.id for arm in arms], "kol")
-    tasks, jev = _tasks(root), read_jev(data.get("jev"))
+    tasks, jev = _tasks(root, unsaved or {}), read_jev(data.get("jev"))
     if jev and not any(task.checklist for task in tasks):
         raise EvalError(f"[jev] açık ama hiçbir görevde tasks/<görev>/{CHECKLIST} yok")
     return Experiment(
@@ -131,6 +134,8 @@ def _arm(raw: object, root: Path) -> Arm:
 
 
 def _agent(raw: dict, root: Path, where: str) -> tuple[Agent, str | None]:
+    if not raw.get("agent"):
+        raise EvalError(f"{where}: ajan seçilmemiş")
     agent = find_agent(root / "agents", identifier(raw.get("agent"), f"{where} ajanı"))
     model = _text(raw, "model", where) or None
     if agent.needs_model and not model:
@@ -165,7 +170,7 @@ def with_default_judge(raw: dict) -> dict:
     return {"model": model} | raw if raw["agent"] == name else raw
 
 
-def _tasks(root: Path) -> tuple[Task, ...]:
+def _tasks(root: Path, unsaved: Unsaved) -> tuple[Task, ...]:
     base = root / "tasks"
     folders = sorted(p for p in base.iterdir() if p.is_dir()) if base.is_dir() else []
     if not folders:
@@ -182,11 +187,27 @@ def _tasks(root: Path) -> tuple[Task, ...]:
         start = folder / "start"
         where = f"Görev '{task_id}'"
         start = _folder(root, f"tasks/{task_id}/start", where) if start.exists() else None
-        tests = folder / "tests"
-        tests = _folder(root, f"tasks/{task_id}/tests", where) if tests.exists() else None
-        tests = load_tests(tests, where) if tests else None
-        tasks.append(Task(task_id, prompt, start, tests, load_checklist(folder, where)))
+        tests = _tests(root, folder, where, unsaved)
+        checklist = _checklist(folder, where, unsaved)
+        tasks.append(Task(task_id, prompt, start, tests, checklist))
     return tuple(tasks)
+
+
+def _tests(root: Path, task: Path, where: str, unsaved: Unsaved) -> HiddenTests | None:
+    folder = task / TESTS
+    if (path := folder / TESTS_FILE) in unsaved:
+        text = unsaved[path]
+        return None if text is None else read_tests(folder, text, where)
+    if not folder.exists():
+        return None
+    return load_tests(_folder(root, f"tasks/{task.name}/{TESTS}", where), where)
+
+
+def _checklist(task: Path, where: str, unsaved: Unsaved) -> tuple[Item, ...]:
+    if (path := task / CHECKLIST) in unsaved:
+        text = unsaved[path]
+        return () if text is None else read_checklist(text, where)
+    return load_checklist(task, where)
 
 
 def _folder(root: Path, relative: str, where: str) -> Path:

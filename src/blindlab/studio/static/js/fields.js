@@ -3,6 +3,14 @@ import { h } from "./dom.js";
 
 let count = 0;
 
+// Listeye eklenen yeni parçanın kullanılmayan adı, ör. kol-3.
+export function freeId(items, prefix) {
+  const used = new Set(items.map(({ id }) => id));
+  let number = items.length + 1;
+  while (used.has(`${prefix}-${number}`)) number += 1;
+  return `${prefix}-${number}`;
+}
+
 function field(label, hint, input) {
   input.id = `field-${++count}`;
   if (hint) input.setAttribute("aria-describedby", `${input.id}-hint`);

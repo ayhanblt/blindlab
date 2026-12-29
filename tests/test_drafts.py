@@ -102,7 +102,7 @@ def test_jev_can_be_opened_and_closed_without_touching_the_rest(root):
     (root / "tasks/g1/checklist.toml").write_text('[[items]]\nid = "m"\nquestion = "Var mı?"\n')
     before, draft = _files(root), read_draft(root)
     assert draft["form"]["jev"]["enabled"] is False
-    assert draft["tasks"][0]["checklist"] == ["Var mı?"]
+    assert draft["tasks"][0]["checklist"] == [{"id": "m", "question": "Var mı?"}]
 
     draft["form"]["jev"] |= {"enabled": True, "key": "BENIM_ANAHTARIM"}
     _save(root, draft)

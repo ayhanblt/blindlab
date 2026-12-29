@@ -1,4 +1,4 @@
-"""experiment.toml dosyasını yorumlarını ve düzenini koruyarak istenen içeriğe getirir.
+"""Deney dosyalarını yorumlarını ve düzenini koruyarak istenen içeriğe getirir.
 
 Python'un kendi kütüphanesi TOML'u yalnızca okur. Burada yalnızca değişen satırlar yeniden yazılır,
 sonuç geri okunup istenen içerikle karşılaştırılır. Aynı değilse dosyaya dokunulmaz.
@@ -65,14 +65,35 @@ def revise(text: str, target: dict, origins: list[int | None]) -> str:
         groups += group
     for name in TABLES:
         rest = _table(name, top, rest, old.get(name), target.get(name))
-    revised = "".join(part.render() for part in [top, *groups, *rest])
+    return _render([top, *groups, *rest], target)
+
+
+def revise_list(text: str, name: str, wanted: list[dict], origins: list[int | None]) -> str:
+    """Yalnızca [[name]] bölümlerinden oluşan dosya. `origins`: bkz. `revise`."""
+    old = tomllib.loads(text).get(name, [])
+    if old == wanted:
+        return text
+    top, _, parts = _split(text if text.endswith("\n") or not text else f"{text}\n")
+    if len(parts) != len(old):
+        raise _unsupported()
+    groups = []
+    for origin, item in zip(origins, wanted, strict=True):
+        known = [_Section(f"\n[[{name}]]\n", name)] if origin is None else _copy([parts[origin]])
+        _amend(known[0], {} if origin is None else old[origin], item)
+        groups += known
+    return _render([top, *groups], {name: wanted}).lstrip("\n")
+
+
+def _render(sections: list[_Section], target: dict) -> str:
+    """Yazılacak metin. Geri okununca istenen içeriği vermiyorsa kullanılmaz."""
+    text = "".join(section.render() for section in sections)
     try:
-        same = tomllib.loads(revised) == target
+        same = tomllib.loads(text) == target
     except tomllib.TOMLDecodeError:
         same = False
     if not same:
         raise _unsupported()
-    return revised
+    return text
 
 
 def _table(
@@ -177,6 +198,8 @@ def _literal(value: object) -> str:
         return "true" if value else "false"
     if isinstance(value, int):
         return str(value)
+    if isinstance(value, list):
+        return "[" + ", ".join(map(_string, value)) + "]"
     if isinstance(value, dict):
         return "{ " + ", ".join(f"{k} = {_string(v)}" for k, v in value.items()) + " }"
     if "\n" in value:
@@ -213,6 +236,6 @@ def _without(data: dict, keys: set[str]) -> dict:
 
 def _unsupported() -> EvalError:
     return EvalError(
-        "experiment.toml buradan düzenlenemeyen bir biçimde yazılmış. Dosya değiştirilmedi,"
+        "Deney dosyası buradan düzenlenemeyen bir biçimde yazılmış. Dosya değiştirilmedi,"
         " bu değişikliği deney klasöründe elle yap."
     )
