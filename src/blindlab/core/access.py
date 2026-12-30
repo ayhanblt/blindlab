@@ -14,7 +14,7 @@ from blindlab.runner.masking import secrets_in_home
 
 # Ajanın girişi olmasa da adı şifre olduğunu söyleyen kol değerleri (ör. bir MCP anahtarı).
 _SECRET_NAME = re.compile(r"(KEY|TOKEN|SECRET|PASSWORD)(_|$)", re.I)
-_SECRET_LENGTH = 12
+SECRET_LENGTH = 12
 JUDGE = "_judge"  # hakemin kol kimlikleri arasındaki yeri. Kol kimliği alt çizgiyle başlayamaz
 _OTHER_JUDGE = (
     "\n  Bu giriş hakem için de gerekli. experiment.toml içindeki [judge] bölümünden başka bir"
@@ -62,7 +62,7 @@ def _access(agent: Agent, env: dict[str, str], home: bytes | None) -> Access | N
     named = tuple(
         value.encode()
         for name, value in env.items()
-        if is_secret_name(name) and len(value) >= _SECRET_LENGTH
+        if is_secret_name(name) and len(value) >= SECRET_LENGTH
     )
     if own := {name: env[name] for name in agent.credentials if env.get(name)}:
         return _with_keys(own, named)

@@ -31,7 +31,7 @@ def create_task(root: Path, task: str, prompt: str) -> None:
     identifier(task, "Görevin adı")
     if not prompt.strip():
         raise EvalError(f"Görev '{task}': istem boş")
-    base = _real_folder(root, "tasks")
+    base = real_folder(root, "tasks")
     base.mkdir(exist_ok=True)
     target = base / task
     if os.path.lexists(target):
@@ -49,7 +49,7 @@ def create_task(root: Path, task: str, prompt: str) -> None:
 
 def task_folder(root: Path, task: str) -> Path:
     """Var olan görevin klasörü."""
-    folder = _real_folder(root, "tasks", identifier(task, "Görevin adı"))
+    folder = real_folder(root, "tasks", identifier(task, "Görevin adı"))
     if not (folder / PROMPT).is_file():
         raise EvalError(f"Bu deneyde '{task}' görevi yok")
     return folder
@@ -106,24 +106,30 @@ def delete_file(root: Path, task: str, place: str, name: str) -> None:
         parent = parent.parent
 
 
+def is_git(part: str) -> bool:
+    """Git'in ayar klasörü mü? macOS büyük harfi ve görünmez karakteri aynı ad sayabilir."""
+    seen = "".join(char for char in part if unicodedata.category(char) != "Cf")
+    return unicodedata.normalize("NFKC", seen).casefold() == ".git"
+
+
 def solution_folder(root: Path, task: str) -> Path:
     """Altın çözümün klasörü. Çözüm eklenmediyse hata verir."""
     folder = task_folder(root, task)
     if not list_files(folder, SOLUTION):
         raise EvalError(f"Görev '{task}': önce altın çözümün dosyalarını ekle")
-    return _real_folder(folder, SOLUTION)
+    return real_folder(folder, SOLUTION)
 
 
 def _path(folder: Path, place: str, name: str) -> Path:
     if place not in PLACES:
         raise EvalError(f"Dosya eklenebilen bir klasör değil: {place!r}")
     parts = name.split("/")
-    if "\\" in name or not all(map(_plain_name, parts)):
+    if "\\" in name or not all(map(plain_name, parts)):
         raise EvalError(f"Dosya adı geçersiz, görevin {place} klasöründe kalmalı: {name!r}")
-    return _real_folder(folder, place, *parts[:-1]) / parts[-1]
+    return real_folder(folder, place, *parts[:-1]) / parts[-1]
 
 
-def _plain_name(part: str) -> bool:
+def plain_name(part: str) -> bool:
     if part in ("", ".", "..", ".DS_Store"):
         return False
     # Denetim karakteri ve yarım karakter dosya adında olamaz.
@@ -132,7 +138,7 @@ def _plain_name(part: str) -> bool:
     return len(part.encode()) <= _MAX_NAME_BYTES
 
 
-def _real_folder(base: Path, *parts: str) -> Path:
+def real_folder(base: Path, *parts: str) -> Path:
     """`base` altındaki yol. Üzerindeki hiçbir parça bağlantı olamaz."""
     path = base
     for part in parts:

@@ -20,7 +20,7 @@ DEFAULT_TIMEOUT_SECONDS = 900
 _EXPERIMENT_KEYS = {"image", "repeats", "timeout_seconds", "arms", "judge", "jev"}
 _ARM_KEYS = {"id", "agent", "model", "files", "prompt_before", "prompt_after", "env"}
 _JUDGE_KEYS = {"agent", "model", "image", "compare_failed"}
-# Kontrol listesi ve test dosyalarının henüz yazılmamış hali. Silinecekse None.
+# Görev klasörlerindeki dosyaların henüz yazılmamış hali. Silinecekse None.
 Unsaved = Mapping[Path, str | None]
 
 
@@ -174,25 +174,39 @@ def with_default_judge(raw: dict) -> dict:
 
 def _tasks(root: Path, unsaved: Unsaved) -> tuple[Task, ...]:
     base = root / "tasks"
-    folders = sorted(p for p in base.iterdir() if p.is_dir()) if base.is_dir() else []
+    known = {path for path in base.iterdir() if path.is_dir()} if base.is_dir() else set()
+    planned = {base / path.relative_to(base).parts[0] for path in unsaved}
+    folders = sorted(known | planned)
     if not folders:
         raise EvalError(f"Deneyde görev yok: {base}")
     tasks = []
     for folder in folders:
         task_id = identifier(folder.name, "Görev klasörü adı")
-        try:
-            prompt = (folder / "prompt.md").read_text(encoding="utf-8")
-        except FileNotFoundError:
-            raise EvalError(f"Görev '{task_id}': prompt.md yok") from None
-        if not prompt.strip():
-            raise EvalError(f"Görev '{task_id}': prompt.md boş")
-        start = folder / "start"
         where = f"Görev '{task_id}'"
-        start = _folder(root, f"tasks/{task_id}/start", where) if start.exists() else None
+        prompt = _prompt(folder / "prompt.md", where, unsaved)
+        start = folder / "start"
+        if start.exists():
+            start = _folder(root, f"tasks/{task_id}/start", where)
+        elif not _planned(start, unsaved):
+            start = None
         tests = _tests(root, folder, where, unsaved)
         checklist = _checklist(folder, where, unsaved)
         tasks.append(Task(task_id, prompt, start, tests, checklist))
     return tuple(tasks)
+
+
+def _prompt(path: Path, where: str, unsaved: Unsaved) -> str:
+    try:
+        prompt = unsaved.get(path) or path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        raise EvalError(f"{where}: prompt.md yok") from None
+    if not prompt.strip():
+        raise EvalError(f"{where}: prompt.md boş")
+    return prompt
+
+
+def _planned(folder: Path, unsaved: Unsaved) -> bool:
+    return any(path.is_relative_to(folder) for path in unsaved)
 
 
 def _tests(root: Path, task: Path, where: str, unsaved: Unsaved) -> HiddenTests | None:
@@ -200,8 +214,8 @@ def _tests(root: Path, task: Path, where: str, unsaved: Unsaved) -> HiddenTests 
     if (path := folder / TESTS_FILE) in unsaved:
         text = unsaved[path]
         return None if text is None else read_tests(folder, text, where)
-    if not folder.exists():
-        return None
+    if not folder.exists():  # tests.toml taslakta da yoksa bunu load_tests söyler
+        return load_tests(folder, where) if _planned(folder, unsaved) else None
     return load_tests(_folder(root, f"tasks/{task.name}/{TESTS}", where), where)
 
 
