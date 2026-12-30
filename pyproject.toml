@@ -34,12 +34,13 @@ src = ["src", "tests"]
 select = ["E", "F", "I", "B", "UP", "S602", "S604", "S605", "TID251"]
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
-"subprocess".msg = "Yalnızca runner/docker.py program çalıştırabilir. runner.docker işlevlerini kullan."
+"subprocess".msg = "Yalnızca runner/docker.py ve runner/assistant.py program çalıştırabilir. Onların işlevlerini kullan."
 "os.system".msg = "Kabuk komutu çalıştırma. runner.docker işlevlerini kullan."
 "os.popen".msg = "Kabuk komutu çalıştırma. runner.docker işlevlerini kullan."
 
 [tool.ruff.lint.per-file-ignores]
 "src/blindlab/runner/docker.py" = ["TID251"]
+"src/blindlab/runner/assistant.py" = ["TID251"]
 "tests/*" = ["TID251"]
 
 [tool.importlinter]

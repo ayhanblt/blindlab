@@ -5,9 +5,7 @@ from __future__ import annotations
 import base64
 import re
 from collections.abc import Callable
-from dataclasses import asdict, dataclass, field
-from pathlib import Path
-from urllib.parse import quote
+from dataclasses import asdict
 
 from blindlab import __version__
 from blindlab.core import environment, task_files
@@ -17,48 +15,7 @@ from blindlab.core.pilot import pilot_of
 from blindlab.errors import EvalError
 from blindlab.report.marks import MARKS
 from blindlab.studio import calibration, drafts, monitor, review
-from blindlab.studio.library import Library
-from blindlab.studio.sessions import Session, Sessions
-
-
-@dataclass(frozen=True)
-class File:
-    """JSON olmayan yanıt."""
-
-    content: bytes
-    kind: str
-    download: str | None = None  # kaydedilecek dosyanın adı
-    locked: bool = False  # ajanın yazdığı, içinde betik olabilen sayfa veya çizim
-
-    @property
-    def disposition(self) -> str | None:
-        return self.download and f"attachment; filename*=UTF-8''{quote(self.download)}"
-
-
-@dataclass(frozen=True)
-class Studio:
-    library: Library
-    sessions: Sessions = field(default_factory=Sessions)
-
-
-@dataclass(frozen=True)
-class Request:
-    studio: Studio
-    key: str | None  # deneyin kimliği
-    query: dict[str, str]
-    body: dict
-
-    @property
-    def root(self) -> Path:
-        return self.studio.library.root(self.key)
-
-    @property
-    def session(self) -> Session | None:
-        return self.studio.sessions.get(self.root)
-
-
-# "AI ile Hazırla" bu bilgisayardaki CLI'lardan birini kullanacak. Koşular kap içinde çalışır.
-LOCAL_PROGRAMS = ("claude", "codex", "gemini")
+from blindlab.studio.request import File, Request
 
 Handler = Callable[[Request], dict | File]
 
@@ -70,9 +27,7 @@ def about(request: Request) -> dict:
 
 def show_environment(request: Request) -> dict:
     installation = request.studio.sessions.installation
-    return asdict(environment.survey(LOCAL_PROGRAMS)) | {
-        "installation": installation and installation.view()
-    }
+    return asdict(environment.survey()) | {"installation": installation and installation.view()}
 
 
 def prepare_environment(request: Request) -> dict:
@@ -164,6 +119,34 @@ def start_golden(request: Request) -> dict:
 
 def stop_golden(request: Request) -> dict:
     request.studio.sessions.stop_check(request.root, request.body["task"])
+    return {}
+
+
+def show_chat(request: Request) -> dict:
+    chat = request.studio.sessions.chat(request.root)
+    return chat.view() | {"programs": environment.programs()}
+
+
+def send_message(request: Request) -> dict:
+    chat = request.studio.sessions.chat(request.root)
+    chat.send(request.body["program"], request.body["text"])
+    return {}
+
+
+def stop_chat(request: Request) -> dict:
+    request.studio.sessions.chat(request.root).stop()
+    return {}
+
+
+def clear_chat(request: Request) -> dict:
+    request.studio.sessions.chat(request.root).clear()
+    return {}
+
+
+def apply_proposal(request: Request) -> dict:
+    """Sohbette önerilenlerden yalnızca kullanıcının seçtikleri yazılır."""
+    chat = request.studio.sessions.chat(request.root)
+    chat.apply(request.body["paths"], request.body["seen"])
     return {}
 
 
@@ -260,6 +243,11 @@ ROUTES: list[tuple[str, re.Pattern[str], Handler]] = [
         ("POST", f"{_ONE}/tasks", add_task),
         ("POST", f"{_ONE}/files/add", add_file),
         ("POST", f"{_ONE}/files/delete", delete_file),
+        ("GET", f"{_ONE}/chat", show_chat),
+        ("POST", f"{_ONE}/chat/send", send_message),
+        ("POST", f"{_ONE}/chat/stop", stop_chat),
+        ("POST", f"{_ONE}/chat/clear", clear_chat),
+        ("POST", f"{_ONE}/chat/apply", apply_proposal),
         ("GET", f"{_ONE}/golden", golden_status),
         ("POST", f"{_ONE}/golden/start", start_golden),
         ("POST", f"{_ONE}/golden/stop", stop_golden),

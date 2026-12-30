@@ -1,10 +1,10 @@
-"""Studio'dan ayrı bir süreçte yürüyen işler: deney, V0 pilotu, altın çözüm ve ortam kurulumu.
+"""Studio'dan ayrı bir süreçte yürüyen işler: deney, V0 pilotu, altın çözüm, ortam kurulumu, sohbet.
 
 Durdurma, terminaldeki Ctrl+C ile aynı yoldan geçer.
 
 Olaylar: ("step", Step), ("progress", Progress), ("held", Held), ("end", durum, açıklama). Kota
 beklemesi başlarken ("pause", Pause), bitince ("pause", None). Altın çözüm denetimi ("validated",
-Validation) gönderir. Hepsini sürecin ana iş parçacığı yazar.
+Validation), sohbet ("answered", Answer) gönderir. Hepsini sürecin ana iş parçacığı yazar.
 """
 
 from __future__ import annotations
@@ -18,11 +18,12 @@ from multiprocessing import parent_process
 from multiprocessing.connection import Connection, wait
 from pathlib import Path
 
-from blindlab.core import environment, golden
+from blindlab.core import assistant, environment, golden
 from blindlab.core.engine import run_experiment
 from blindlab.core.experiment import Experiment, load_experiment
 from blindlab.core.patience import wait_for_quota
 from blindlab.core.pilot import pilot_of
+from blindlab.core.proposals import File
 from blindlab.core.results import load_results
 from blindlab.errors import EvalError, Halted, QuotaReached
 from blindlab.report import page
@@ -55,6 +56,20 @@ def validate(events: Connection, root: Path, task: str) -> None:
 
 def install(events: Connection) -> None:
     _work(events, environment.prepare)
+
+
+def converse(
+    events: Connection,
+    root: Path,
+    program: str,
+    messages: tuple[assistant.Message, ...],
+    waiting: tuple[File, ...],
+) -> None:
+    def job() -> None:
+        answer = assistant.ask(root, program, messages, waiting, sorted(load_prices(root)))
+        events.send(("answered", answer))
+
+    _work(events, job)
 
 
 def _follow(events: Connection, experiment: Experiment, auto_wait: bool, parallel: int = 1) -> None:

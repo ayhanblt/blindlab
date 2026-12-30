@@ -51,7 +51,7 @@ function body(found, refresh, prepare) {
       ]),
       h("h3", {}, "Bu bilgisayardaki CLI'lar"),
       checks(Object.entries(programs).map(([name, present]) => [h("code", {}, name), present])),
-      h("p", { class: "hint" }, "Yalnızca bilgi: AI ile Hazırla için gerekir, koşular kap içinde çalışır.")),
+      h("p", { class: "hint" }, "Deney Kur ekranındaki AI ile Hazırla sohbeti kullanır. Koşular kap içinde çalışır.")),
       h("div", {}, h("h3", {}, "Ajan erişimi"), h("div", { class: "agents" }, agents.map(access)),
         h("p", { class: "hint" }, "Ajan başına biri yeterlidir. Docker girişi terminalde yapılır: ",
           h("code", {}, "blindlab login <deney klasörü> <ajan>"),

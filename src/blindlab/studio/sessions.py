@@ -1,4 +1,4 @@
-"""Studio'nun başlattığı deneyler, pilotlar, altın çözüm denetimleri ve ortam kurulumu."""
+"""Studio'nun başlattığı deneyler, pilotlar, denetimler, sohbetler ve ortam kurulumu."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from blindlab.core.progress import Held, Progress
 from blindlab.errors import EvalError
 from blindlab.studio import worker
 from blindlab.studio.background import RUNNING, WAITING, Background
+from blindlab.studio.chat import Chat
 
 
 class Session(Background):
@@ -70,13 +71,14 @@ class Check(Background):
 
 
 class Sessions:
-    """Her deneyin son çalıştırması, son pilotu, görevlerinin son denetimi ve son ortam kurulumu."""
+    """Her deneyin son çalıştırması, pilotu, denetimleri ve sohbeti. Ayrıca son ortam kurulumu."""
 
     def __init__(self) -> None:
         self.installation: Background | None = None
         self._found: dict[Path, Session] = {}
         self._pilots: dict[Path, Session] = {}
         self._checks: dict[tuple[Path, str], Check] = {}
+        self._chats: dict[Path, Chat] = {}
         self._lock = threading.Lock()
 
     def get(self, root: Path) -> Session | None:
@@ -123,6 +125,10 @@ class Sessions:
         if check := self.check(root, task):
             check.stop()
 
+    def chat(self, root: Path) -> Chat:
+        with self._lock:
+            return self._chats.setdefault(root, Chat(root))
+
     def install(self) -> None:
         """Eksik imajları arkada kurar. Sürüyorsa ikincisi başlamaz."""
         with self._lock:
@@ -134,6 +140,7 @@ class Sessions:
         sessions = [*self._found.values(), *self._pilots.values()]
         active = [session for session in sessions if session.active]
         jobs = [*active, *self._checks.values()]
+        jobs += [chat.turn for chat in self._chats.values() if chat.turn]
         jobs += [self.installation] if self.installation else []
         for job in jobs:
             job.stop()

@@ -15,8 +15,9 @@ from urllib.parse import parse_qsl, urlsplit
 from blindlab import PRODUCT_NAME
 from blindlab.errors import EvalError
 from blindlab.report import theme
-from blindlab.studio.api import ROUTES, File, Request, Studio
+from blindlab.studio.api import ROUTES
 from blindlab.studio.library import Library
+from blindlab.studio.request import File, Request, Studio
 
 ADDRESS, PORT = "127.0.0.1", 8321
 _STATIC = Path(__file__).parent / "static"

@@ -39,7 +39,13 @@ class Environment:
     programs: dict[str, bool]  # bu bilgisayarda kurulu komutlar. Koşular bunları kullanmaz
 
 
-def survey(programs: tuple[str, ...] = ()) -> Environment:
+def programs() -> dict[str, bool]:
+    """Studio'daki sohbetin kullanabileceği CLI'lar. Bu bilgisayarda kurulular mı?"""
+    commands = {agent.name: agent.assistant for agent in builtin_agents() if agent.assistant}
+    return {name: shutil.which(command[0]) is not None for name, command in commands.items()}
+
+
+def survey() -> Environment:
     """Hiçbir şeyi değiştirmez ve kurmaz."""
     problem = None
     try:
@@ -53,7 +59,7 @@ def survey(programs: tuple[str, ...] = ()) -> Environment:
         image_ready=docker.image_id(AGENTS_IMAGE) is not None if reachable else None,
         network_ready=network.ready() if reachable else None,
         agents=[_access(agent, reachable) for agent in builtin_agents()],
-        programs={name: shutil.which(name) is not None for name in programs},
+        programs=programs(),
     )
 
 

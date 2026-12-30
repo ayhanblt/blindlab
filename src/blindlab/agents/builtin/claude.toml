@@ -14,6 +14,12 @@ judge = [
     "--safe-mode", "--tools", "Read,Glob,Grep",
     "--dangerously-skip-permissions", "--model", "{model}",
 ]
+# Studio'daki "AI ile Hazırla" sohbeti bunu bu bilgisayarda çalıştırır, bu yüzden hiçbir aracı yoktur.
+assistant = [
+    "claude", "--print", "--output-format", "stream-json", "--verbose",
+    "--safe-mode", "--tools", "", "--strict-mcp-config", "--permission-prompts", "none",
+    "--no-session-persistence", "--json-schema", "{schema}",
+]
 media = ["png", "jpg", "jpeg", "gif", "webp", "pdf"]
 
 [credentials]

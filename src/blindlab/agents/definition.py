@@ -14,7 +14,8 @@ _ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _BUILTIN = Path(__file__).parent / "builtin"
 _PLACEHOLDER = re.compile(r"\{(prompt|model)\}")
 _KEYS = {"command", "version", "network", "output", "login", "env", "credentials"}
-_KEYS |= {"judge", "media", "provider"}
+_KEYS |= {"judge", "media", "provider", "assistant"}
+_ASSISTANT = Path(__file__).parent / "assistant"  # sohbette komuta verilen yardımcı dosyalar
 DEFAULT_JUDGE = ("claude", "claude-opus-5-6")
 # Modelin adında geçen söz → ailesi. Bir ajan başka ailenin modelini de çalıştırabilir.
 _FAMILIES = {"claude": "Anthropic", "gpt": "OpenAI", "gemini": "Google"}
@@ -35,6 +36,9 @@ class Agent:
     judge: tuple[str, ...] | None = None
     media: tuple[str, ...] = ()
     provider: str | None = None  # model adından anlaşılmazsa ailesi
+    # Studio'daki sohbette, kapta değil bu bilgisayarda çalışan araçsız komutu. Yalnızca yerleşik
+    # tanımdaki kullanılır, deney klasöründeki tanım bilgisayarda komut çalıştıramaz.
+    assistant: tuple[str, ...] | None = None
 
     @property
     def needs_model(self) -> bool:
@@ -42,6 +46,15 @@ class Agent:
 
     def as_judge(self) -> Agent:
         return replace(self, command=self.judge or self.command)
+
+    def assistant_command(self) -> tuple[str, ...]:
+        """`{schema}` yanıtın biçimi, `{support}` yardımcı dosyaların klasörüdür."""
+        schema = (_ASSISTANT / "answer.json").read_text(encoding="utf-8")
+        values = (("{schema}", schema), ("{support}", str(_ASSISTANT)))
+        command = self.assistant or ()
+        for name, value in values:
+            command = tuple(part.replace(name, value) for part in command)
+        return command
 
     def family(self, model: str | None) -> str | None:
         name = (model or "").lower()
@@ -111,6 +124,7 @@ def load_agent(path: Path) -> Agent:
         judge=read_argv(data, "judge", str(path)) if "judge" in data else None,
         media=read_argv(data, "media", str(path)) if "media" in data else (),
         provider=provider,
+        assistant=read_argv(data, "assistant", str(path)) if "assistant" in data else None,
     )
 
 

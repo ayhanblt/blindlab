@@ -1,0 +1,5 @@
+# Gemini CLI'ın bütün araçlarını kapatır: https://geminicli.com/docs/core/policy-engine
+[[rule]]
+toolName = "*"
+decision = "deny"
+priority = 999

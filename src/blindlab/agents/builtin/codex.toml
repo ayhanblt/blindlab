@@ -15,6 +15,16 @@ judge = [
     "--ignore-rules", "--web-search", "disabled",
     "--dangerously-bypass-approvals-and-sandbox", "--model", "{model}", "-",
 ]
+# "AI ile Hazırla" sohbeti, bu bilgisayarda. Kabuk ve bağlantı araçları kapalıdır, geriye kalan yama
+# aracını salt okunur kum havuzu durdurur.
+assistant = [
+    "codex", "exec", "--json", "--skip-git-repo-check", "--ephemeral", "--ignore-user-config",
+    "--ignore-rules", "--sandbox", "read-only", "--web-search", "disabled", "--no-subagents",
+    "--disable", "shell_tool", "--disable", "view_image", "--disable", "apps",
+    "--disable", "plugins", "--disable", "hooks", "--disable", "browser_use",
+    "--disable", "computer_use", "--disable", "image_generation",
+    "--output-schema", "{support}/answer.json", "-",
+]
 media = ["png", "jpg", "jpeg", "gif", "webp"]
 login = ["codex", "login", "--device-auth"]
 

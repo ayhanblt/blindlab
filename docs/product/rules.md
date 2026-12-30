@@ -9,7 +9,8 @@ Bu belgede **kol**, kıyaslanan seçeneklerden biridir (ör. "hook'lu" ve "hook'
 - Motor yalın bir çekirdektir, haftalık konunun ihtiyaçları deneyin kendi klasöründe durur. "core bir yapı olsun üzerine her hafta konumuzdaki ihtiyaçları ekleriz"
 - Açık kaynaktır, başkaları da kendi araştırmasında kullanabilir. "insanların da araştırmalarını kullanabilmesiydi"
 - Her şey kullanıcının bilgisayarında çalışır: yerel motor ve tarayıcıda açılan yerel Studio. github.io yalnızca durağan vitrindir, orada deney çalışmaz. "ok bana uygun."
-- Studio tek komutla açılır ve üç akışı vardır: Deney Kur, Çalıştır ve İzle, Sonuç ve Paylaş. Elle kurulum tek sayfalık formdur, kullanıcıyı adım adım ilerleten bir sihirbaz yapılmaz. "studioda her adımı oluştur vs zorlayıcı geldi sanki bana" Sonraki adımda eklenecek "AI ile Hazırla" bunun dışındadır, o bir sohbet olacak (30 Aralık 2026).
+- Studio tek komutla açılır ve üç akışı vardır: Deney Kur, Çalıştır ve İzle, Sonuç ve Paylaş. Elle kurulum tek sayfalık formdur, kullanıcıyı adım adım ilerleten bir sihirbaz yapılmaz. "studioda her adımı oluştur vs zorlayıcı geldi sanki bana" "AI ile Hazırla" bunun dışındadır, o bir sohbettir (30 Aralık 2026).
+- "AI ile Hazırla" isteğe bağlıdır ve bilgisayardaki yerel CLI'ı kullanır, kota harcadığını göndermeden önce söyler. CLI dosya yazamaz ve komut çalıştıramaz, yalnızca öneri döndürür. Önerilen dosyalar kullanıcı önizleyip seçmeden diske yazılmaz (30 Aralık 2026).
 - Studio ve paylaşılan rapor aynı görsel dili kullanır. Açık tema varsayılandır, koyu temaya düğmeyle geçilir. "default light olsun dark mode seçeneği de açık koyu geçişiyle yapılabilsin."
 - Studio sonradan yeni parça eklenebilecek biçimde, ayrı parçalarla yazılır. "geliştirilebilir olsun bazı şeyleri eklemek isteyebiliriz bu nedenle spagetti kod olmamalı."
 - Ürün tek bir sağlayıcıya bağlı kalmaz. İlk sürümde Claude Code, Codex ve Google tarafında Antigravity CLI (`agy`) yerleşiktir. Gemini CLI, API anahtarı olanlar için kalır. Yeni ajan, çekirdek koda dokunmadan bir tanım dosyasıyla eklenir. "sonradan başka sağlayıcılar yerel modeller kolayca eklenecek şekilde", "Onayla, agy ile"
@@ -92,6 +93,7 @@ Sütunları ve üç Calibra fikrini Ayhan seçti. Formül, payda ve beraberlik a
 
 - Her koşu temiz bir Docker kabında başlar. Bitince kap, geçici ev klasörü ve çalışma kopyası silinir, yalnızca deney kaydı kalır.
 - Ajanın ürettiği hiçbir şey bilgisayarda doğrudan çalıştırılmaz. Ajanın klasöründe `git` çalıştırmak da buna dahildir, çünkü ajan git ayarına komut yazabilir.
+- Bu bilgisayarda, kap dışında çalışan tek ajan programı "AI ile Hazırla" sohbetindeki CLI'dır. Araçları kapalıdır, önerdiği dosyalar yalnızca saklanır ve ancak kapta çalışır.
 - Giriş, her ajanın kendi resmî giriş akışıyla yapılır. Motor şifre veya anahtar istemez, loga ve rapora yazmaz.
 - Paylaşılan HTML raporu kendi başına açılır. İçinde anahtar, kişisel klasör yolu ve ham oturum kaydı bulunmaz.
 

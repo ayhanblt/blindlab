@@ -6,8 +6,8 @@ from contextlib import contextmanager
 from http.client import HTTPConnection
 from urllib.parse import urlencode
 
-from blindlab.studio.api import Studio
 from blindlab.studio.library import Library
+from blindlab.studio.request import Studio
 from blindlab.studio.server import ADDRESS, open_server
 
 

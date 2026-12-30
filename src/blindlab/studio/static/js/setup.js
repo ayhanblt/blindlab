@@ -1,5 +1,6 @@
 // Deney Kur: görevler, kollar, tekrar, süre, hakem ve Jev. Yanında çalıştırmadan önce bilinecekler durur.
 import { armsSection } from "./arms.js";
+import { assistantSection } from "./assistant.js";
 import { checklist, dropBlanks } from "./checklist.js";
 import { h, heading, notice, path, show } from "./dom.js";
 import { checkDraft, forgetDraft, isDirty, loadDraft, saveDraft } from "./drafts.js";
@@ -13,8 +14,18 @@ export async function setupScreen(screen) {
   const draft = await loadDraft(key);
   if (signal.aborted) return;
   const title = heading(draft.name, path(draft.path));
+  const assistant = assistantSection(screen, {
+    open: !draft.tasks.length,
+    unsaved: () => isDirty(draft),
+    applied: (paths) => {
+      forgetDraft(key);
+      return setupScreen({ ...screen, saved: false, done: `Yazıldı: ${paths.join(", ")}` });
+    },
+    done: screen.done,
+  });
+  screen = { ...screen, done: null }; // sonraki çizimde yeniden söylenmesin
   if (!draft.form) {
-    show(page, title, notice(draft.problem, "problem"),
+    show(page, title, assistant, notice(draft.problem, "problem"),
       h("p", {}, "Dosyayı deney klasöründe düzelttikten sonra sayfayı yenile."));
     return;
   }
@@ -29,7 +40,7 @@ export async function setupScreen(screen) {
     save.disabled = true;
     try {
       await saveDraft(key, draft);
-      if (!signal.aborted) await setupScreen({ ...screen, saved: true });
+      if (!signal.aborted) await setupScreen({ ...screen, saved: true, done: null });
     } catch (error) {
       show(outcome, notice(error.message, "problem"));
       save.disabled = false;
@@ -61,6 +72,7 @@ export async function setupScreen(screen) {
   show(page, title,
     h("div", { class: "split" },
       h("div", { class: "form" },
+        assistant,
         general(draft.form, changed),
         tasksSection(screen, draft, changed, () => !signal.aborted && setupScreen(screen)),
         armsSection(draft, changed),

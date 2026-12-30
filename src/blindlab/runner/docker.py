@@ -1,4 +1,4 @@
-"""Program çalıştıran tek dosya. Docker komutlarını argüman listesi olarak çalıştırır."""
+"""Docker komutlarını argüman listesi olarak çalıştırır. Kapları açan ve silen tek dosya."""
 
 from __future__ import annotations
 

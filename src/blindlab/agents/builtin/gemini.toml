@@ -7,6 +7,13 @@ command = [
 version = ["gemini", "--version"]
 output = "gemini"
 provider = "Google"
+# "AI ile Hazırla" sohbeti, bu bilgisayarda. Kural dosyası bütün araçları kapatır. `--skip-trust`
+# yalnızca sohbetin boş geçici klasörü içindir.
+assistant = [
+    "gemini", "--output-format", "stream-json", "--skip-trust", "--approval-mode", "default",
+    "--admin-policy", "{support}/no-tools.toml", "--extensions", "none",
+    "--allowed-mcp-server-names", "none",
+]
 media = ["png", "jpg", "jpeg", "gif", "webp", "pdf"]
 
 # `--skip-trust` tek başına yetmez: kolun getirdiği hook'lar bu değişken olmadan yüklenmez.

@@ -102,6 +102,27 @@ fieldset .remove { margin-top: 1rem; color: var(--bad); }
 fieldset details { margin-top: 0.25rem; }
 fieldset details > .field:first-of-type { margin-top: 1rem; }
 
+/* AI ile Hazırla */
+.assistant { margin-bottom: 2.75rem; }
+.assistant > div { margin-top: 0.75rem; }
+.assistant > summary { font: 600 1.125rem/1.4 var(--serif); }
+.talk { display: grid; gap: 0.75rem; max-height: 28rem; margin: 0 0 1.25rem; padding: 0; overflow-y: auto; list-style: none; }
+.talk li { max-width: none; margin: 0; padding: 0.75rem 1rem; border-radius: 6px; background: var(--band); }
+.talk .assistant { margin: 0; border: 1px solid var(--line); background: none; }
+.talk p { max-width: none; margin: 0.125rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.talk small { color: var(--soft); overflow-wrap: anywhere; }
+.proposal { margin-bottom: 1.5rem; }
+.proposal h3 { margin-top: 0; }
+.proposed { max-width: none; margin: 0.75rem 0 0; padding: 0; list-style: none; }
+.proposed li { max-width: none; margin: 0; padding: 0.75rem 0; border-top: 1px solid var(--line); }
+.proposed label { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; }
+.proposed .tag { margin-left: auto; }
+.proposed .new .tag, .proposed .same .tag { border-color: var(--line); background: none; color: var(--soft); }
+.proposed .rejected .tag { border-color: var(--bad); background: var(--bad-soft); }
+.proposed .fault { margin: 0.25rem 0 0; color: var(--bad); }
+.proposed .added { color: var(--good); }
+.proposed .removed { color: var(--bad); }
+
 /* Deneyler */
 .rows { padding: 0; border-top: 1px solid var(--edge); list-style: none; }
 .rows li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.125rem 1rem; max-width: none; margin: 0; padding: 1.125rem 0; border-bottom: 1px solid var(--line); }
