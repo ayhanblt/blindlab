@@ -7,10 +7,11 @@ Her iş için bir başlık. İş bitince başlığı silinir. Kod, yazan commit'
 - **Nerede:** `ayhanblt/blindlab` deposunun `main` dalı. 1'den 5b'ye kadar olan işler bitti, 5c sürüyor.
 - **Ayhan'ın bilgisayarındaki kopya:** Klasörün adı hâlâ `agent-eval-core`. Blindlab burada `core-rebuild` dalındadır ve `blindlab` uzak deposunun `main` dalını izler, göndermek için: `git push blindlab core-rebuild:main`. `origin` hâlâ `criterialoop/criterialoop` deposudur. Yerel `main`, `release/criterialoop-0.3` ve `eval-regression` dalları eski motorlardır, yeni depoya gönderilmez ve silinmez. `eval-regression` ayrı bir çalışma klasöründe açık ve orada kaydedilmemiş değişiklikler var.
 - **5b'de biten (28 Aralık 2026):** Üç deney deposu motoru `ayhanblt/blindlab` adresinden kuruyor, commit numaraları aynı. Boş önbellekle, girişsiz ve eski iki adres kapalıyken temiz kopyada kuruldular.
-- **5c'de kalan:** Sırayla logo, palet ve Stitch kararı (Ayhan verecek), `site/` vitrini ve README, kişisel sitedeki bağlantılar, en son eski iki depo. Vitrine karar verilmeden başlanmaz.
-  - **Vitrin:** `ayhanblt/blindlab` deposunda GitHub Pages henüz kapalı.
+- **5c'de yapılan (30 Aralık 2026):** Yeni palet (petrol, safran, keten), P1 logosu, Studio'nun yeni düzeni, `site/` vitrini, örnek rapor ve README. Push edilmedi.
+- **5c'de kalan:** Sırayla push ve vitrinin yayını, kişisel sitedeki bağlantılar, en son eski iki depo.
+  - **Vitrin:** `ayhanblt/blindlab` deposunda GitHub Pages henüz kapalı. Push'tan önce kaynağı "GitHub Actions" yapılmalı, yoksa `Vitrin` iş akışı hata verir.
   - **Kişisel site (`Ayhanblt-Github-Pages` deposu):** `ayhanblt/agent-eval-core` adresi `src/content/projects.json` (66, 67 ve 72. satırlar) ile `src/content/cv.json` (143 ve 388. satırlar) içinde geçiyor. Depo silinince kırılır, önce `ayhanblt/blindlab` yapılır. Deponun `main` dalına push edilince site kendiliğinden yayımlanır.
-  - **"480+ izole koşu" ifadesi:** O koşular eski motorlarla yapıldı. Aynı iki dosyada ad değişirken metin bunu söylemeli, yoksa Blindlab yapmış gibi okunur.
+  - **"480+ izole koşu" ifadesi:** O koşular eski motorlarla yapıldı. Aynı iki dosyada ad değişirken metin bunu söylemeli, yoksa Blindlab yapmış gibi okunur. Hazır değişiklik 30 Aralık 2026'da Ayhan'a gösterildi, o depoya uygulanmadı.
 - **Eski depoları silme:** `criterialoop/criterialoop` ve `criterialoop/criterialoop.github.io`. Silmeden hemen önce Ayhan'ın son onayı alınır.
   - `criterialoop.github.io`, içeriğini yarım saatte bir `criterialoop/criterialoop` deposundan çeker. Yalnızca ana depo silinirse site eski haliyle kalır ve güncellemesi hata verir.
   - Önce yedek alınır: `eval-regression` dalındaki 31 commit yeni depoda yok, eski `main` de silmeden sonra yalnızca Ayhan'ın bilgisayarında kalır.

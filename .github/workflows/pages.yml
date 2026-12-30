@@ -1,0 +1,42 @@
+# Vitrini derler ve GitHub Pages'e koyar. Depo ayarında Pages kaynağı "GitHub Actions" olmalıdır.
+name: Vitrin
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "scripts/build_site.py"
+      - "src/blindlab/report/**"
+      - "src/blindlab/studio/static/js/theme.js"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  yayin:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.yayin.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python scripts/build_site.py # motorun ek paketi yoktur, kurulum gerekmez
+        env:
+          PYTHONPATH: src
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist/site
+      - id: yayin
+        uses: actions/deploy-pages@v5

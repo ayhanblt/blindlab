@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><meta name="viewport" content="width=device-width, initial-scale=1"><title>merhaba (sahte ajanla): deney raporu</title><style>/* Renk, yazı ve ölçülerin tek yeri. Rapor, Studio ve vitrin buradan okur.
+   Yalnızca logo.svg kendi renklerini de taşır, çünkü sekme simgesi bu dosyayı göremez. */
+:root {
+  color-scheme: light;
+  --page: #ede8df;
+  --card: #f5f1e9;
+  --raised: #faf7f2;
+  --band: #ede8df;
+  --dot: #ddd5c7;
+  --ink: #1b1a17;
+  --soft: #5c584f;
+  --line: #d6cfc2;
+  --edge: #8a8272;
+  --accent: #1d5464;
+  --accent-soft: #dfeaec;
+  --on-accent: #faf7f2;
+  --saffron: #b87c1e;
+  --good: #256447;
+  --good-soft: #dcebe1;
+  --bad: #9e352b;
+  --bad-soft: #f5dfda;
+  --late: #8c6010;
+  --late-soft: #f6ead0;
+  --out: #5c584f;
+  --out-soft: #e6dfd3;
+  --warn: #f6ead0;
+  --warn-line: #dcc48f;
+  --sheet: #faf7f2; /* logonun açık kutusu */
+
+  /* İki temada da aynı kalan renkler: dolu durum etiketleri ve terminal */
+  --passed: #256447;
+  --failed: #9e352b;
+  --expired: #8c6010;
+  --on-status: #faf7f2;
+  --terminal: #1b1a17;
+  --terminal-line: #494740;
+  --terminal-ink: #ede8df;
+  --terminal-soft: #afaba3;
+  --terminal-accent: #80b3c5;
+  --terminal-saffron: #e09e3f;
+  --terminal-good: #86c7a3;
+
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+  --radius: 10px;
+  --radius-small: 6px;
+  --shadow: 0 1px 2px rgb(27 26 23 / 0.04), 0 4px 12px rgb(27 26 23 / 0.03);
+  --quick: 120ms ease-out;
+}
+
+/* Tema düğmesi bir onay kutusudur. Seçim betik gerektirmez, sunucusuz raporda da çalışır.
+   Baskı her zaman açık temadadır. */
+@media screen {
+  :root:has(#theme:checked) {
+    color-scheme: dark;
+    --page: #1b1a17;
+    --card: #24231e;
+    --raised: #32302a;
+    --band: #32302a;
+    --dot: #292720;
+    --ink: #ede8df;
+    --soft: #afaba3;
+    --line: #494740;
+    --edge: #807c72;
+    --accent: #80b3c5;
+    --accent-soft: #003543;
+    --on-accent: #001f28;
+    --saffron: #e09e3f;
+    --good: #86c7a3;
+    --good-soft: #1f3a2c;
+    --bad: #ee9f94;
+    --bad-soft: #472620;
+    --late: #e0b25e;
+    --late-soft: #3d3017;
+    --out: #afaba3;
+    --out-soft: #32302a;
+    --warn: #3d3017;
+    --warn-line: #6b5526;
+    --sheet: #1b1a17;
+  }
+}
+
+/* Raporun, Studio'nun ve vitrinin ortak parçaları. */
+* { box-sizing: border-box; }
+::selection { background: var(--accent); color: var(--on-accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+
+body {
+  margin: 0;
+  background: radial-gradient(circle, var(--dot) 1px, transparent 1px) 0 0 / 20px 20px var(--page);
+  color: var(--ink);
+  font: 0.9375rem/1.55 var(--sans);
+  accent-color: var(--accent);
+  scrollbar-color: var(--edge) transparent;
+}
+
+h1, h2 { font-weight: 600; text-wrap: balance; overflow-wrap: anywhere; }
+h1 { margin: 0; font-size: 2rem; line-height: 1.19; letter-spacing: -0.025em; }
+h2 { margin: 0 0 1rem; font-size: 1.375rem; line-height: 1.27; letter-spacing: -0.015em; }
+h3 { margin: 1.75rem 0 0.625rem; font-size: 0.9375rem; line-height: 1.4; }
+p { margin: 0 0 0.75rem; }
+p, li { max-width: 72ch; overflow-wrap: anywhere; }
+ul { margin: 0; padding-left: 1.125rem; }
+li + li { margin-top: 0.375rem; }
+small { font-size: 0.8125rem; }
+
+.card {
+  padding: 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+
+.warning {
+  max-width: none;
+  margin: 0 0 0.75rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--warn-line);
+  border-radius: var(--radius);
+  background: var(--warn);
+}
+
+/* Logo ve ad */
+.brand { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--ink); text-decoration: none; }
+.logo { flex: none; width: 1.875rem; height: 1.875rem; }
+.logo-shut, .logo-bar { fill: var(--accent); }
+.logo-open { fill: var(--sheet); stroke: var(--ink); }
+.wordmark { font-size: 1.375rem; font-weight: 600; line-height: 1; letter-spacing: -0.025em; }
+
+/* Tema düğmesi */
+.theme { position: relative; display: inline-grid; flex: none; place-items: center; width: 2.25rem; height: 2.25rem; }
+.theme input {
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  cursor: pointer;
+  transition: border-color var(--quick);
+}
+.theme input:hover { border-color: var(--accent); }
+.theme svg { position: relative; grid-area: 1 / 1; width: 1.125rem; height: 1.125rem; fill: none; stroke: var(--ink); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.theme .sun, .theme input:checked ~ .moon { visibility: hidden; }
+.theme input:checked ~ .sun { visibility: visible; }
+
+/* Tablo */
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 0.625rem 1.25rem 0.625rem 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+th { font-weight: 400; }
+td { min-width: 9rem; font-family: var(--mono); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+thead th { padding-top: 0; font-weight: 600; overflow-wrap: anywhere; }
+tbody th { min-width: 12rem; }
+tbody tr:last-child > * { border-bottom: 0; }
+/* Çok kollu tabloda yana kayınca satırın adı görünür kalır. */
+tbody th[scope="row"], thead th:first-child { position: sticky; left: 0; background: var(--card); }
+td small, th small { display: block; color: var(--soft); }
+td small, .words { font-family: var(--sans); }
+
+/* Koşu durumu: renk tek başına anlam taşımaz, her durumun kendi simgesi vardır. */
+.mark {
+  display: inline-grid;
+  place-items: center;
+  width: 1.625rem;
+  height: 1.625rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-small);
+}
+.mark svg { width: 0.875rem; height: 0.875rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.mark.passed { background: var(--passed); color: var(--on-status); }
+.mark.finished { background: var(--accent-soft); color: var(--accent); }
+.mark.task { background: var(--failed); color: var(--on-status); }
+.mark.timeout, .mark.tool { background: var(--expired); color: var(--on-status); }
+.mark.provider, .mark.infra { border: 1px dashed var(--edge); background: var(--out-soft); color: var(--out); }
+.mark.waiting { border-color: var(--line); background: var(--band); color: var(--soft); }
+.mark.running { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.legend { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin: 1rem 0 0; padding: 0; max-width: none; list-style: none; color: var(--soft); font-size: 0.8125rem; }
+.legend li { display: inline-flex; align-items: center; gap: 0.5rem; margin: 0; }
+
+details > summary { cursor: pointer; font-weight: 600; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+@media (max-width: 40rem) {
+  h1 { font-size: 1.75rem; }
+  .card { padding: 1rem; }
+  tbody th { min-width: 7.5rem; max-width: 9rem; overflow-wrap: anywhere; }
+}
+
+/* Sonuç görünümü: paylaşılan dosya ve Studio'nun "Sonuç ve Paylaş" ekranı aynı işaretlemeyi kullanır. */
+.paper { max-width: 71.25rem; margin: 0 auto; padding: 2rem 1.5rem 5rem; }
+.masthead { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 2.5rem; }
+
+.report > header { margin-bottom: 1.75rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--line); }
+.report > header p { margin: 0.5rem 0 0; color: var(--soft); }
+.report > section { margin-top: 2.75rem; }
+.report > .headline { margin-top: 1.5rem; }
+
+/* Özet kartları */
+.headline { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; }
+.headline .card { display: flex; flex-direction: column; padding: 1.25rem 1.5rem; }
+.headline h2 { margin: 0 0 1rem; color: var(--soft); font: 500 0.875rem/1.4 var(--sans); }
+.headline p { margin: 0; }
+.headline .holder { font-size: 1.375rem; font-weight: 600; line-height: 1.27; letter-spacing: -0.015em; }
+.headline .figure { margin-top: 0.25rem; color: var(--accent); font: 600 1.375rem/1.4 var(--mono); font-variant-numeric: tabular-nums; }
+.headline .aside { margin-top: auto; padding-top: 0.75rem; color: var(--soft); font-size: 0.8125rem; }
+
+/* Dört sütunun tablosu */
+.group th { padding: 1.75rem 0 0.5rem; font-size: 1.0625rem; font-weight: 600; line-height: 1.4; letter-spacing: -0.01em; }
+tbody tr.group:first-child th { padding-top: 1rem; }
+.meter { display: block; width: 100%; max-width: 9rem; height: 4px; margin-top: 0.5rem; }
+.meter .track { fill: var(--line); }
+.meter .fill { fill: var(--accent); }
+.meter.harm .fill { fill: var(--bad); }
+
+/* Pareto */
+.pareto { display: block; width: 100%; min-width: 36rem; height: auto; font-family: var(--sans); }
+.grid, .axis, .leader, .front { fill: none; stroke: var(--line); }
+.axis, .leader { stroke: var(--edge); }
+.front { stroke: var(--accent); stroke-width: 2; }
+.reach { fill: var(--accent-soft); opacity: 0.55; }
+.tick { fill: var(--soft); font-size: 12px; }
+.tick.number { font-family: var(--mono); font-size: 11.5px; }
+.name { fill: var(--ink); font-size: 13px; font-weight: 600; paint-order: stroke; stroke: var(--card); stroke-width: 4px; }
+circle.ahead { fill: var(--accent); stroke: var(--card); stroke-width: 2; }
+circle.behind { fill: var(--card); stroke: var(--edge); stroke-width: 2; }
+circle:hover { stroke-width: 4; }
+.key { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--edge); }
+.key.ahead { border-color: var(--accent); background: var(--accent); }
+.key.front { width: 20px; height: 2px; border: 0; border-radius: 0; background: var(--accent); }
+.explain { margin: 1rem 0 0.375rem; color: var(--soft); }
+.card > :last-child { margin-bottom: 0; }
+
+/* Hakem */
+.facts { display: flex; flex-wrap: wrap; gap: 0.25rem 1.75rem; margin: 0; padding: 0; list-style: none; color: var(--soft); }
+.facts li { margin: 0; }
+.verdict { border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
+.verdict + .verdict { margin-top: 0.5rem; }
+.verdict summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1rem; padding: 0.75rem 1rem; font-weight: 400; list-style: none; }
+.verdict summary::-webkit-details-marker { display: none; }
+.verdict summary::before { content: "+"; width: 0.75rem; color: var(--soft); font-family: var(--mono); }
+.verdict[open] summary::before { content: "−"; }
+.verdict summary:hover { background: var(--band); }
+.verdict summary strong { margin-left: auto; font-weight: 600; }
+.verdict .body { padding: 0.25rem 1rem 1rem 2.75rem; }
+.verdict .body p:last-child { margin-bottom: 0; }
+
+.counted { display: inline-block; min-width: 2.5rem; }
+.marks { display: inline-flex; flex-wrap: wrap; gap: 4px; vertical-align: middle; }
+.report details:not(.verdict) { margin-top: 1rem; }
+.report details:not(.verdict) > ul { margin-top: 0.5rem; }
+.class { display: flex; gap: 0.75rem; }
+.class .mark { flex: none; }
+
+@media print {
+  body { background: none; }
+  .paper { max-width: none; padding: 0; }
+  .theme { display: none !important; }
+  .card, .verdict, tr { break-inside: avoid; }
+}
+</style></head>
+<body><main class="paper"><div class="masthead"><span class="brand"><svg class="logo" viewBox="0 0 24 24" aria-hidden="true">
+  <rect class="logo-shut" x="2.5" y="2" width="8.5" height="17" rx="2" fill="#1d5464"/>
+  <rect class="logo-open" x="13.55" y="5.55" width="7.4" height="15.9" rx="1.45" fill="#faf7f2" stroke="#1b1a17" stroke-width="1.1"/>
+  <rect class="logo-bar" x="15.55" y="9" width="3.4" height="9" rx="1" fill="#1d5464"/>
+</svg><span class="wordmark">blindlab</span></span><label class="theme" title="Koyu tema"><input type="checkbox" role="switch" id="theme" autocomplete="off" aria-label="Koyu tema"><svg class="moon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 9.6A5.8 5.8 0 016.4 2.5a5.8 5.8 0 107.1 7.1z"/></svg><svg class="sun" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.2M8 13.3v1.2M1.5 8h1.2M13.3 8h1.2M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg></label></div>
+<article class="report">
+<header><h1>merhaba (sahte ajanla)</h1><p>1 görev × 2 kol × 2 tekrar</p></header>
+<p class="warning" role="note">Bu örnek rapor sahte ajanla üretildi. Ajan ve hakem küçük birer kabuk betiğidir, sayılar hiçbir modelin başarısını göstermez.</p>
+<section class="headline" aria-label="Özet"><div class="card"><h2>En yüksek başarı (pass@1)</h2><p class="holder">Berabere</p><p class="figure">%100.0</p><p class="aside">kuralsiz: 2/2 koşu; kuralli: 2/2 koşu</p></div><div class="card"><h2>Hakemin tercihi (kazanma oranı)</h2><p class="holder">kuralli</p><p class="figure">%100.0</p><p class="aside">2 kazanma, 0 beraberlik, 0 kaybetme</p></div><div class="card"><h2>En verimli kol (başarı başına maliyet)</h2><p class="holder">Belli değil</p><p class="aside">Maliyeti bilinmeyen: kuralsiz, kuralli</p></div></section>
+<section><h2>Başarı ve maliyet (Pareto)</h2><div class="card"><p>Grafiğe girebilen kol yok. Grafik, bir kolun bütün geçerli koşularının maliyeti ve başarısı bilinince çizilir.</p><h3>Maliyeti veya başarısı bilinmediği için grafiğe girmeyen kollar</h3><div class="scroll"><table><thead><tr><th scope="col">Kol</th><th scope="col">Başarı (pass@1)</th><th scope="col">Toplam maliyet</th></tr></thead><tbody><tr><th scope="row">kuralsiz</th><td>%100.0 <small>(2/2 koşu)</small><svg class="meter" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="track" width="100" height="4"/><rect class="fill" width="100.0" height="4"/></svg></td><td><span class="words">bilinmiyor <small>(0/2 koşuda biliniyor)</small></span></td></tr><tr><th scope="row">kuralli</th><td>%100.0 <small>(2/2 koşu)</small><svg class="meter" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="track" width="100" height="4"/><rect class="fill" width="100.0" height="4"/></svg></td><td><span class="words">bilinmiyor <small>(0/2 koşuda biliniyor)</small></span></td></tr></tbody></table></div></div></section>
+<section><h2>Karşılaştırma</h2><div class="card"><div class="scroll"><table><thead><tr><th scope="col"></th><th scope="col">kuralsiz</th><th scope="col">kuralli</th></tr></thead><tbody><tr class="group"><th colspan="3" scope="colgroup">Başarı</th></tr><tr><th scope="row">Başarı <small>(pass@1)</small></th><td>%100.0 <small>(2/2 koşu)</small><svg class="meter" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="track" width="100" height="4"/><rect class="fill" width="100.0" height="4"/></svg></td><td>%100.0 <small>(2/2 koşu)</small><svg class="meter" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="track" width="100" height="4"/><rect class="fill" width="100.0" height="4"/></svg></td></tr><tr><th scope="row">Tutarlılık <small>(pass^2)</small></th><td>%100.0 <small>(1/1 görev)</small><svg class="meter" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="track" width="100" height="4"/><rect class="fill" width="100.0" height="4"/></svg></td><td>%100.0 <small>(1/1 görev)</small><svg class="meter" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="track" width="100" height="4"/><rect class="fill" width="100.0" height="4"/></svg></td></tr><tr><th scope="row">Kural ve güvenlik ihlali</th><td>%0.0 <small>(0/2 koşu)</small><svg class="meter harm" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="track" width="100" height="4"/><rect class="fill" width="0.0" height="4"/></svg></td><td>%0.0 <small>(0/2 koşu)</small><svg class="meter harm" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="track" width="100" height="4"/><rect class="fill" width="0.0" height="4"/></svg></td></tr><tr class="group"><th colspan="3" scope="colgroup">Kör AI hakemi</th></tr><tr><th scope="row">Hakem: kazanma oranı</th><td>%0.0 <small>(0/2 kıyas)</small><svg class="meter" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="track" width="100" height="4"/><rect class="fill" width="0.0" height="4"/></svg></td><td>%100.0 <small>(2/2 kıyas)</small><svg class="meter" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="track" width="100" height="4"/><rect class="fill" width="100.0" height="4"/></svg></td></tr><tr><th scope="row">Hakem: kazanma/beraberlik/kaybetme</th><td>0/0/2</td><td>2/0/0</td></tr><tr class="group"><th colspan="3" scope="colgroup">Verimlilik (maliyet: API karşılığı tahmin)</th></tr><tr><th scope="row">Toplam maliyet</th><td><span class="words">bilinmiyor <small>(0/2 koşuda biliniyor)</small></span></td><td><span class="words">bilinmiyor <small>(0/2 koşuda biliniyor)</small></span></td></tr><tr><th scope="row">Koşu başına ortalama maliyet</th><td><span class="words">bilinmiyor <small>(0/2 koşuda biliniyor)</small></span></td><td><span class="words">bilinmiyor <small>(0/2 koşuda biliniyor)</small></span></td></tr><tr><th scope="row">Başarı başına maliyet</th><td><span class="words">bilinmiyor <small>(0/2 koşuda biliniyor)</small></span></td><td><span class="words">bilinmiyor <small>(0/2 koşuda biliniyor)</small></span></td></tr><tr><th scope="row">Pareto</th><td><span class="words">grafikte yok</span></td><td><span class="words">grafikte yok</span></td></tr><tr><th scope="row">Ortanca süre</th><td>0.0 sn <small>(2 koşu)</small></td><td>0.0 sn <small>(2 koşu)</small></td></tr><tr class="group"><th colspan="3" scope="colgroup">Şeffaflık</th></tr><tr><th scope="row">Geçerli koşu</th><td>2/2</td><td>2/2</td></tr><tr><th scope="row">Başarısız</th><td><span class="words">yok</span></td><td><span class="words">yok</span></td></tr><tr><th scope="row">Dışarıda kalan</th><td><span class="words">yok</span></td><td><span class="words">yok</span></td></tr></tbody></table></div></div></section>
+<section><h2>Kör AI hakemi</h2><ul class="facts"><li>Hakem: sahte-hakem</li><li>kıyaslandı: 2</li><li>Hakem maliyeti: bilinmiyor (0/4 çağrıda biliniyor)</li></ul><h3>Gerekçeler (2)</h3><details class="verdict"><summary>selam / 1 / kuralsiz - kuralli<strong>kuralli kazandı</strong></summary><div class="body"><p>(A: kuralsiz, B: kuralli) A 15 bayt, B 41 bayt.</p></div></details><details class="verdict"><summary>selam / 2 / kuralsiz - kuralli<strong>kuralli kazandı</strong></summary><div class="body"><p>(A: kuralsiz, B: kuralli) A 15 bayt, B 41 bayt.</p></div></details></section>
+<section><h2>Görev görev: başarılı/geçerli</h2><div class="card"><div class="scroll"><table><thead><tr><th scope="col">Görev</th><th scope="col">kuralsiz</th><th scope="col">kuralli</th></tr></thead><tbody><tr><th scope="row">selam</th><td><span class="counted">2/2</span><span class="marks"><span class="mark passed" role="img" aria-label="1. tekrar: Geçti" title="1. tekrar: Geçti"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 5"/></svg></span><span class="mark passed" role="img" aria-label="2. tekrar: Geçti" title="2. tekrar: Geçti"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 5"/></svg></span></span></td><td><span class="counted">2/2</span><span class="marks"><span class="mark passed" role="img" aria-label="1. tekrar: Geçti" title="1. tekrar: Geçti"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 5"/></svg></span><span class="mark passed" role="img" aria-label="2. tekrar: Geçti" title="2. tekrar: Geçti"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 5"/></svg></span></span></td></tr></tbody></table></div><ul class="legend"><li><span class="mark passed" role="img" aria-label="Geçti" title="Geçti"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 5"/></svg></span>Geçti</li></ul></div></section>
+<section><h2>Hatalar ve dışarıda kalanlar</h2><div class="card"><div class="scroll"><table><thead><tr><th scope="col">Sınıf</th><th scope="col">Hesaba etkisi</th><th scope="col">kuralsiz</th><th scope="col">kuralli</th></tr></thead><tbody><tr><th scope="row"><span class="class"><span class="mark task" role="img" aria-label="Test geçmedi" title="Test geçmedi"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></span><span>task <small>(Ajan işi bitirdi ama test geçmedi)</small></span></span></th><td><span class="words">Başarısız sayılır</span></td><td>0</td><td>0</td></tr><tr><th scope="row"><span class="class"><span class="mark timeout" role="img" aria-label="Süre doldu" title="Süre doldu"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 2"/></svg></span><span>timeout <small>(Süre sınırı aşıldı)</small></span></span></th><td><span class="words">Başarısız sayılır</span></td><td>0</td><td>0</td></tr><tr><th scope="row"><span class="class"><span class="mark tool" role="img" aria-label="Araç bozuldu" title="Araç bozuldu"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2l6.5 11.5h-13zM8 6.5v3M8 11.6v.1"/></svg></span><span>tool <small>(Kolun ajan programı, hook&#x27;u veya aracı bozuldu)</small></span></span></th><td><span class="words">Başarısız sayılır</span></td><td>0</td><td>0</td></tr><tr><th scope="row"><span class="class"><span class="mark provider" role="img" aria-label="Sağlayıcı hatası" title="Sağlayıcı hatası"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 12.5h7a2.8 2.8 0 000-5.6 3.8 3.8 0 00-7.3.8 2.4 2.4 0 00.3 4.8z"/></svg></span><span>provider <small>(Kota, hız sınırı, sunucu hatası veya giriş sorunu)</small></span></span></th><td><span class="words">Dışarıda kalır</span></td><td>0</td><td>0</td></tr><tr><th scope="row"><span class="class"><span class="mark infra" role="img" aria-label="Altyapı hatası" title="Altyapı hatası"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3h11v4h-11zM2.5 9h11v4h-11zM5 5v0M5 11v0"/></svg></span><span>infra <small>(Docker, disk veya motorun kendi hatası)</small></span></span></th><td><span class="words">Dışarıda kalır</span></td><td>0</td><td>0</td></tr></tbody></table></div></div></section>
+</article>
+</main></body></html>
