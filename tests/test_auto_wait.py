@@ -43,6 +43,7 @@ def clock(monkeypatch):
     monkeypatch.setattr(patience.time, "sleep", sleep)
     monkeypatch.setattr(cli, "datetime", Clock)
     monkeypatch.setattr("blindlab.agents.outputs.datetime", Clock)
+    monkeypatch.setattr("blindlab.errors.datetime", Clock)
     return Clock
 
 
@@ -176,6 +177,13 @@ def test_studio_names_its_own_button_when_the_provider_stops_it(
     assert capsys.readouterr().err.endswith(
         "Deney durdu. Sorun çözülünce aynı komutla kaldığı yerden devam eder.\n"
     )
+
+
+def test_quota_renewed_while_other_runs_were_finishing_is_not_waited_for(clock):
+    stop = QuotaReached("doldu", NOW + timedelta(minutes=10))
+    clock.current += timedelta(minutes=20)
+    patience.wait_for_quota(stop, lambda pause: None)
+    assert clock.slept == []
 
 
 def test_files_changed_while_waiting_are_used(ready, runner):

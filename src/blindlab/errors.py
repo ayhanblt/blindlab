@@ -1,6 +1,6 @@
 """Kullanıcıya olduğu gibi gösterilen hatalar."""
 
-from datetime import datetime
+from datetime import UTC, datetime
 
 
 class EvalError(Exception):
@@ -38,3 +38,4 @@ class QuotaReached(Halted):
     def __init__(self, reason: str, resets_at: datetime | None) -> None:
         super().__init__(reason, "Deney durdu. Kota yenilenince")
         self.resets_at = resets_at  # sağlayıcı yazmadıysa None
+        self.seen_at = datetime.now(UTC)

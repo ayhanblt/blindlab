@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
@@ -42,9 +42,15 @@ def resume_time(resets_at: datetime | None, now: datetime) -> tuple[datetime, bo
     return now + RETRY_INTERVAL, False
 
 
+def latest(stops: Iterable[QuotaReached]) -> QuotaReached:
+    """Aynı anda kotaya takılan işler için tek bekleme yeter: en geç yenileneninki."""
+    return max(stops, key=lambda stop: resume_time(stop.resets_at, stop.seen_at)[0])
+
+
 def wait_for_quota(stop: QuotaReached, announce: Callable[[Pause], None]) -> None:
     """Ne kadar bekleneceğini haber verir, sonra bekler."""
-    pause = Pause(stop.reason, *resume_time(stop.resets_at, datetime.now(UTC)))
+    # Kotanın dolduğu ana göre: paralel koşuda bekleme, süren koşular bitince başlar.
+    pause = Pause(stop.reason, *resume_time(stop.resets_at, stop.seen_at))
     announce(pause)
     sleep_until(pause.until)
 

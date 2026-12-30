@@ -10,7 +10,7 @@ Motor Python 3.12+ ve `uv`, çalışırken ek paket kullanmaz. İzolasyon Docker
 
 | Parça | Ne yapar | Klasör |
 |---|---|---|
-| Çekirdek | Deney tanımını okur, koşu planını çıkarır, sırayı ve kayıtları yönetir | `src/blindlab/core` |
+| Çekirdek | Deney tanımını okur, koşu planını çıkarır, sırayı ve kayıtları yönetir | `src/blindlab/core`. Koşular `agent_runs.py`, sıralı veya paralel yürütme `crew.py` içinde |
 | Koşucu | Her koşu için temiz Docker kabı açar, ajanı çalıştırır, teslimi ve oturum kaydını dışarı alır, kabı siler | `src/blindlab/runner` |
 | Ajan tanımları | Her CLI ajanı için komut, giriş ve çıktı biçimi. Yerleşik dört ajan `builtin/` içinde, hazır imajı `images/agents` | `src/blindlab/agents` |
 | Testçi | Teslimin kopyasını ayrı ve ağa kapalı kaplarda gizli testlerle sınar | `src/blindlab/runner/tester.py`, kararı `core/testing.py` yazar |
@@ -59,6 +59,15 @@ Studio'da "Çalıştır ve İzle" ekranındaki Kalibrasyon kartı. Aynı motorla
 - Yenilenme saati ajanın çıktısından okunur (`agents/limits.py`): Claude Code olay olarak, Codex mesajın içinde yazar. Üstüne 1 dakika eklenir. Saat yoksa veya geçmişse 15 dakikada bir denenir. Süre üst sınırı yoktur, haftalık kota günlerce bekletebilir. Ekranda saat yazar, Ctrl+C veya Studio'daki Durdur hemen keser.
 - Kotaya takılan deneme `provider` kaydı olarak durur, başarı paydasına ve süreye girmez.
 - Giriş veya plan sorunu yine hemen durdurur. Jev'in kredisi bitince de durur, çünkü kendiliğinden yenilenmez. Studio'da kutu kapalı başlar, işaretlenmezse deney kota dolunca durur.
+
+## Paralel koşu
+
+`blindlab run --parallel N <deney>` veya Studio'daki "Aynı anda koşu" seçimi. 1 ile 4 arasıdır, yazılmazsa 1'dir. Yalnızca ajan koşuları ve onların gizli testleri birlikte yürür, hakem, Jev ve V0 pilotu sıralı kalır.
+
+- **Kaç seçilmeli:** Her ajan kabı en çok 4 GB bellek ve 2 çekirdek kullanabilir, bu yer ayırma değil üst sınırdır. Docker'a 8 GB ayrılmışsa (bu bilgisayarda 7.7 GB) 2 önerilir. 3 veya 4 için Docker'a daha çok bellek ayrılmalıdır, 4 koşu 8 çekirdeği doldurabilir.
+- **Kayıtlar:** Her koşu bir işçidir ve yalnızca kendi klasörüne yazar. `current.json`'u yazan, arayüze haber veren ve kotayı bekleyen tek yer ana iş parçacığıdır, bu yüzden ortak veri için ayrıca kilit yoktur.
+- **Kota veya başka bir engel:** Yeni koşu başlamaz, süren koşular biter ve kaydedilir. Sonra `--auto-wait` varsa açık kap yokken bir kez beklenir (en geç yenilenen kota için) ve takılan koşular baştan yapılır, yoksa deney durur. Giriş sorunu gibi beklemekle geçmeyen engelde her durumda durur. Bekleme bütün ajanlar için ortaktır: kotası dolmayan ajanın koşuları da bekler.
+- **Durdurma:** Ctrl+C ve Durdur bütün açık kapları siler (`runner/stopping.py`). Yarım kalan koşuların kaydı olmaz, deney yeniden başlatılınca baştan yapılırlar.
 
 ## Gizli testler
 
@@ -233,6 +242,8 @@ Veritabanı yok. Her deney kendi klasöründe, motorun deposunun dışında duru
 - Ajan modeline ulaşmak için internete açıktır. İnternetten hazır çözüm bulma ihtimali sıfır değildir, rapor bunu belirtir.
 - Ajanın kendi giriş bilgisi, çalıştığı kabın içindedir ve ajan onu teknik olarak okuyabilir. Yalnızca güvenilen görevler çalıştırılmalıdır.
 - Sınırı aşan teslim reddedilse de Docker onu arkada sonuna kadar okur, kap ancak ondan sonra silinir. Çok büyük teslimde (ör. 1 TB görünen boş dosya) motor bu sırada bekler.
+- Paralel koşular aynı işlemciyi, belleği ve hız sınırını paylaşır, ajan süreleri uzayabilir. Süre kıyaslanacaksa bütün kollar aynı sayıyla koşulmalı, rapor bu sayıyı yazmaz. Docker'ın toplam belleği biterse Docker bir ajanı kapatabilir, o koşu `tool` hatasıyla başarısız sayılır.
+- Paralel koşu gerçek modelle denenmedi, sahte ajanla ve gerçek kaplarla doğrulandı.
 - Docker'a tek işlemci çekirdeği ayrılmışsa kaplar açılmaz, en az iki çekirdek gerekir.
 - Docker, yolu yaklaşık 4 bin karakteri aşan dosyayı teslime sessizce katmayabilir.
 - Kol kimliği çıkarılsa da teslimin tarzı kolu ele verebilir, tam körlük garanti edilmez. Ajan kolun bir dosyasını başka adla kopyalarsa veya kolun değiştirdiği başlangıç dosyasını düzenlerse kolun metni hakeme ulaşır.

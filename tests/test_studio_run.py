@@ -45,7 +45,7 @@ def test_stopped_experiment_leaves_no_container_and_continues(studio, folder):
     assert studio.post(f"{address}/run/start")[0] == 200
     second = {"task": "g2", "arms": ["a"], "repeat": 1}
     status = _until(
-        studio, address, lambda s: s["session"]["step"] == second and folder.containers()
+        studio, address, lambda s: s["session"]["steps"] == [second] and folder.containers()
     )
     assert _states(status) == {("g1", "a", 1): "finished", ("g2", "a", 1): "waiting"}
     assert studio.post(f"{address}/run/start")[0] == 400  # aynı deney iki kez başlamaz

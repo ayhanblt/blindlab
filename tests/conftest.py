@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import subprocess
+import threading
 from pathlib import Path
 
 import pytest
@@ -15,6 +16,7 @@ from blindlab.runner.docker import owner_label
 from fake_runner import outcome
 
 IMAGE = "ubuntu:24.04"
+_THREE_ARMS = "".join(f'[[arms]]\nid = "{arm}"\nagent = "sahte"\n' for arm in "abc")
 
 
 class Folder:
@@ -106,3 +108,45 @@ def runner(monkeypatch):
     monkeypatch.setattr(jobs, "program_version", lambda *args: "sahte 1")
     monkeypatch.setattr(jobs, "run_job", run_job)
     return Runner
+
+
+@pytest.fixture
+def six_runs(folder):
+    """Altı koşu: iki görev, üç kol."""
+    folder.experiment(_THREE_ARMS, judge=False)
+    folder.task("g1", ad="x")
+    folder.task("g2", ad="x")
+    folder.agent("true", extra='output = "codex"\n')
+    return folder
+
+
+@pytest.fixture
+def crew(runner, monkeypatch):
+    """`act(koşunun adı)` her koşuda çağrılır. `peak`, aynı anda süren koşuların en fazlasıdır."""
+
+    class Crew:
+        open = peak = 0
+        started: list = []
+
+    lock = threading.Lock()
+
+    def install(act):
+        def run_job(job, folder, owner):
+            name = "/".join(folder.parts[-4:-2])
+            with lock:
+                Crew.open += 1
+                Crew.peak = max(Crew.peak, Crew.open)
+                Crew.started.append(name)
+            try:
+                said, ended = act(name) or ("", outcome())
+                (folder / "stdout.log").write_text(said)
+                return ended
+            finally:
+                with lock:
+                    Crew.open -= 1
+
+        monkeypatch.setattr(jobs, "run_job", run_job)
+        return Crew
+
+    Crew.open, Crew.peak, Crew.started = 0, 0, []
+    return install

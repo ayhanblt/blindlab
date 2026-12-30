@@ -47,6 +47,11 @@ def clean(text: str) -> str:
     return "".join(c for c in " ".join(text.split()) if c.isprintable())
 
 
+def holding(running: int) -> str:
+    """Paralel koşuda bir koşu durunca (ör. kota) yazılan satır."""
+    return f"Yeni koşu başlatılmıyor, süren {running} koşunun bitmesi bekleniyor."
+
+
 def waiting(pause: Pause, now: datetime) -> str:
     """Kota beklenirken yazılan satır. Saat bu bilgisayarın saat dilimiyle yazılır."""
     hours, minutes = divmod(max(1, round((pause.until - now).total_seconds() / 60)), 60)

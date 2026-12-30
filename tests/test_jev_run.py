@@ -45,8 +45,9 @@ def asked(folder, monkeypatch):
         yield fake
 
 
-def test_every_delivery_is_asked_blind_and_the_numbers_match(folder, asked, capsys):
-    assert main(["run", str(folder.root)]) == 0
+@pytest.mark.parametrize("options", [[], ["--parallel", "2"]])
+def test_every_delivery_is_asked_blind_and_the_numbers_match(folder, asked, capsys, options):
+    assert main(["run", *options, str(folder.root)]) == 0
     shown, table = rows(capsys)
     # Kural tutan kol 2/2, diğeri 1/2 madde sağladı. İki çağrı, 2 × 0,001 dolar.
     assert table["Jev: sağlanan madde"] == "%100.0 (2/2 madde) %50.0 (1/2 madde)".split()

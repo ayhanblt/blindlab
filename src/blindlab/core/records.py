@@ -82,10 +82,15 @@ class Attempts:
         return self.finished() or (recorded[-1] if recorded else None)
 
     def new_attempt(self) -> Path:
-        numbers = [int(p.name.removeprefix("attempt-")) for p in self.all()]
-        path = self.path / f"attempt-{max(numbers, default=0) + 1}"
-        path.mkdir(parents=True)
-        return path
+        """Sıradaki boş klasör. Aynı anda isteyen iki iş aynı klasörü alamaz."""
+        while True:
+            numbers = [int(p.name.removeprefix("attempt-")) for p in self.all()]
+            path = self.path / f"attempt-{max(numbers, default=0) + 1}"
+            try:
+                path.mkdir(parents=True)
+            except FileExistsError:  # araya başka iş girdi
+                continue
+            return path
 
 
 def read_record(attempt: Path) -> dict | None:
@@ -107,6 +112,7 @@ def replace_record(folder: Path, record: dict) -> None:
 
 
 def write_current(results: Path, current: dict) -> None:
+    """Paralel koşuda da yalnızca ana iş parçacığı çağırır (`core/crew.py`)."""
     path = results / CURRENT
     _write_partial(path, current).replace(path)
 

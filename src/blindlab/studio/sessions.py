@@ -7,10 +7,10 @@ from pathlib import Path
 
 from blindlab.core.audits import Audit
 from blindlab.core.comparisons import Comparison
-from blindlab.core.engine import Progress
 from blindlab.core.golden import Validation
 from blindlab.core.patience import Pause
 from blindlab.core.plan import Step
+from blindlab.core.progress import Held, Progress
 from blindlab.errors import EvalError
 from blindlab.studio import worker
 from blindlab.studio.background import RUNNING, WAITING, Background
@@ -19,34 +19,43 @@ from blindlab.studio.background import RUNNING, WAITING, Background
 class Session(Background):
     """Bir deneyin veya V0 pilotunun çalıştırılması."""
 
-    def __init__(self, root: Path, auto_wait: bool, pilot_repeats: int | None = None) -> None:
+    def __init__(
+        self, root: Path, auto_wait: bool, pilot_repeats: int | None = None, parallel: int = 1
+    ) -> None:
         self.auto_wait = auto_wait
+        self.parallel = parallel  # aynı anda en çok kaç koşu
         self.pilot_repeats = pilot_repeats  # pilot değilse None
         self.pause: Pause | None = None  # kota bekleniyorsa ne zamana kadar
-        self.step: Step | None = None
+        self.held: Held | None = None  # yeni koşu başlatılmıyor, sürenlerin bitmesi bekleniyor
+        # Motor planını yazdı mı? Yazmadıysa current.json bir önceki çalıştırmaya aittir.
+        self.planned = False
+        self.steps: tuple[Step, ...] = ()  # süren işler. Yerinde değişmez, okuyan yarım görmez
         self.judged: tuple[int, int] | None = None  # biten kıyas, toplam kıyas
         self.audited: tuple[int, int] | None = None  # biten Jev denetimi, toplamı
         if pilot_repeats is None:
-            super().__init__(worker.run, root, auto_wait)
+            super().__init__(worker.run, root, auto_wait, parallel)
         else:
             super().__init__(worker.pilot, root, auto_wait, pilot_repeats)
 
-    @property
-    def planned(self) -> bool:
-        """Motor planını yazdı mı? Yazmadıysa current.json bir önceki çalıştırmaya aittir."""
-        return self.step is not None
-
-    def _follow(self, event: Step | Progress | Pause | None) -> None:
+    def _follow(self, event: Step | Progress | Held | Pause | None) -> None:
         if event is None or isinstance(event, Pause):
-            self.pause = event
+            self.pause, self.held = event, None
         elif isinstance(event, Step):
-            self.step = event
+            self.steps, self.planned = (*self.steps, event), True
+        elif isinstance(event, Held):
+            self.held = event
+            self._leave(event.step)
         elif isinstance(event.result, Comparison):
-            self.judged = (event.index, event.total)
+            self.judged, self.steps = (event.index, event.total), ()
         elif isinstance(event.result, Audit):
-            self.audited = (event.index, event.total)
+            self.audited, self.steps = (event.index, event.total), ()
+        else:
+            self._leave(Step(event.result.task, (event.result.arm,), event.result.repeat))
         if not self._stopping:
             self.state = WAITING if self.pause else RUNNING
+
+    def _leave(self, done: Step) -> None:
+        self.steps = tuple(step for step in self.steps if step != done)
 
 
 class Check(Background):
@@ -73,10 +82,10 @@ class Sessions:
     def get(self, root: Path) -> Session | None:
         return self._found.get(root)
 
-    def start(self, root: Path, auto_wait: bool = False) -> None:
+    def start(self, root: Path, auto_wait: bool = False, parallel: int = 1) -> None:
         with self._lock:
             self._require_idle(root)
-            self._found[root] = Session(root, auto_wait)
+            self._found[root] = Session(root, auto_wait, parallel=parallel)
 
     def stop(self, root: Path) -> None:
         if session := self.get(root):
@@ -95,7 +104,7 @@ class Sessions:
             session.stop()
 
     def _require_idle(self, root: Path) -> None:
-        """Deneyin koşuları sırayla yürür, pilot ile asıl deney de aynı anda çalışmaz."""
+        """Aynı deney iki kez başlamaz, pilotu ile asıl koşuları da aynı anda çalışmaz."""
         if (session := self.get(root)) and session.active:
             raise EvalError("Bu deney zaten çalışıyor")
         if (pilot := self.pilot(root)) and pilot.active:

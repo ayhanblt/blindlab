@@ -8,6 +8,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 from blindlab.core.comparisons import Comparison
+from blindlab.core.crew import PARALLEL, PARALLEL_ADVICE
 from blindlab.core.experiment import Experiment, load_experiment
 from blindlab.core.inspection import Picture, pictures, read_picture, read_transcript
 from blindlab.core.jev import describe as describe_jev
@@ -18,7 +19,7 @@ from blindlab.core.results import load_result, load_results, read_results
 from blindlab.errors import EvalError
 from blindlab.report import jev, judge, live, page
 from blindlab.report.prices import load_prices
-from blindlab.report.text import clean, waiting
+from blindlab.report.text import clean, holding, waiting
 from blindlab.studio.library import online_agents, scale
 from blindlab.studio.sessions import Session
 
@@ -54,20 +55,24 @@ def status(root: Path, session: Session | None) -> dict:
         "runs": live.states(results),
         "totals": live.totals(results, load_prices(root)),
         "session": session and session_view(session),
+        "parallel": {"choices": PARALLEL, "advice": PARALLEL_ADVICE},
     }
     return found | preflight(experiment)
 
 
 def session_view(session: Session) -> dict:
-    step = session.step if session.active else None
+    steps = session.steps if session.active else ()
     pause = session.pause if session.active else None
+    held = session.held if session.active else None
     return session.view() | {
         "auto_wait": session.auto_wait,
+        "parallel": session.parallel,
         "pause": pause and [waiting(pause, datetime.now(UTC)), clean(pause.reason)],
         "judged": session.judged,
         "audited": session.audited,
-        "auditing": bool(step and step.audit),
-        "step": step and {"task": step.task, "arms": step.arms, "repeat": step.repeat},
+        "auditing": any(step.audit for step in steps),
+        "steps": [{"task": s.task, "arms": s.arms, "repeat": s.repeat} for s in steps],
+        "held": held and [holding(held.running), clean(held.reason)],
     }
 
 

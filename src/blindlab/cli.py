@@ -12,18 +12,20 @@ from pathlib import Path
 from blindlab import PACKAGE_NAME, PRODUCT_NAME, __version__
 from blindlab.core.audits import Audit, AuditState
 from blindlab.core.comparisons import Comparison, State
-from blindlab.core.engine import Progress, retest_experiment, run_experiment
+from blindlab.core.crew import PARALLEL, PARALLEL_ADVICE
+from blindlab.core.engine import retest_experiment, run_experiment
 from blindlab.core.experiment import load_experiment
 from blindlab.core.jev import describe as describe_jev
 from blindlab.core.judging import describe
 from blindlab.core.login import login_agent
 from blindlab.core.patience import Pause, wait_for_quota
+from blindlab.core.progress import Held, Progress
 from blindlab.core.results import Results, load_results
 from blindlab.errors import EvalError, QuotaReached
 from blindlab.report import jev, judge, page
 from blindlab.report.prices import Prices, load_prices
 from blindlab.report.terminal import describe_run, render
-from blindlab.report.text import clean, waiting
+from blindlab.report.text import clean, holding, waiting
 from blindlab.studio.library import FORMER_HOME, HOME
 from blindlab.studio.server import serve
 
@@ -37,6 +39,14 @@ def main(argv: list[str] | None = None) -> int:
         "--auto-wait",
         action="store_true",
         help="kota dolunca durmaz, yenilenmesini bekleyip kaldığı koşudan sürer",
+    )
+    run.add_argument(
+        "--parallel",
+        type=int,
+        default=1,
+        metavar="N",
+        help=f"aynı anda yapılacak koşu ({PARALLEL[0]}-{PARALLEL[-1]}, yazılmazsa 1)."
+        f" {PARALLEL_ADVICE}",
     )
     report = commands.add_parser("report", help="kayıtlardan raporu çıkarır, koşu başlatmaz")
     report.add_argument("folder", type=Path, help="deney klasörü")
@@ -70,7 +80,7 @@ def main(argv: list[str] | None = None) -> int:
             return _report(args.folder)
         if args.command == "retest":
             return _retest(args.folder)
-        return _run(args.folder, args.auto_wait)
+        return _run(args.folder, args.auto_wait, args.parallel)
     except QuotaReached as exc:
         print(f"Hata: {exc}\nBeklemesi için: run --auto-wait", file=sys.stderr)
         return 2
@@ -106,17 +116,24 @@ def _studio(folder: Path) -> int:
     return 0
 
 
-def _run(folder: Path, auto_wait: bool) -> int:
+def _run(folder: Path, auto_wait: bool, parallel: int) -> int:
     experiment = load_experiment(folder)
     prices = load_prices(experiment.root)  # bozuk liste koşulardan önce söylensin
     total = len(experiment.tasks) * len(experiment.arms) * experiment.repeats
-    print(f"{experiment.root.name}: {total} koşu", flush=True)
+    together = f", aynı anda en çok {parallel}" if parallel > 1 else ""
+    print(f"{experiment.root.name}: {total} koşu{together}", flush=True)
     if chosen := describe(experiment):
         print(judge.announce(chosen), flush=True)
     if chosen := describe_jev(experiment):
         print("\n".join([jev.plan(chosen), *jev.warnings(chosen)]), flush=True)
 
-    run_experiment(experiment, _printer(prices), wait=_wait if auto_wait else None)
+    run_experiment(
+        experiment,
+        _printer(prices),
+        wait=_wait if auto_wait else None,
+        parallel=parallel,
+        holding=_hold,
+    )
     print()
     results = _report_results(experiment.root)
     print(f"\nKayıtlar: {experiment.results}")
@@ -149,13 +166,19 @@ def _printer(prices: Prices) -> Callable[[Progress], None]:
     return show
 
 
+def _hold(held: Held) -> None:
+    if held.running:
+        line = f"{holding(held.running)} Hemen durdurmak için Ctrl+C."
+        print(f"{clean(held.reason)}\n{line}", flush=True)
+
+
 def _wait(stop: QuotaReached) -> None:
     def show(pause: Pause) -> None:
         line = f"{waiting(pause, datetime.now(UTC))} Durdurmak için Ctrl+C."
         print(f"{clean(pause.reason)}\n{line}", flush=True)
 
     wait_for_quota(stop, show)
-    print("Bekleme bitti, aynı koşu yeniden deneniyor.", flush=True)
+    print("Bekleme bitti, kotaya takılan iş yeniden deneniyor.", flush=True)
 
 
 def _report(folder: Path) -> int:

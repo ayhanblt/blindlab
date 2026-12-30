@@ -2,8 +2,9 @@
 
 Durdurma, terminaldeki Ctrl+C ile aynı yoldan geçer.
 
-Olaylar: ("step", Step), ("progress", Progress), ("end", durum, açıklama). Kota beklemesi başlarken
-("pause", Pause), bitince ("pause", None). Altın çözüm denetimi ("validated", Validation) gönderir.
+Olaylar: ("step", Step), ("progress", Progress), ("held", Held), ("end", durum, açıklama). Kota
+beklemesi başlarken ("pause", Pause), bitince ("pause", None). Altın çözüm denetimi ("validated",
+Validation) gönderir. Hepsini sürecin ana iş parçacığı yazar.
 """
 
 from __future__ import annotations
@@ -30,11 +31,11 @@ from blindlab.report.prices import load_prices
 DONE, STOPPED, FAILED = "done", "stopped", "failed"
 
 
-def run(events: Connection, root: Path, auto_wait: bool) -> None:
+def run(events: Connection, root: Path, auto_wait: bool, parallel: int = 1) -> None:
     def job() -> None:
         experiment = load_experiment(root)
         prices = load_prices(root)  # bozuk liste koşulardan önce söylensin
-        _follow(events, experiment, auto_wait)
+        _follow(events, experiment, auto_wait, parallel)
         page.save(experiment.results, root.name, load_results(experiment.results), prices)
 
     _work(events, job)
@@ -56,7 +57,7 @@ def install(events: Connection) -> None:
     _work(events, environment.prepare)
 
 
-def _follow(events: Connection, experiment: Experiment, auto_wait: bool) -> None:
+def _follow(events: Connection, experiment: Experiment, auto_wait: bool, parallel: int = 1) -> None:
     def wait_and_tell(stop: QuotaReached) -> None:
         wait_for_quota(stop, lambda pause: events.send(("pause", pause)))
         events.send(("pause", None))
@@ -66,6 +67,8 @@ def _follow(events: Connection, experiment: Experiment, auto_wait: bool) -> None
         lambda progress: events.send(("progress", progress)),
         lambda step: events.send(("step", step)),
         wait_and_tell if auto_wait else None,
+        parallel,
+        lambda held: events.send(("held", held)),
     )
 
 

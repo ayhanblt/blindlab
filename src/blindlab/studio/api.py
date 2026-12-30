@@ -11,6 +11,7 @@ from urllib.parse import quote
 
 from blindlab import __version__
 from blindlab.core import environment, task_files
+from blindlab.core.crew import require_parallel
 from blindlab.core.experiment import load_experiment
 from blindlab.core.pilot import pilot_of
 from blindlab.errors import EvalError
@@ -171,7 +172,9 @@ def status(request: Request) -> dict:
 
 
 def start(request: Request) -> dict:
-    request.studio.sessions.start(request.root, request.body.get("auto_wait") is True)
+    body = request.body
+    parallel = require_parallel(body.get("parallel", 1))
+    request.studio.sessions.start(request.root, body.get("auto_wait") is True, parallel)
     return {}
 
 

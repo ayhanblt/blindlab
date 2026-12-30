@@ -1,21 +1,19 @@
-"""Deneyi baştan sona yürütür: planı çıkarır, koşuları sırayla yaptırır, kayıtları yazar."""
+"""Deneyi baştan sona yürütür: planı çıkarır, koşuları yaptırır, kayıtları yazar."""
 
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass, field
-from functools import partial
 from pathlib import Path
 
-from blindlab import PRODUCT_NAME, __version__
 from blindlab.core import jev, judging
-from blindlab.core.access import JUDGE, Access, resolve_access
-from blindlab.core.audits import Audit
-from blindlab.core.comparisons import Comparison
-from blindlab.core.entries import input_digest, run_entry, run_job, tests_entry
-from blindlab.core.experiment import Experiment, Task
-from blindlab.core.patience import Wait, patiently
-from blindlab.core.plan import Run, Step, plan_runs
+from blindlab.core.access import JUDGE, resolve_access
+from blindlab.core.agent_runs import AgentRuns, Listeners, Setup, agent_job, examine_delivery
+from blindlab.core.crew import carry_out, require_parallel
+from blindlab.core.entries import run_entry, tests_entry
+from blindlab.core.experiment import Experiment
+from blindlab.core.patience import Wait
+from blindlab.core.plan import Step, plan_runs
+from blindlab.core.progress import Held, Progress
 from blindlab.core.records import (
     Attempts,
     read_current,
@@ -24,12 +22,9 @@ from blindlab.core.records import (
     write_current,
 )
 from blindlab.core.results import Result, load_result
-from blindlab.core.running import Call, run_call
-from blindlab.core.testing import examine
 from blindlab.core.traces import fingerprint
 from blindlab.errors import EvalError
 from blindlab.runner import docker, jobs, network, tester
-from blindlab.runner.files import changes
 
 _JUDGE_IMAGE_HELP = (
     "Hakemin programı deneyin imajında yoksa [judge] bölümüne onun bulunduğu imajı yaz"
@@ -37,38 +32,22 @@ _JUDGE_IMAGE_HELP = (
 )
 
 
-@dataclass(frozen=True)
-class Progress:
-    """Biten veya önceden bitmiş bulunan bir koşu, kıyas ya da denetim. Arayüze verilir."""
-
-    index: int
-    total: int
-    result: Result | Comparison | Audit
-    reused: bool
-
-
-@dataclass(frozen=True)
-class _Setup:
-    image: str
-    image_id: str
-    versions: dict[str, str]
-    access: dict[str, Access]
-    owner: str
-    judge: judging.Setup | None
-    jev_key: str | None = field(repr=False)
-
-
 def run_experiment(
     experiment: Experiment,
     report: Callable[[Progress], None],
     starting: Callable[[Step], None] = lambda step: None,
     wait: Wait | None = None,
+    parallel: int = 1,
+    holding: Callable[[Held], None] = lambda held: None,
 ) -> list[dict]:
     """Eksik koşuları ve testleri yapar. Her koşunun son ajan kaydını döndürür.
 
     `starting`, sırası gelen koşuyu veya kıyası başlamadan önce haber verir. `wait` verilirse kota
     dolunca çağrılır, dönünce aynı iş yeniden denenir. Verilmezse deney kota dolunca durur.
+    `parallel` yalnızca ajan koşuları ve testleri içindir, hakem ve Jev sırayla çalışır. `holding`,
+    paralel koşuda bir iş sonuç vermeden durunca çağrılır.
     """
+    require_parallel(parallel)
     with results_lock(experiment.results):
         setup = _prepare(experiment)
         runs = plan_runs(experiment)
@@ -77,7 +56,7 @@ def run_experiment(
             "repeats": experiment.repeats,
             "tasks": [task.id for task in experiment.tasks],
             "arms": [arm.id for arm in experiment.arms],
-            "runs": [run_entry(experiment, run, _job(experiment, run, setup)) for run in runs],
+            "runs": [run_entry(experiment, run, agent_job(experiment, run, setup)) for run in runs],
             "judge": judging.describe(experiment),
             "jev": jev.describe(experiment),
         }
@@ -85,17 +64,8 @@ def run_experiment(
         current["audits"] = jev.entries(experiment, current["runs"])
         write_current(experiment.results, current)
 
-        records = []
-        for index, run in enumerate(runs):
-            starting(Step(run.task.id, (run.arm.id,), run.repeat))
-            work = partial(_run_agent, experiment, run, setup, current, index)
-            attempt, reused = patiently(work, wait)
-            entry = current["runs"][index]
-            if run.task.tests and Attempts(experiment.results / entry["folder"]).finished():
-                _examine(experiment, run.task, entry, attempt, setup.image_id, setup.owner)
-            records.append(read_record(attempt))
-            result = load_result(experiment.results, entry)
-            report(Progress(index + 1, len(runs), result, reused))
+        work = AgentRuns(experiment, runs, setup, current, Listeners(report, starting, holding))
+        carry_out(work, len(runs), parallel, wait)
 
         # Teslimler belli oldu, neyin kıyaslanıp denetleneceği şimdi kesinleşir.
         current["comparisons"] = judging.entries(experiment, setup.judge, current["runs"])
@@ -105,7 +75,7 @@ def run_experiment(
             report(Progress(*step))
         for step in jev.audit(experiment, setup.jev_key, current, starting):
             report(Progress(*step))
-        return records
+        return work.records
 
 
 def retest_experiment(experiment: Experiment, report: Callable[[Progress], None]) -> list[Result]:
@@ -146,7 +116,7 @@ def retest_experiment(experiment: Experiment, report: Callable[[Progress], None]
         results = []
         for index, (entry, attempt, image_id) in enumerate(waiting, start=1):
             task = tasks[entry["task"]]
-            tested = _examine(experiment, task, entry, attempt, image_id, owner)
+            tested = examine_delivery(experiment, task, entry, attempt, image_id, owner)
             results.append(load_result(experiment.results, entry))
             report(Progress(index, len(waiting), results[-1], not tested))
 
@@ -172,36 +142,7 @@ def _fingerprints(experiment: Experiment, runs: list[dict]) -> dict[tuple, dict]
     }
 
 
-def _examine(
-    experiment: Experiment, task: Task, entry: dict, attempt: Path, image_id: str, owner: str
-) -> bool:
-    bench = tester.Bench(
-        image_id=image_id,
-        owner=owner,
-        timeout_seconds=experiment.timeout_seconds,
-        tests=task.tests.folder,
-        attempt=attempt,
-    )
-    return examine(task.tests, entry["tests"]["folder"], bench)
-
-
-def _run_agent(
-    experiment: Experiment, run: Run, setup: _Setup, current: dict, index: int
-) -> tuple[Path, bool]:
-    """Koşunun denemesi ve önceden bitmiş olup olmadığı."""
-    # Dosyalar deney sürerken değişmiş olabilir, özet koşudan hemen önce yeniden alınır.
-    job = _job(experiment, run, setup)
-    entry = run_entry(experiment, run, job)
-    if entry != current["runs"][index]:
-        current["runs"][index] = entry
-        write_current(experiment.results, current)
-    attempts = Attempts(experiment.results / entry["folder"])
-    if finished := attempts.finished():
-        return finished, True
-    return run_call(_call(run, job, setup), attempts), False
-
-
-def _prepare(experiment: Experiment) -> _Setup:
+def _prepare(experiment: Experiment) -> Setup:
     """Eksik imaj, giriş, ajan veya test programı hiçbir koşu başlamadan söylenir."""
     jev_key = jev.resolve_key(experiment)
     image_id = docker.resolve_image(experiment.image)
@@ -226,35 +167,4 @@ def _prepare(experiment: Experiment) -> _Setup:
         used.append(chosen.agent)
     if any(agent.network for agent in used):
         network.prepare()
-    return _Setup(experiment.image, image_id, versions, access, owner, judge, jev_key)
-
-
-def _job(experiment: Experiment, run: Run, setup: _Setup) -> jobs.Job:
-    return run_job(experiment, run, setup.image_id, setup.access[run.arm.id])
-
-
-def _call(run: Run, job: jobs.Job, setup: _Setup) -> Call:
-    agent = run.arm.agent
-    head = {
-        "schema": 1,
-        "engine": {"name": PRODUCT_NAME, "version": __version__},
-        "task": run.task.id,
-        "arm": run.arm.id,
-        "repeat": run.repeat,
-        "input_digest": input_digest(job),
-        "agent": {"name": agent.name, "version": setup.versions[agent.name]},
-        "access": setup.access[run.arm.id].source,
-        "requested_model": run.arm.model,
-        "image": {"name": setup.image, "id": setup.image_id},
-        "timeout_seconds": job.timeout_seconds,
-        "network": job.network,
-        "env_names": sorted(job.env),  # değerler gizli olabilir, kayda girmez
-    }
-
-    def finish(record: dict, outcome: jobs.Outcome, text: str) -> dict:
-        return {
-            "changes": changes(job.bundle.manifest, outcome.delivery),
-            "skipped_entries": outcome.skipped,
-        }
-
-    return Call(job, run.label, setup.owner, agent.output, head, finish)
+    return Setup(experiment.image, image_id, versions, access, owner, judge, jev_key)

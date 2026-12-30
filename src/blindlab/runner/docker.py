@@ -12,6 +12,7 @@ from typing import IO
 
 from blindlab import PACKAGE_NAME
 from blindlab.errors import DockerError, DockerUnavailable, EvalError
+from blindlab.runner import stopping
 
 
 def owner_label(results: Path) -> str:
@@ -66,10 +67,14 @@ def open_container(*args: str, **options: object) -> str:
     Komut yarıda kesilirse Docker kabı yine de kurar ve kimse silmez. Bu yüzden komut ayrı bir iş
     parçacığında sonuna kadar gider, bu sırada durdurma gelirse kurulan kap hemen silinir.
     """
+    stop = stopping.current()
+    stop.check()
     with ThreadPoolExecutor(1) as pool:
         opening = pool.submit(call, *args, **options)
         try:
-            return opening.result()
+            container = opening.result()
+            stop.check()
+            return container
         except KeyboardInterrupt:
             if opening.exception() is None:
                 remove(opening.result())
@@ -84,13 +89,14 @@ def attach(
     if stdin is not None:
         args.insert(2, "--interactive")
     # Yeni oturum: Ctrl+C önce motora gelsin, kabı motor silsin.
-    with subprocess.Popen(
+    client = subprocess.Popen(
         args,
         stdin=subprocess.DEVNULL if stdin is None else stdin,
         stdout=out,
         stderr=err,
         start_new_session=True,
-    ) as process:
+    )
+    with client as process, stopping.current().watching(process):
         try:
             return False, process.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
@@ -112,12 +118,13 @@ def attach_terminal(container: str) -> int:
 def copy_out[T](container: str, path: str, receive: Callable[[IO[bytes]], T]) -> T:
     """Kaptaki yolu paket (tar) akışı olarak `receive` işlevine verir."""
     broken = None
-    with subprocess.Popen(
+    client = subprocess.Popen(
         ["docker", "cp", f"{container}:{path}", "-"],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         start_new_session=True,
-    ) as process:
+    )
+    with client as process, stopping.current().watching(process):
         try:
             result = receive(process.stdout)
         except DockerError as exc:  # paket yarım geldi, asıl nedeni Docker söyler

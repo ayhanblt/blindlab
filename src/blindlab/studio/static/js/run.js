@@ -2,7 +2,7 @@
 import { get, post } from "./api.js";
 import { h, heading, notice, show } from "./dom.js";
 import { hasUnsavedDraft } from "./drafts.js";
-import { checkField } from "./fields.js";
+import { checkField, pickButtons } from "./fields.js";
 import { matrix, sameRun } from "./matrix.js";
 import { pilotCard } from "./pilot.js";
 import { STATES, progress, totalsList } from "./progress.js";
@@ -17,7 +17,7 @@ export async function runScreen({ page, key, about, signal }) {
   const board = h("section", { class: "card" });
   const detail = h("section", { class: "card detail", "aria-live": "polite" });
   let status = await get(address);
-  const options = { auto_wait: status.session?.auto_wait ?? false };
+  const options = { auto_wait: status.session?.auto_wait ?? false, parallel: status.session?.parallel ?? 1 };
   let selected = null;
   let drawn = "";
   let timer;
@@ -56,9 +56,9 @@ export async function runScreen({ page, key, about, signal }) {
 
   function render() {
     const { session } = status;
-    const step = session?.step;
+    const steps = !session || session.auditing || session.pause ? [] : session.steps.filter(({ arms }) => arms.length === 1);
     const runs = status.runs.map((run) =>
-      step?.arms.length === 1 && !session.auditing && !session.pause && sameRun(run, { ...step, arm: step.arms[0] }) ? { ...run, state: "running" } : run);
+      steps.some((step) => sameRun(run, { ...step, arm: step.arms[0] })) ? { ...run, state: "running" } : run);
     show(controls, bar(status, act, key, options));
     show(before, !session?.active && [
       hasUnsavedDraft(key) && notice("Deney Kur ekranında kaydedilmemiş değişikliğin var. Çalıştırınca kayıtlı hali kullanılır."),
@@ -81,7 +81,7 @@ export async function runScreen({ page, key, about, signal }) {
   render();
 }
 
-function bar({ session, runs, totals }, act, key, options) {
+function bar({ session, runs, totals, parallel }, act, key, options) {
   const active = session?.active;
   // Sağlayıcı hatasına (ör. kota) takılan koşu da baştan yapılacak.
   const waiting = runs.filter(({ state }) => state === "waiting" || state === "provider").length;
@@ -98,6 +98,10 @@ function bar({ session, runs, totals }, act, key, options) {
       !active && h("p", { class: "hint" }, "Biten ve ayarı değişmeyen koşular yeniden yapılmaz.")),
       !active && checkField("Kota dolunca bekle (auto-wait)", options, "auto_wait", () => {}, {
         hint: "Deney durmaz, kota yenilenince aynı koşu baştan yapılır. Haftalık kota günlerce bekletebilir." })),
+    !active && h("div", {},
+      h("div", { class: "choice" }, h("span", {}, "Aynı anda koşu"),
+        pickButtons("Aynı anda koşu", parallel.choices, options.parallel, (count) => { options.parallel = count; })),
+      h("p", { class: "hint" }, `${parallel.advice} Hakem ve Jev her zaman sırayla çalışır.`)),
     session?.message && notice(session.message, "problem"),
     totalsList(session, totals),
     !active && started && h("a", { class: unfinished ? "button" : "button primary", href: `#/${key}/sonuc` }, "Sonuçları aç"),

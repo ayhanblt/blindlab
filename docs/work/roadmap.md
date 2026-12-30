@@ -26,7 +26,6 @@ Gerçek modelle yapılan her deneme kota harcar, Ayhan'a sorulup yapılır.
 
 ## Sonraya bırakılan
 
-- Koşuları paralel yapma.
 - İnsan hakemine başka kıyas biçimleri. Neyin ekleneceği belli değil. Ayhan, 27 Aralık 2026'da iletilen sözü: "ilk sürüm bu şekilde uygun ilerde daha farklı alternatifler ekleyebiliriz."
 
 ## Kabul edilmemiş fikirler

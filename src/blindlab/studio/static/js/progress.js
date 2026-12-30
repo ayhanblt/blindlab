@@ -13,7 +13,8 @@ export const STATES = {
 
 export function progress(session) {
   return [
-    session.step && h("p", { class: "hint" }, stepText(session)),
+    session.steps.length > 0 && h("p", { class: "hint" }, stepText(session)),
+    session.held?.map((line) => h("p", { class: "hint" }, line)),
     session.pause?.map((line) => h("p", { class: "hint" }, line)),
     session.auto_wait && !session.pause && h("p", { class: "hint" }, "Kota dolarsa yenilenmesi beklenecek."),
   ];
@@ -25,12 +26,16 @@ export const totalsList = (session, totals) => h("dl", { class: "totals" },
 
 const fact = (name, value) => h("div", {}, h("dt", {}, name), h("dd", { class: /^[$\d][\d./]*( dk \d+)?( sn)?$/.test(value) && "number" }, value));
 
-function stepText({ step, judged, audited, auditing }) {
+const runText = ({ task, arms, repeat }) => `${task} / ${arms[0]} / ${repeat}. tekrar`;
+
+function stepText({ steps, judged, audited, auditing }) {
+  const [step] = steps;
   if (auditing) {
     const count = audited ? ` (${audited[0]}/${audited[1]} teslim bitti)` : "";
-    return `Jev: ${step.task} / ${step.arms[0]} / ${step.repeat}. tekrar${count}`;
+    return `Jev: ${runText(step)}${count}`;
   }
-  if (step.arms.length === 1) return `${step.task} / ${step.arms[0]} / ${step.repeat}. tekrar`;
+  if (steps.length > 1) return `Aynı anda ${steps.length} koşu sürüyor: ${steps.map(runText).join(", ")}`;
+  if (step.arms.length === 1) return runText(step);
   const count = judged ? ` (${judged[0]}/${judged[1]} kıyas bitti)` : "";
   return `Hakem: ${step.task} / ${step.repeat}. tekrar / ${step.arms.join(" - ")}${count}`;
 }

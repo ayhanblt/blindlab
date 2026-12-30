@@ -1,7 +1,7 @@
 // Kalibrasyon: yalnızca ilk kolu (V0) koşar, her görevin çok kolay mı çok zor mu olduğunu gösterir.
 import { get, post } from "./api.js";
 import { h, notice, show } from "./dom.js";
-import { checkField } from "./fields.js";
+import { checkField, pickButtons } from "./fields.js";
 import { STATES, progress, totalsList } from "./progress.js";
 
 const POLL = 1000;
@@ -72,8 +72,7 @@ export function pilotCard({ key, signal, open }) {
     closed();
     return [
       h("div", { class: "choice" },
-        h("div", { class: "options", role: "group", "aria-label": "Pilotun tekrar sayısı" }, choices.map((count) =>
-          h("button", { type: "button", "aria-pressed": String(count === repeats), onclick: () => { repeats = count; refresh(); } }, `${count} tekrar`))),
+        pickButtons("Pilotun tekrar sayısı", choices, repeats, (count) => { repeats = count; refresh(); }, (count) => `${count} tekrar`),
         checkField("Kota dolunca bekle (auto-wait)", options, "auto_wait", () => {})),
       repeats === 1 && h("p", { class: "hint" }, "Tek tekrarda orta bant çıkmaz, yalnızca tavan veya taban görünür."),
       place,

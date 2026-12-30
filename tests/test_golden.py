@@ -128,7 +128,7 @@ def test_studio_runs_the_check_and_the_pilot(ready):
         assert client.post(f"{one}/pilot/start", repeats=1)[0] == 200
         assert "pilotu çalışıyor" in client.post(f"{one}/run/start")[1]["error"]
         limit = time.monotonic() + 30
-        while not (client.get(f"{one}/pilot")[1]["session"]["step"]):
+        while not (client.get(f"{one}/pilot")[1]["session"]["steps"]):
             assert time.monotonic() < limit
             time.sleep(0.05)
         client.post(f"{one}/pilot/stop")

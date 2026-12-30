@@ -45,6 +45,16 @@ export function choiceField(label, data, name, changed, options, { hint } = {}) 
   return field(label, hint, input);
 }
 
+// Yan yana düğmelerden biri seçilir, seçim `pick` işlevine verilir.
+export function pickButtons(label, choices, chosen, pick, text = String) {
+  const buttons = choices.map((choice) => h("button", { type: "button", "aria-pressed": String(choice === chosen),
+    onclick: () => {
+      buttons.forEach((button, index) => button.setAttribute("aria-pressed", String(choices[index] === choice)));
+      pick(choice);
+    } }, text(choice)));
+  return h("div", { class: "options", role: "group", "aria-label": label }, buttons);
+}
+
 export function checkField(label, data, name, changed, { hint } = {}) {
   const input = h("input", { type: "checkbox", checked: data[name],
     onchange: () => { data[name] = input.checked; changed(); } });

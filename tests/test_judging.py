@@ -44,13 +44,14 @@ def test_identical_arms_never_get_a_winner_from_a_position_biased_judge(folder, 
     assert asks(folder) == before and folder.containers() == []
 
 
-def test_better_arm_wins_in_both_orders_and_failed_pairs_stay_out(folder, capsys):
+@pytest.mark.parametrize("options", [[], ["--parallel", "2"]])
+def test_better_arm_wins_in_both_orders_and_failed_pairs_stay_out(folder, capsys, options):
     agent = BY_ARM + 'case "$1" in *iki) [ -e bozuk ] && rm cevap ;; esac; true'
     setup(folder, LONGER, agent, tasks=("g1", "g2"))
     folder.task("g2", prompt="görev g2", bozuk="1")
     for task in ("g1", "g2"):
         folder.hidden_tests(task, var="[ -e /workspace/cevap ]")
-    assert main(["run", str(folder.root)]) == 0
+    assert main(["run", *options, str(folder.root)]) == 0
     shown, table = rows(capsys)
     assert table["Hakem: kazanma/beraberlik/kaybetme"] == ["1/0/0", "0/0/1"]
     assert "testten geçmediği için kıyaslanmadı: 1" in shown
