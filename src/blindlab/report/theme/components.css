@@ -1,20 +1,20 @@
-/* Raporun ve Studio'nun ortak parçaları. */
+/* Raporun, Studio'nun ve vitrinin ortak parçaları. */
 * { box-sizing: border-box; }
 ::selection { background: var(--accent); color: var(--on-accent); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
 
 body {
   margin: 0;
-  background: var(--page);
+  background: radial-gradient(circle, var(--dot) 1px, transparent 1px) 0 0 / 20px 20px var(--page);
   color: var(--ink);
   font: 0.9375rem/1.55 var(--sans);
   accent-color: var(--accent);
   scrollbar-color: var(--edge) transparent;
 }
 
-h1, h2 { font-family: var(--serif); font-weight: 600; text-wrap: balance; overflow-wrap: anywhere; }
-h1 { margin: 0; font-size: 2.125rem; line-height: 1.15; letter-spacing: -0.015em; }
-h2 { margin: 0 0 1rem; font-size: 1.375rem; line-height: 1.25; }
+h1, h2 { font-weight: 600; text-wrap: balance; overflow-wrap: anywhere; }
+h1 { margin: 0; font-size: 2rem; line-height: 1.19; letter-spacing: -0.025em; }
+h2 { margin: 0 0 1rem; font-size: 1.375rem; line-height: 1.27; letter-spacing: -0.015em; }
 h3 { margin: 1.75rem 0 0.625rem; font-size: 0.9375rem; line-height: 1.4; }
 p { margin: 0 0 0.75rem; }
 p, li { max-width: 72ch; overflow-wrap: anywhere; }
@@ -27,6 +27,7 @@ small { font-size: 0.8125rem; }
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--card);
+  box-shadow: var(--shadow);
 }
 
 .warning {
@@ -38,31 +39,30 @@ small { font-size: 0.8125rem; }
   background: var(--warn);
 }
 
+/* Logo ve ad */
+.brand { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--ink); text-decoration: none; }
+.logo { flex: none; width: 1.875rem; height: 1.875rem; }
+.logo-shut, .logo-bar { fill: var(--accent); }
+.logo-open { fill: var(--sheet); stroke: var(--ink); }
+.wordmark { font-size: 1.375rem; font-weight: 600; line-height: 1; letter-spacing: -0.025em; }
+
 /* Tema düğmesi */
-.theme { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--soft); font-size: 0.8125rem; cursor: pointer; white-space: nowrap; }
+.theme { position: relative; display: inline-grid; flex: none; place-items: center; width: 2.25rem; height: 2.25rem; }
 .theme input {
   appearance: none;
-  position: relative;
-  width: 2.25rem;
-  height: 1.25rem;
+  position: absolute;
+  inset: 0;
   margin: 0;
-  border: 1px solid var(--edge);
-  border-radius: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
   background: var(--card);
   cursor: pointer;
+  transition: border-color var(--quick);
 }
-.theme input::before {
-  content: "";
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 0.875rem;
-  height: 0.875rem;
-  border-radius: 50%;
-  background: var(--soft);
-  transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-.theme input:checked::before { transform: translateX(1rem); background: var(--accent); }
+.theme input:hover { border-color: var(--accent); }
+.theme svg { position: relative; grid-area: 1 / 1; width: 1.125rem; height: 1.125rem; fill: none; stroke: var(--ink); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.theme .sun, .theme input:checked ~ .moon { visibility: hidden; }
+.theme input:checked ~ .sun { visibility: visible; }
 
 /* Tablo */
 .scroll { overflow-x: auto; }
@@ -70,7 +70,7 @@ table { width: 100%; border-collapse: collapse; }
 th, td { padding: 0.625rem 1.25rem 0.625rem 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
 th { font-weight: 400; }
 td { min-width: 9rem; font-family: var(--mono); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
-thead th { padding-top: 0; border-bottom-color: var(--edge); font-weight: 600; overflow-wrap: anywhere; }
+thead th { padding-top: 0; font-weight: 600; overflow-wrap: anywhere; }
 tbody th { min-width: 12rem; }
 tbody tr:last-child > * { border-bottom: 0; }
 /* Çok kollu tabloda yana kayınca satırın adı görünür kalır. */
@@ -85,16 +85,16 @@ td small, .words { font-family: var(--sans); }
   width: 1.625rem;
   height: 1.625rem;
   border: 1px solid transparent;
-  border-radius: 5px;
+  border-radius: var(--radius-small);
 }
 .mark svg { width: 0.875rem; height: 0.875rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.mark.passed { background: var(--good-soft); color: var(--good); }
+.mark.passed { background: var(--passed); color: var(--on-status); }
 .mark.finished { background: var(--accent-soft); color: var(--accent); }
-.mark.task { background: var(--bad-soft); color: var(--bad); }
-.mark.timeout, .mark.tool { background: var(--late-soft); color: var(--late); }
+.mark.task { background: var(--failed); color: var(--on-status); }
+.mark.timeout, .mark.tool { background: var(--expired); color: var(--on-status); }
 .mark.provider, .mark.infra { border: 1px dashed var(--edge); background: var(--out-soft); color: var(--out); }
-.mark.waiting { border-color: var(--line); color: var(--soft); }
-.mark.running { border-color: var(--accent); color: var(--accent); }
+.mark.waiting { border-color: var(--line); background: var(--band); color: var(--soft); }
+.mark.running { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 .legend { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin: 1rem 0 0; padding: 0; max-width: none; list-style: none; color: var(--soft); font-size: 0.8125rem; }
 .legend li { display: inline-flex; align-items: center; gap: 0.5rem; margin: 0; }
 

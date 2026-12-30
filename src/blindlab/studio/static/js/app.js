@@ -2,6 +2,7 @@
 import { get } from "./api.js";
 import { h, notice, show } from "./dom.js";
 import { hasUnsavedDraft } from "./drafts.js";
+import { showHealth } from "./health.js";
 import { libraryScreen } from "./library.js";
 import { resultsScreen } from "./results.js";
 import { reviewScreen } from "./review.js";
@@ -17,7 +18,7 @@ const SCREENS = [
 const STEPS = SCREENS.filter(({ within }) => !within);
 const view = document.getElementById("view");
 const steps = document.getElementById("steps");
-const brand = document.querySelector(".brand");
+const product = document.title;
 let about;
 let leave = new AbortController();
 
@@ -26,9 +27,12 @@ async function navigate() {
   leave = new AbortController();
   const [, key, name] = location.hash.split("/");
   const screen = key ? SCREENS.find((known) => known.name === name) ?? SCREENS[0] : null;
-  const current = screen?.within ?? screen?.name ?? SCREENS[0].name;
-  show(steps, STEPS.map((known) => step(known, key, known.name === current)));
-  document.title = `${screen?.title ?? "Deneyler"} | ${brand.textContent}`;
+  const current = screen?.within ?? screen?.name;
+  show(steps, link("Deneyler", "#/", !screen), STEPS.map(({ name: own, title }) => key
+    ? link(title, `#/${key}/${own}`, own === current)
+    : h("span", { class: "step", "aria-disabled": "true" }, title)));
+  showHealth();
+  document.title = `${screen?.title ?? "Deneyler"} | ${product}`;
   const page = h("div", { class: `screen ${screen?.name ?? "deneyler"}` });
   show(view, page);
   window.scrollTo(0, 0);
@@ -40,11 +44,7 @@ async function navigate() {
   }
 }
 
-function step({ name, title }, key, current) {
-  if (!key && !current) return h("span", { class: "step", "aria-disabled": "true" }, title);
-  const props = { class: "step", href: key ? `#/${key}/${name}` : "#/" };
-  return h("a", current ? { ...props, "aria-current": "page" } : props, title);
-}
+const link = (title, href, current) => h("a", { class: "step", href, "aria-current": current && "page" }, title);
 
 window.addEventListener("hashchange", navigate);
 window.addEventListener("beforeunload", (event) => {

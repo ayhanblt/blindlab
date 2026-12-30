@@ -35,7 +35,9 @@ def render(name: str, results: Results, prices: Prices, root: Path) -> str:
         f'<meta http-equiv="Content-Security-Policy" content="{_POLICY}">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         f"<title>{title}: deney raporu</title><style>{theme.stylesheet()}</style></head>\n"
-        f'<body><main class="paper">{theme.SWITCH}\n{article(name, results, prices, root)}\n'
+        '<body><main class="paper"><div class="masthead">'
+        f'<span class="brand">{theme.brand()}</span>'
+        f"{theme.SWITCH}</div>\n{article(name, results, prices, root)}\n"
         "</main></body></html>\n"
     )
 

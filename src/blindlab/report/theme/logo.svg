@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="logo" viewBox="0 0 24 24" aria-hidden="true">
+  <style>@media (prefers-color-scheme: dark) { .logo-shut, .logo-bar { fill: #80b3c5 } .logo-open { fill: #1b1a17; stroke: #ede8df } }</style>
+  <rect class="logo-shut" x="2.5" y="2" width="8.5" height="17" rx="2" fill="#1d5464"/>
+  <rect class="logo-open" x="13.55" y="5.55" width="7.4" height="15.9" rx="1.45" fill="#faf7f2" stroke="#1b1a17" stroke-width="1.1"/>
+  <rect class="logo-bar" x="15.55" y="9" width="3.4" height="9" rx="1" fill="#1d5464"/>
+</svg>

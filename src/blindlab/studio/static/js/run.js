@@ -1,25 +1,30 @@
-// Çalıştır ve İzle: tek başlat / durdur düğmesi, canlı matris ve seçili koşunun özeti.
+// Çalıştır ve İzle: ayarlar ve başlat / durdur, toplamlar, canlı matris, seçili koşunun özeti.
 import { get, post } from "./api.js";
-import { h, heading, notice, show } from "./dom.js";
+import { h, notice, show } from "./dom.js";
 import { hasUnsavedDraft } from "./drafts.js";
 import { checkField, pickButtons } from "./fields.js";
-import { matrix, sameRun } from "./matrix.js";
+import { matrix, sameRun, undone } from "./matrix.js";
 import { pilotCard } from "./pilot.js";
-import { STATES, progress, totalsList } from "./progress.js";
+import { stateBadge, stateNote, statusStrip, totalsList } from "./progress.js";
 import { runDetail } from "./run-detail.js";
 
 const POLL = 1000;
 
 export async function runScreen({ page, key, about, signal }) {
   const address = `experiments/${key}/run`;
-  const controls = h("section", { class: "card controls" });
+  const state = h("span");
+  const actions = h("div", { class: "actions" });
+  const after = h("div");
   const before = h("div");
-  const board = h("section", { class: "card" });
-  const detail = h("section", { class: "card detail", "aria-live": "polite" });
+  const totals = h("div");
+  const board = h("section", { class: "card board" });
+  const detail = h("section", { class: "card detail", "aria-live": "polite", hidden: true });
+  const strip = h("aside", { class: "strip", "aria-label": "Süren iş", hidden: true });
   let status = await get(address);
   const options = { auto_wait: status.session?.auto_wait ?? false, parallel: status.session?.parallel ?? 1 };
   let selected = null;
   let drawn = "";
+  let shown = "";
   let timer;
   if (signal.aborted) return;
   signal.addEventListener("abort", () => clearTimeout(timer));
@@ -41,6 +46,11 @@ export async function runScreen({ page, key, about, signal }) {
     button.disabled = true;
     try {
       await post(`${address}/${name}`, name === "start" ? options : {});
+      if (name === "start") { // asıl deney başlayınca pilot kartı matrisi aşağı itmesin
+        pilot.hidden = true;
+        mark();
+      }
+      shown = ""; // durum aynı kalsa da basılan düğme yeniden açılsın
       await refresh();
     } catch (error) {
       show(before, notice(error.message, "problem"));
@@ -49,7 +59,7 @@ export async function runScreen({ page, key, about, signal }) {
   }
 
   function select(run) {
-    selected = run;
+    selected = selected && sameRun(run, selected) ? null : run; // ikinci tıklama özeti kapatır
     drawn = "";
     render();
   }
@@ -59,7 +69,10 @@ export async function runScreen({ page, key, about, signal }) {
     const steps = !session || session.auditing || session.pause ? [] : session.steps.filter(({ arms }) => arms.length === 1);
     const runs = status.runs.map((run) =>
       steps.some((step) => sameRun(run, { ...step, arm: step.arms[0] })) ? { ...run, state: "running" } : run);
-    show(controls, bar(status, act, key, options));
+    drawControls();
+    show(totals, totalsList(session, status.totals));
+    strip.hidden = !session?.active;
+    if (session?.active) show(strip, statusStrip(session));
     show(before, !session?.active && [
       hasUnsavedDraft(key) && notice("Deney Kur ekranında kaydedilmemiş değişikliğin var. Çalıştırınca kayıtlı hali kullanılır."),
       ...status.warnings.map((line) => notice(line)),
@@ -75,40 +88,65 @@ export async function runScreen({ page, key, about, signal }) {
     if (session?.active) timer = setTimeout(refresh, POLL);
   }
 
-  show(page, heading(status.name, status.plan.map((line) => h("p", {}, line))), before,
-    pilotCard({ key, about, signal, open: !status.runs.some(({ state }) => state !== "waiting") }), controls,
-    h("div", { class: "watch" }, board, detail));
+  // Yalnızca değişince yeniden çizilir, yoksa düğmedeki klavye odağı her saniye kaybolurdu.
+  function drawControls() {
+    const { session, runs, parallel } = status;
+    const now = JSON.stringify([session?.active, session?.state, session?.message, runs.map((run) => run.state)]);
+    if (now === shown) return;
+    shown = now;
+    const kept = actions.contains(document.activeElement);
+    const view = summary(status);
+    show(state, session && stateBadge(session));
+    show(actions, !session?.active && settings(parallel, options), pilotToggle, buttons(view, session, act, key));
+    show(after, view.text && h("p", { class: "hint" }, view.text), session?.message && notice(session.message, "problem"));
+    if (kept && !actions.contains(document.activeElement)) actions.querySelector(".main")?.focus();
+  }
+
+  const pilotToggle = h("button", { type: "button", "aria-controls": "pilot", onclick: () => { pilot.hidden = !pilot.hidden; mark(); } }, "V0 pilotu");
+  const mark = () => pilotToggle.setAttribute("aria-expanded", String(!pilot.hidden));
+  const pilot = pilotCard({ key, about, signal, toggled: mark, open: !status.runs.some((run) => run.state !== "waiting") });
+  mark();
+  show(page,
+    h("section", { class: "card controls" },
+      h("header", {}, h("h1", {}, status.name, state), status.plan.map((line) => h("p", {}, line))), actions, after),
+    before, pilot, totals, h("div", { class: "watch" }, board, detail), strip);
   render();
 }
 
-function bar({ session, runs, totals, parallel }, act, key, options) {
-  const active = session?.active;
-  // Sağlayıcı hatasına (ör. kota) takılan koşu da baştan yapılacak.
-  const waiting = runs.filter(({ state }) => state === "waiting" || state === "provider").length;
+function summary({ session, runs }) {
+  const waiting = runs.filter(undone).length;
   const started = runs.some(({ state }) => state !== "waiting");
   // Koşular bittikten sonra hakemde de durmuş olabilir.
   const unfinished = waiting > 0 || (started && ["failed", "stopped"].includes(session?.state));
-  const button = active
-    ? h("button", { type: "button", class: "stop", disabled: session.state === "stopping", onclick: () => act("stop", button) }, "Durdur")
-    : h("button", { type: "button", class: unfinished && "primary", onclick: () => act("start", button) }, unfinished && started ? "Devam et" : "Çalıştır");
-  return [
-    h("div", { class: "lead" }, button, h("div", {},
-      h("p", { class: "state", role: "status" }, stateText(session, waiting)),
-      active && progress(session),
-      !active && h("p", { class: "hint" }, "Biten ve ayarı değişmeyen koşular yeniden yapılmaz.")),
-      !active && checkField("Kota dolunca bekle (auto-wait)", options, "auto_wait", () => {}, {
-        hint: "Deney durmaz, kota yenilenince aynı koşu baştan yapılır. Haftalık kota günlerce bekletebilir." })),
-    !active && h("div", {},
-      h("div", { class: "choice" }, h("span", {}, "Aynı anda koşu"),
-        pickButtons("Aynı anda koşu", parallel.choices, options.parallel, (count) => { options.parallel = count; })),
-      h("p", { class: "hint" }, `${parallel.advice} Hakem ve Jev her zaman sırayla çalışır.`)),
-    session?.message && notice(session.message, "problem"),
-    totalsList(session, totals),
-    !active && started && h("a", { class: unfinished ? "button" : "button primary", href: `#/${key}/sonuc` }, "Sonuçları aç"),
-  ];
+  const left = waiting ? `${waiting} koşu bekliyor.` : "Bütün koşular yapılmış.";
+  const note = session && stateNote(session);
+  const text = session?.active ? note ?? "" : `${note ?? left} Biten ve ayarı değişmeyen koşular yeniden yapılmaz.`;
+  return { started, unfinished, text };
 }
 
-function stateText(session, waiting) {
-  if (session) return STATES[session.state];
-  return waiting ? `${waiting} koşu bekliyor` : "Bütün koşular yapılmış";
+function buttons({ started, unfinished }, session, act, key) {
+  if (session?.active) {
+    const stop = h("button", { type: "button", class: "stop main", disabled: session.state === "stopping", onclick: () => act("stop", stop) }, "Durdur");
+    return stop;
+  }
+  const start = h("button", { type: "button", class: unfinished ? "primary main" : "main", onclick: () => act("start", start) }, unfinished && started ? "Devam et" : "Çalıştır");
+  return [start, started && h("a", { class: unfinished ? "button" : "button primary", href: `#/${key}/sonuc` }, "Sonuçları aç")];
+}
+
+// Seçimin etkisi seçilince söylenir.
+function settings(parallel, options) {
+  const hint = h("p", { class: "hint" });
+  const explain = () => {
+    hint.textContent = [
+      options.parallel > 1 && `${parallel.advice} Hakem ve Jev her zaman sırayla çalışır.`,
+      options.auto_wait && "Kota dolunca deney durmaz, yenilenince aynı koşu baştan yapılır. Haftalık kota günlerce bekletebilir.",
+    ].filter(Boolean).join(" ");
+  };
+  explain();
+  return [
+    h("div", { class: "choice" }, h("span", {}, "Aynı anda koşu"),
+      pickButtons("Aynı anda koşu", parallel.choices, options.parallel, (count) => { options.parallel = count; explain(); })),
+    checkField("Kota dolunca bekle", options, "auto_wait", explain),
+    hint,
+  ];
 }

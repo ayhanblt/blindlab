@@ -4,8 +4,9 @@ import { h, notice, path, show } from "./dom.js";
 import { badge } from "./matrix.js";
 
 export async function runDetail(node, address, run, marks, signal) {
+  node.hidden = !run;
   if (!run) {
-    show(node, h("p", { class: "blank" }, "Özetini görmek için matristen bir koşu seç."));
+    delete node.dataset.shown; // yanıtı geciken eski seçim kapalı kartı doldurmasın
     return;
   }
   const title = h("h2", {}, badge(run.state, marks), `${run.task} / ${run.arm} / ${run.repeat}. tekrar`);

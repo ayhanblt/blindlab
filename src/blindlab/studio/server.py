@@ -148,6 +148,9 @@ class _Handler(BaseHTTPRequestHandler):
         if path == "/theme.css":
             self._send(HTTPStatus.OK, "text/css; charset=utf-8", theme.stylesheet().encode())
             return
+        if path == "/logo.svg":
+            self._send(HTTPStatus.OK, _KINDS[".svg"], theme.LOGO.read_bytes())
+            return
         name = "index.html" if path == "/" else path.lstrip("/")
         file = (_STATIC / name).resolve()
         if not file.is_relative_to(_STATIC.resolve()) or not file.is_file():
@@ -156,6 +159,7 @@ class _Handler(BaseHTTPRequestHandler):
         content = file.read_bytes()
         if name == "index.html":
             content = content.replace(b"<!-- theme -->", theme.SWITCH.encode())
+            content = content.replace(b"<!-- brand -->", theme.brand().encode())
             content = content.replace(b"<!-- product -->", PRODUCT_NAME.encode())
         self._send(HTTPStatus.OK, f"{_KINDS[file.suffix]}; charset=utf-8", content)
 

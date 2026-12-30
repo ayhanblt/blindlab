@@ -1,24 +1,38 @@
 // Yürüyen deneyin ve pilotun ortak parçaları: durum adları, sıradaki iş ve toplamlar.
 import { clock, h } from "./dom.js";
 
-export const STATES = {
-  preparing: "Hazırlanıyor. Herkese açık imaj ilk kullanımda indirilir, bu biraz sürebilir.",
-  running: "Çalışıyor",
-  waiting: "Kota doldu, bekleniyor",
-  stopping: "Durduruluyor",
-  stopped: "Durduruldu. Kaldığı yerden devam edebilirsin.",
-  done: "Bitti",
-  failed: "Durdu",
+const STATES = {
+  preparing: ["Hazırlanıyor", "Herkese açık imaj ilk kullanımda indirilir, bu biraz sürebilir."],
+  running: ["Çalışıyor"],
+  waiting: ["Kota bekleniyor", "Kota doldu, bekleniyor."],
+  stopping: ["Durduruluyor"],
+  stopped: ["Durduruldu", "Kaldığı yerden devam edebilirsin."],
+  done: ["Bitti"],
+  failed: ["Durdu"],
 };
 
+export const stateBadge = ({ state }) => h("span", { class: `badge ${state}`, role: "status" }, STATES[state][0]);
+export const stateNote = ({ state }) => STATES[state][1];
+
 export function progress(session) {
+  return [stateNote(session), session.steps.length > 0 && stepText(session), ...quota(session)]
+    .map((line) => line && h("p", { class: "hint" }, line));
+}
+
+// Ekranın altındaki koyu şerit: solda süren iş, sağda kota.
+export function statusStrip(session) {
+  const { steps, auditing } = session;
+  const together = !auditing && steps.length > 1;
+  const lines = together ? steps.map(runText) : [steps.length ? stepText(session) : stateNote(session) ?? "Sıradaki iş hazırlanıyor"];
+  const waits = session.pause || session.held;
   return [
-    session.steps.length > 0 && h("p", { class: "hint" }, stepText(session)),
-    session.held?.map((line) => h("p", { class: "hint" }, line)),
-    session.pause?.map((line) => h("p", { class: "hint" }, line)),
-    session.auto_wait && !session.pause && h("p", { class: "hint" }, "Kota dolarsa yenilenmesi beklenecek."),
+    h("ul", {}, lines.map((line) => h("li", {}, line))),
+    h("p", { class: waits && "waits" }, quota(session).filter(Boolean).join(" ")),
   ];
 }
+
+const quota = ({ pause, held, auto_wait }) => [
+  ...(held ?? []), ...(pause ?? []), auto_wait && !pause && "Kota dolarsa yenilenmesi beklenecek."];
 
 export const totalsList = (session, totals) => h("dl", { class: "totals" },
   session && fact("Süre", clock(session.seconds)),

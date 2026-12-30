@@ -2,14 +2,14 @@
 import { get, post } from "./api.js";
 import { h, notice, show } from "./dom.js";
 import { checkField, pickButtons } from "./fields.js";
-import { STATES, progress, totalsList } from "./progress.js";
+import { progress, stateBadge, stateNote, totalsList } from "./progress.js";
 
 const POLL = 1000;
 
-export function pilotCard({ key, signal, open }) {
+export function pilotCard({ key, signal, open, toggled }) {
   const address = `experiments/${key}/pilot`;
   const content = h("div");
-  const node = h("details", { class: "card pilot", open }, h("summary", {}, "Kalibrasyon (V0 pilotu)"), content);
+  const node = h("section", { class: "card pilot", id: "pilot", hidden: !open }, h("h2", {}, "Kalibrasyon (V0 pilotu)"), content);
   const options = { auto_wait: false };
   let repeats = null; // seçilmediyse sunucu son pilotunkini verir
   let timer;
@@ -22,7 +22,10 @@ export function pilotCard({ key, signal, open }) {
       if (signal.aborted) return;
       repeats = found.repeats;
       if (found.session?.active) {
-        node.open = node.open || !content.hasChildNodes(); // sürerken açılan ekranda görünsün
+        if (node.hidden && !content.hasChildNodes()) { // sürerken açılan ekranda görünsün
+          node.hidden = false;
+          toggled();
+        }
         options.auto_wait = found.session.auto_wait;
         timer = setTimeout(refresh, POLL);
       }
@@ -53,7 +56,7 @@ export function pilotCard({ key, signal, open }) {
   function running(session) {
     const stop = h("button", { type: "button", class: "stop", disabled: session.state === "stopping", onclick: () => act("stop", stop) }, "Durdur");
     return h("div", { class: "lead" }, stop, h("div", {},
-      h("p", { class: "state", role: "status" }, STATES[session.state]), progress(session)));
+      stateBadge(session), progress(session)));
   }
 
   function idle({ choices, warning, started, unfinished, session }) {
@@ -61,7 +64,7 @@ export function pilotCard({ key, signal, open }) {
     const place = h("div", { class: "lead" });
     function closed() {
       const ask = h("button", { type: "button", onclick: asked }, label);
-      show(place, ask, session && h("p", { class: "state", role: "status" }, STATES[session.state]));
+      show(place, ask, session && [stateBadge(session), stateNote(session) && h("p", { class: "hint" }, stateNote(session))]);
     }
     function asked() {
       const start = h("button", { type: "button", class: "primary", onclick: () => act("start", start) }, "Evet, başlat");

@@ -1,8 +1,8 @@
 /* Sonuç görünümü: paylaşılan dosya ve Studio'nun "Sonuç ve Paylaş" ekranı aynı işaretlemeyi kullanır. */
-.paper { max-width: 70rem; margin: 0 auto; padding: 2rem 1.5rem 5rem; }
-.paper > .theme { display: flex; justify-content: flex-end; margin-bottom: 1.5rem; }
+.paper { max-width: 71.25rem; margin: 0 auto; padding: 2rem 1.5rem 5rem; }
+.masthead { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 2.5rem; }
 
-.report > header { margin-bottom: 1.75rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--edge); }
+.report > header { margin-bottom: 1.75rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--line); }
 .report > header p { margin: 0.5rem 0 0; color: var(--soft); }
 .report > section { margin-top: 2.75rem; }
 .report > .headline { margin-top: 1.5rem; }
@@ -12,12 +12,12 @@
 .headline .card { display: flex; flex-direction: column; padding: 1.25rem 1.5rem; }
 .headline h2 { margin: 0 0 1rem; color: var(--soft); font: 500 0.875rem/1.4 var(--sans); }
 .headline p { margin: 0; }
-.headline .holder { font: 600 1.5rem/1.2 var(--serif); }
-.headline .figure { margin-top: 0.25rem; color: var(--accent); font: 500 1.25rem/1.4 var(--mono); font-variant-numeric: tabular-nums; }
+.headline .holder { font-size: 1.375rem; font-weight: 600; line-height: 1.27; letter-spacing: -0.015em; }
+.headline .figure { margin-top: 0.25rem; color: var(--accent); font: 600 1.375rem/1.4 var(--mono); font-variant-numeric: tabular-nums; }
 .headline .aside { margin-top: auto; padding-top: 0.75rem; color: var(--soft); font-size: 0.8125rem; }
 
 /* Dört sütunun tablosu */
-.group th { padding: 1.75rem 0 0.5rem; border-bottom-color: var(--edge); font: 600 1.0625rem/1.3 var(--serif); }
+.group th { padding: 1.75rem 0 0.5rem; font-size: 1.0625rem; font-weight: 600; line-height: 1.4; letter-spacing: -0.01em; }
 tbody tr.group:first-child th { padding-top: 1rem; }
 .meter { display: block; width: 100%; max-width: 9rem; height: 4px; margin-top: 0.5rem; }
 .meter .track { fill: var(--line); }
