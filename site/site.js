@@ -54,7 +54,7 @@ for (const button of document.querySelectorAll(".copy")) {
   }
 }
 
-// Kör A/B: hangi ayarın A olacağı rastgeledir, seçimden sonra açılır.
+// Kör A/B: hangi seçeneğin önce geleceği rastgeledir, seçimden sonra açılır.
 {
   const blind = document.getElementById("blind");
   const sides = [...blind.querySelectorAll(".side")];
@@ -63,21 +63,21 @@ for (const button of document.querySelectorAll(".copy")) {
   if (Math.random() < 0.5) {
     sides[0].before(sides[1]);
     sides.reverse();
-    sides.forEach((side, index) => { side.querySelector("h3").textContent = "AB"[index]; });
+    sides.forEach((side, index) => { side.querySelector("h3").textContent = `${index + 1}. sonuç`; });
   }
   for (const button of buttons) {
     button.setAttribute("aria-pressed", "false");
     button.addEventListener("click", () => {
       buttons.forEach((other) => other.setAttribute("aria-pressed", String(other === button)));
-      const names = sides.map((side) => {
+      const names = sides.map((side, index) => {
         const who = side.querySelector(".who");
-        side.classList.toggle("picked", side.querySelector("h3").textContent === button.dataset.pick);
+        side.classList.toggle("picked", String(index + 1) === button.dataset.pick);
         who.textContent = `Yapan: ${who.dataset.arm}`;
         who.classList.add("open");
         return who.dataset.arm;
       });
-      const mine = button.dataset.pick ? `Sen ${names["AB".indexOf(button.dataset.pick)]} dedin.` : "Sen berabere dedin.";
-      verdict.textContent = `${mine} Örnekteki hakem Kurallı dedi, çünkü bu basit hakem hep uzun olanı seçer. İki sonuç da kontrolü geçti.`;
+      const mine = button.dataset.pick ? `Sen ${names[button.dataset.pick - 1]} dedin.` : "Sen berabere dedin.";
+      verdict.textContent = `${mine} Bu örnekte hakem Seçenek B dedi, çünkü arama boş çıkınca yakın sonucu gösteriyor. İki sonuç da kontrolü geçti.`;
     });
   }
 }

@@ -210,10 +210,11 @@ Ayar gerektirmez, "Sonuç ve Paylaş" ekranından açılır.
 `site/` kaynak dosyalarıdır, tek başına açılınca biçimsiz görünür. `scripts/build_site.py` ortak stili, logoyu ve tema düğmesini motordan alıp `dist/site` içine derler, bu yüzden palet iki yerde tutulmaz.
 
 - `main` dalına push edilince iş akışı vitrini derler ve yayımlar. Bunun için depo ayarında Pages kaynağı "GitHub Actions" olmalıdır.
-- `site/ornek-rapor.html`, `examples/merhaba` kayıtlarından üretilir ve sahte ajanla yapıldığı üstünde yazar. Görünüm değişip rapor yenilenmezse test kalır.
-- Pareto grafiğindeki sayılar temsilidir ve öyle yazar. Açılıştaki yarışın sonucu ve A/B teslimleri örnek deneyin gerçek çıktısıdır.
+- `site/ornek-rapor.html` temsilidir ve üstünde öyle yazar. Koşuları ve kararları `scripts/example_report.py` içinde elle yazılmıştır, sayıları ve sayfayı motorun rapor kodu üretir. Görünüm veya kayıt değişip rapor yenilenmezse test kalır.
+- Örnek raporun üstündeki ana sayfa bağlantısını ve paylaşım etiketlerini `scripts/build_site.py` ekler. Kullanıcının kendi `report.html` dosyasında bunlar yoktur.
+- Açılıştaki yarış, kör A/B ve Pareto bölümleri de temsilidir ve öyle yazar.
 - Adres `site/CNAME` içindedir. İş akışıyla yayımlanan sayfada GitHub bu dosyaya bakmaz, adres depo ayarındaki "Custom domain" alanına da yazılmalıdır.
-- `site/paylasim.png`, LinkedIn ve X'te görünen resimdir: açılış bölümünün 1200×630 ekran görüntüsü. Açılış değişince elle yenilenir.
+- `site/og-image.png`, LinkedIn ve X'te görünen resimdir. Kaynağı `site/og-image.html`, yayımlanmaz. Değişince depo kökü yerel bir sunucuyla açılır ve 1200×630 pencerede ekran görüntüsü yeniden alınır.
 - Çerçeve, dış yazı tipi ve dış adres yoktur, sayfanın güvenlik kuralı da izin vermez. Betik kapalıyken ve hareket azaltma açıkken sayfa son haliyle okunur.
 
 ## Sınırlar

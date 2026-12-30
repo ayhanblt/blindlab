@@ -6,17 +6,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Blindlab: hangi yapay zeka ayarı daha iyi, tarafsızca gör</title>
   <meta name="description" content="Aynı işi farklı yapay zeka ayarlarına ver, hangisi daha iyi yapıyor tarafsızca gör. Ücretsiz, açık kaynak, kendi bilgisayarında çalışır.">
+  <link rel="canonical" href="https://blindlab.dev/">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://blindlab.dev/">
   <meta property="og:site_name" content="Blindlab">
   <meta property="og:locale" content="tr_TR">
   <meta property="og:title" content="Hangi yapay zeka ayarı daha iyi? Tarafsızca gör.">
   <meta property="og:description" content="Aynı işi farklı yapay zeka ayarlarına ver, hangisi daha iyi yapıyor tarafsızca gör. Ücretsiz ve açık kaynak.">
-  <meta property="og:image" content="https://blindlab.dev/paylasim.png">
+  <meta property="og:image" content="https://blindlab.dev/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Blindlab: iki yapay zeka ayarı aynı işi yapar, kör kıyasla kazanan belli olur.">
+  <meta property="og:image:alt" content="Blindlab: aynı işi farklı yapay zeka ayarlarına ver, hangisi daha iyi tarafsızca gör.">
   <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Hangi yapay zeka ayarı daha iyi? Tarafsızca gör.">
+  <meta name="twitter:description" content="Aynı işi farklı yapay zeka ayarlarına ver, hangisi daha iyi yapıyor tarafsızca gör. Ücretsiz ve açık kaynak.">
+  <meta name="twitter:image" content="https://blindlab.dev/og-image.png">
   <link rel="icon" href="logo.svg">
   <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="site.css">
@@ -47,56 +51,70 @@
       </div>
 
       <figure class="race card" id="yaris">
-        <figcaption><span>Aynı görev: <strong>Dünya'ya selam yaz</strong></span><span class="tag">Örnek, gerçek model değil</span></figcaption>
+        <figcaption><span>Aynı görev: <strong>Mevcut koda yeni özellik ekle</strong></span><span class="tag">Temsili gösterim</span></figcaption>
         <div class="lanes">
           <div class="lane">
-            <p class="arm">Kuralsız</p>
-            <p>Yalnızca görevi aldı</p>
+            <p class="arm">Seçenek A</p>
+            <p>Örn. mevcut model veya düzen</p>
             <ul>
               <li><span>1. deneme</span><b class="state passed"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span>Doğru</span></b></li>
               <li><span>2. deneme</span><b class="state passed"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span>Doğru</span></b></li>
             </ul>
           </div>
           <div class="lane">
-            <p class="arm">Kurallı</p>
-            <p>Nazik olma kuralını da aldı</p>
+            <p class="arm">Seçenek B</p>
+            <p>Örn. yeni model veya düzen</p>
             <ul>
               <li><span>1. deneme</span><b class="state passed"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span>Doğru</span></b></li>
               <li><span>2. deneme</span><b class="state passed"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span>Doğru</span></b></li>
             </ul>
           </div>
         </div>
-        <p class="blindly"><strong>Kör kıyas</strong> <span>Hakem iki sonucu, kimin yaptığını bilmeden okudu.</span></p>
-        <p class="winner"><span>Kazanan</span> <strong>Kurallı</strong> <span>2 kıyasın 2'sinde</span></p>
+        <p class="blindly"><strong>Kör kıyas</strong> <span>Hakem, hangisinin hangi seçenekten geldiğini bilmeden seçti.</span></p>
+        <p class="winner"><span>Kazanan</span> <strong>Seçenek B</strong> <span>2 kıyasın 2'sinde</span></p>
         <button type="button" class="replay" hidden>Yeniden oynat</button>
       </figure>
     </section>
 
     <section id="adimlar" aria-label="Nasıl çalışır">
       <ol class="steps">
-        <li><h2>Kur</h2><p>Görevi yaz, karşılaştırmak istediğin ayarları seç.</p></li>
-        <li><h2>Pilot</h2><p>Önce küçük bir deneme yap, görev çok mu kolay çok mu zor gör.</p></li>
-        <li><h2>Koş</h2><p>Her ayar aynı işi sıfırdan yapar, sonuçlar kendiliğinden kontrol edilir.</p></li>
-        <li class="last"><h2>Paylaş</h2><p>Tek sayfalık sonucu ekran görüntüsüyle veya yayınlayıp tek linkle sosyal medyada paylaş.</p></li>
+        <li><h2>Kur</h2><p>Görevi yaz, kıyaslayacağın ayarları seç.</p></li>
+        <li><h2>Pilot</h2><p>Küçük bir denemeyle görevin zorluğunu gör.</p></li>
+        <li><h2>Koş</h2><p>Her ayar aynı işi yapar, sonuçlar kontrol edilir.</p></li>
+        <li><h2>Paylaş</h2><p>Tek sayfalık raporu yayınla, sosyal medyada paylaş.</p></li>
       </ol>
     </section>
 
     <section aria-labelledby="dene">
       <h2 id="dene">Önce seç, sonra kimin yaptığını gör</h2>
-      <p class="lead-in">Örnek deneyin iki gerçek sonucu. Görev: Dünya'ya selam yaz.</p>
+      <p class="lead-in">Görev: Sipariş listesine arama kutusu ekle. <strong>Temsili örnek, gerçek ölçüm değil.</strong></p>
       <div class="card blind" id="blind">
         <div class="pair">
-          <div class="side"><h3>A</h3><pre>Merhaba Dünya</pre><p class="who" data-arm="Kuralsız">Yapan gizli</p></div>
-          <div class="side"><h3>B</h3><pre>Merhaba Dünya
-Kural: selam nazik olsun.</pre><p class="who" data-arm="Kurallı">Yapan gizli</p></div>
+          <div class="side">
+            <h3>1. sonuç</h3>
+            <div class="screen">
+              <p class="query"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7 2.5a4.5 4.5 0 100 9 4.5 4.5 0 000-9zM10.3 10.3l3.2 3.2"/></svg>bardka</p>
+              <p>Sonuç yok.</p>
+            </div>
+            <p class="who" data-arm="Seçenek A">Yapan gizli</p>
+          </div>
+          <div class="side">
+            <h3>2. sonuç</h3>
+            <div class="screen">
+              <p class="query"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7 2.5a4.5 4.5 0 100 9 4.5 4.5 0 000-9zM10.3 10.3l3.2 3.2"/></svg>bardka</p>
+              <p>"bardka" bulunamadı. En yakın sonuç: <strong>bardak</strong></p>
+              <ul><li><span>Cam bardak, 6'lı</span><span>12 Mart</span></li><li><span>Kahve bardağı</span><span>9 Mart</span></li></ul>
+            </div>
+            <p class="who" data-arm="Seçenek B">Yapan gizli</p>
+          </div>
         </div>
         <div class="choices" role="group" aria-label="Hangisi daha iyi?">
-          <button type="button" data-pick="A">A daha iyi</button>
+          <button type="button" data-pick="1">1. sonuç daha iyi</button>
           <button type="button" data-pick="">Berabere</button>
-          <button type="button" data-pick="B">B daha iyi</button>
+          <button type="button" data-pick="2">2. sonuç daha iyi</button>
         </div>
         <p class="verdict" role="status">Seçince kimin yaptığı görünür.</p>
-        <noscript><p class="note">A sonucunu Kuralsız, B sonucunu Kurallı yaptı.</p></noscript>
+        <noscript><p class="note">1. sonucu Seçenek A, 2. sonucu Seçenek B yaptı.</p></noscript>
       </div>
     </section>
 
@@ -197,7 +215,7 @@ uv run blindlab studio</code></pre>
         <li><strong>Maliyet tahmindir.</strong> Kullanım başına ödeme fiyatıyla hesaplanır, abonelikte ödediğin tutar değildir.</li>
         <li><strong>Aynı anda çok deneme süreyi uzatabilir.</strong> Süre kıyaslıyorsan bütün ayarları aynı sayıyla çalıştır.</li>
         <li><strong>Her parça gerçek modelle denenmedi.</strong> Aynı anda çalıştırma ve pilot şimdilik gerçek model olmadan doğrulandı.</li>
-        <li><strong>Örnek sonuç bir modeli ölçmez.</strong> Yapay zeka yerine küçük bir programla üretildi, sonucun nasıl göründüğünü gösterir.</li>
+        <li><strong>Bu sayfadaki örnekler temsilidir.</strong> Örnek rapor da öyle. Hiçbiri gerçek bir modelin başarısını göstermez.</li>
       </ul>
     </section>
   </main>

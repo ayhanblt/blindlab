@@ -15,7 +15,7 @@ Kodlama ajanlarının çalışma düzenlerini (kural, hook, hafıza, yöntem) ve
 - Gerçek ajanlar (kota harcar): `docker build --tag blindlab-agents images/agents`, girişler için `docs/architecture.md` "Giriş", sonra `uv run blindlab run examples/ajanlar`
 - Kota dolunca durmasın, yenilenince sürsün: `uv run blindlab run --auto-wait <deney>`
 - Aynı anda 2 koşu (en çok 4, bellek önerisi `docs/architecture.md` "Paralel koşu"): `uv run blindlab run --parallel 2 <deney>`
-- Vitrini `dist/site` içine derle: `uv run python scripts/build_site.py`. Rapor görünümü değişince örnek raporu da yenile: önce `uv run blindlab run examples/merhaba`, sonra aynı komut `--report` ile
+- Vitrini `dist/site` içine derle: `uv run python scripts/build_site.py`. Rapor görünümü veya temsili kayıtlar (`scripts/example_report.py`) değişince örnek raporu da yenile: aynı komut `--report` ile
 - Test: `scripts/test.sh` (izolasyon testleri gerçek Docker kabı açar)
 - Commit kontrolü: `node scripts/commit-check.mjs --staged` (commit sırasında kendisi çalışır, Docker testlerini çalıştırmaz)
 
