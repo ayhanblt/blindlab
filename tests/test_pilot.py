@@ -147,6 +147,7 @@ def test_view_tells_how_many_runs_will_spend_quota(ready, runner):
     assert re.search(r"kota harcamaz \(2 koşu\)", stopped["warning"])
     _pilot(ready, 1)
     done = pilot_view(ready.root, None, None)
-    assert not done["unfinished"] and "(0 koşu)" in done["warning"]
+    assert not done["unfinished"] and "yeni model çağrısı yapılmaz" in done["warning"]
+    assert "0 koşu" not in done["warning"]
     assert json.dumps(done)  # tarayıcıya olduğu gibi gider
     assert all("başarı testi yok" in row["notes"][0] and not row["band"] for row in done["rows"])

@@ -43,6 +43,11 @@ def pilot_view(root: Path, session: Session | None, repeats: int | None) -> dict
 
 
 def _quota_warning(online: list[str], left: int, total: int) -> str:
+    if not left:
+        return (
+            "Bütün pilot koşuları zaten bitmiş, yeni model çağrısı yapılmaz (yalnız sonuç"
+            " yenilenir). Yalnızca Docker imajı değiştiyse koşular baştan yapılır."
+        )
     if online:
         text = f"Gerçek model çalıştırır, kota harcar ({left} koşu, ajan: {', '.join(online)})."
     else:
