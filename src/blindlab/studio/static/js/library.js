@@ -8,10 +8,11 @@ export async function libraryScreen({ page, signal }) {
   show(
     page,
     heading("Deneyler", h("p", {}, "Var olan bir deneyi aç, boş bir deney kur veya hazır örneğin kopyasıyla başla.")),
-    environmentCard(signal),
-    h("div", { class: "split" },
-      h("section", {}, experiments.length ? h("ul", { class: "rows" }, experiments.map(row)) : empty()),
-      h("aside", {}, blank(folder), fromTemplate(templates, folder), otherFolder())),
+    h("div", { class: "shelf" },
+      h("section", { class: "card" }, h("h2", {}, "Kayıtlı deneyler"),
+        experiments.length ? h("ul", { class: "rows" }, experiments.map(row)) : empty()),
+      environmentCard(signal)),
+    h("div", { class: "starts" }, blank(folder), fromTemplate(templates, folder), otherFolder()),
   );
 }
 

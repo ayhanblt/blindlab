@@ -43,19 +43,19 @@ function body(found, refresh, prepare) {
     problem && [notice(problem, "problem"), again(refresh)],
     installation?.state === "failed" && missing && notice(installation.message, "problem"),
     missing && setup(image, installation, prepare),
-    h("div", { class: "survey" },
-      h("div", {}, h("h3", {}, "Koşular için"), checks([
-        ["Docker", !problem, "Çalışıyor", "Çalışmıyor"],
-        [["Ajan imajı ", h("code", {}, image)], image_ready, "Kurulu", "Kurulu değil"],
-        ["Ağ kapısı", network_ready, "Kurulu", "Kurulu değil"],
-      ]),
-      h("h3", {}, "Bu bilgisayardaki CLI'lar"),
-      checks(Object.entries(programs).map(([name, present]) => [h("code", {}, name), present])),
-      h("p", { class: "hint" }, "Deney Kur ekranındaki AI ile Hazırla sohbeti kullanır. Koşular kap içinde çalışır.")),
-      h("div", {}, h("h3", {}, "Ajan erişimi"), h("div", { class: "agents" }, agents.map(access)),
-        h("p", { class: "hint" }, "Ajan başına biri yeterlidir. Docker girişi terminalde yapılır: ",
-          h("code", {}, "blindlab login <deney klasörü> <ajan>"),
-          ". Ortam değişkenini Studio'yu başlatmadan önce ayarla."))),
+    checks([
+      ["Docker", !problem, "Çalışıyor", "Çalışmıyor"],
+      [["Ajan imajı ", h("code", {}, image)], image_ready, "Kurulu", "Kurulu değil"],
+      ["Ağ kapısı", network_ready, "Kurulu", "Kurulu değil"],
+    ]),
+    h("h3", {}, "Ajan erişimi"),
+    h("div", { class: "agents" }, agents.map(access)),
+    h("p", { class: "hint" }, "Ajan başına biri yeterlidir. Docker girişi terminalde yapılır: ",
+      h("code", {}, "blindlab login <deney klasörü> <ajan>"),
+      ". Ortam değişkenini Studio'yu başlatmadan önce ayarla."),
+    h("h3", {}, "Bu bilgisayardaki CLI'lar"),
+    h("div", { class: "programs" }, Object.entries(programs).map(([name, present]) => checks([[h("code", {}, name), present]]))),
+    h("p", { class: "hint" }, "Deney Kur ekranındaki AI ile Hazırla sohbeti kullanır. Koşular kap içinde çalışır."),
   ];
 }
 
