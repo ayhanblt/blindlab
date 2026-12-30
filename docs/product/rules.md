@@ -18,6 +18,7 @@ Bu belgede **kol**, kıyaslanan seçeneklerden biridir (ör. "hook'lu" ve "hook'
 - Ürün adı Blindlab'dir. Ayhan, 28 Aralık 2026: "blindlab iyi o zaman ya onu kullanalım". Ad kodda tek yerde durur (`src/blindlab/__init__.py`). Eski adlar (CriteriaLoop, EvalCore, agent-eval-core) ürün adı olarak kullanılmaz.
 - Depo Ayhan'ın kişisel hesabındadır: `ayhanblt/blindlab`. Ayhan, 28 Aralık 2026: "bu yeni yaptığımızı benim kişisel hesabıma taşıyalım." Vitrin `blindlab.dev` adresindedir (30 Aralık 2026).
 - Vitrin ve Studio, teknik terim bilmeyen biri için yazılır (30 Aralık 2026).
+- Vitrinin başlığı Ayhan'ındır, 31 Aralık 2026: "Modelleri ve yöntemleri tarafsızca kıyasla."
 - Commit'lerde yapay zeka ortak yazar olarak görünmez, insan ortak yazarlar serbesttir (30 Aralık 2026).
 
 ## Ölçüm standardı
@@ -97,7 +98,7 @@ Sütunları ve üç Calibra fikrini Ayhan seçti. Formül, payda ve beraberlik a
 - Ajanın ürettiği hiçbir şey bilgisayarda doğrudan çalıştırılmaz. Ajanın klasöründe `git` çalıştırmak da buna dahildir, çünkü ajan git ayarına komut yazabilir.
 - Bu bilgisayarda, kap dışında çalışan tek ajan programı "AI ile Hazırla" sohbetindeki CLI'dır. Araçları kapalıdır, önerdiği dosyalar yalnızca saklanır ve ancak kapta çalışır.
 - Giriş, her ajanın kendi resmî giriş akışıyla yapılır. Motor şifre veya anahtar istemez, loga ve rapora yazmaz.
-- Paylaşılan HTML raporu kendi başına açılır. İçinde anahtar, kişisel klasör yolu ve ham oturum kaydı bulunmaz.
+- Paylaşılan HTML raporu kendi başına açılır. Kullanıcı video eklediyse yanındaki `kanit/` klasörüyle birlikte paylaşılır (31 Aralık 2026). İçinde anahtar, kişisel klasör yolu ve ham oturum kaydı bulunmaz.
 
 ## Eski çalışmaların korunması
 

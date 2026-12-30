@@ -3,7 +3,7 @@ import { download, get } from "./api.js";
 import { h, heading, notice, show } from "./dom.js";
 
 export async function resultsScreen({ page, key, signal }) {
-  const { name, html, outdated, review } = await get(`experiments/${key}/results`);
+  const { name, html, outdated, clips, review } = await get(`experiments/${key}/results`);
   if (signal.aborted) return;
   if (!html) {
     show(page, heading(name), h("p", { class: "blank" }, "Bu deney henüz çalıştırılmadı. "),
@@ -14,7 +14,7 @@ export async function resultsScreen({ page, key, signal }) {
   report.innerHTML = html; // motorun raporu. İçindeki her metin sunucuda süzülüp yazıya çevrildi
   show(page,
     outdated && notice("Deney son çalıştırmadan sonra değişti. Bu sonuçlar eski haline ait."),
-    human(key, review), report, share(key, name));
+    human(key, review), report, share(key, name, clips));
 }
 
 // İnsan hakemi isteğe bağlıdır, yalnızca buradan açılır.
@@ -29,7 +29,7 @@ function human(key, { problem, total, decided }) {
     !problem && h("a", { class: "button", href: `#/${key}/karsilastir` }, left ? label : "Kararlarını düzelt"));
 }
 
-function share(key, name) {
+function share(key, name, clips) {
   const fault = h("div");
   const button = h("button", { type: "button", class: "primary", onclick: async () => {
     button.disabled = true;
@@ -45,5 +45,6 @@ function share(key, name) {
   return h("aside", { class: "share", "aria-label": "Paylaş" },
     h("p", {}, "Dosya kendi başına açılır. Kişisel klasör yolları ve anahtarlar silinir, görseller eklenmez."
       + " Kişi adı ve e-posta tanınmaz: paylaşmadan önce hakem gerekçelerine, kendi notlarına ve hata mesajlarına göz at."),
+    clips && h("p", {}, "Videolar dosyanın içinde değildir: deneyin results/kanit klasörünü de indirdiğin dosyanın yanına koy."),
     button, fault);
 }

@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
+from html import escape
 
+from blindlab.core.clips import Clip
 from blindlab.core.comparisons import Comparison
 from blindlab.core.failures import Failure
 from blindlab.core.results import Results
@@ -31,6 +33,16 @@ _FAILURES = (Failure.TASK, Failure.TIMEOUT, Failure.TOOL, Failure.PROVIDER, Fail
 
 # Kıyas kartının altına eklenecek hazır HTML. Paylaşılan raporda boştur.
 Attach = Callable[[Comparison], str]
+
+
+def compared(results: Results, text: Text) -> str:
+    shown = "".join(
+        f"<div><dt>{text(arm)}</dt><dd>{text(about)}</dd></div>"
+        for arm, about in content.compared(results)
+    )
+    if not shown:
+        return ""
+    return f'<section class="compared"><h2>Ne kıyaslandı?</h2><dl>{shown}</dl></section>'
 
 
 def warnings(arms: list[ArmSummary], results: Results, text: Text) -> str:
@@ -88,6 +100,28 @@ def pareto_view(arms: list[ArmSummary], text: Text) -> str:
     return section("Başarı ve maliyet (Pareto)", body, card=True)
 
 
+def clips_view(results: Results, text: Text) -> str:
+    body = ""
+    for task in results.tasks:
+        if found := [clip for clip in results.clips if clip.task == task]:
+            body += f"<h3>{text(task)}</h3>{clips(found, text)}"
+    return section("Video kanıtı", body, card=True)
+
+
+def clips(found: Iterable[Clip], text: Text) -> str:
+    """Yan yana videolar. Adresler motorun kurduğu yollardır, metin süzgecinden geçmez."""
+
+    def shown(clip: Clip) -> str:
+        poster = f' poster="{escape(clip.poster)}"' if clip.poster else ""
+        return (
+            f"<figure><figcaption>{text(clip.arm)}</figcaption>"
+            f'<video controls playsinline preload="metadata"{poster} src="{escape(clip.video)}"'
+            f' aria-label="{text(f"{clip.task}: {clip.arm}")}"></video></figure>'
+        )
+
+    return f'<div class="clips">{"".join(map(shown, found))}</div>'
+
+
 def judge_view(results: Results, prices: Prices, text: Text, attach: Attach) -> str:
     if not results.judge:
         return ""
@@ -109,10 +143,10 @@ def judge_view(results: Results, prices: Prices, text: Text, attach: Attach) -> 
 def _verdict(comparison: Comparison, text: Text, attach: Attach) -> str:
     status, reasons = judge.outcome(comparison)
     lines = "".join(f"<p>{text(reason)}</p>" for reason in reasons)
-    return _card(text(comparison.label), text(status), lines + attach(comparison))
+    return card(text(comparison.label), text(status), lines + attach(comparison))
 
 
-def _card(label: str, status: str, body: str) -> str:
+def card(label: str, status: str, body: str) -> str:
     return (
         f'<details class="verdict"><summary>{label}<strong>{status}</strong></summary>'
         f'<div class="body">{body}</div></details>'
@@ -124,7 +158,7 @@ def human_view(results: Results, text: Text) -> str:
         return ""
     found = human.decisions(results)
     cards = (
-        _card(
+        card(
             text(review.label),
             text(human.outcome(review)),
             f"<p>{text(review.note or 'Not yazılmadı.')}</p>",

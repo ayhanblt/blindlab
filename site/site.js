@@ -1,6 +1,4 @@
-// Vitrinin üç küçük canlandırması. Betik kapalıyken sayfa son haliyle okunur.
-const calm = matchMedia("(prefers-reduced-motion: reduce)");
-const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+// Açılıştan sonraki etkileşimler. Betik kapalıyken sayfa son haliyle okunur.
 
 // Komut kopyalama
 for (const button of document.querySelectorAll(".copy")) {
@@ -15,45 +13,6 @@ for (const button of document.querySelectorAll(".copy")) {
   });
 }
 
-// Yarış: iki ayar aynı görevi yapar, kontrol edilir, kör kıyaslanır. Son hali HTML içinde durur.
-{
-  const race = document.getElementById("yaris");
-  const states = [...race.querySelectorAll(".state")].map((node) => ({ node, text: node.lastElementChild }));
-  const lanes = [states.slice(0, 2), states.slice(2)];
-  const ending = [race.querySelector(".blindly"), race.querySelector(".winner")];
-  const replay = race.querySelector(".replay");
-  const mark = ({ node, text }, kind, label) => {
-    node.className = `state ${kind}`;
-    text.textContent = label;
-  };
-
-  async function play() {
-    replay.disabled = true;
-    states.forEach((state) => mark(state, "idle", "Sırada"));
-    ending.forEach((node) => node.classList.add("later"));
-    for (const turn of [0, 1]) {
-      const pair = lanes.map((lane) => lane[turn]);
-      await wait(350);
-      pair.forEach((state) => mark(state, "busy", "Yapıyor"));
-      await wait(900);
-      pair.forEach((state) => mark(state, "busy", "Kontrol"));
-      await wait(700);
-      pair.forEach((state) => mark(state, "passed", "Doğru"));
-    }
-    for (const node of ending) {
-      await wait(600);
-      node.classList.remove("later");
-    }
-    replay.disabled = false;
-  }
-
-  replay.addEventListener("click", play);
-  if (!calm.matches) {
-    replay.hidden = false;
-    play();
-  }
-}
-
 // Kör A/B: hangi seçeneğin önce geleceği rastgeledir, seçimden sonra açılır.
 {
   const blind = document.getElementById("blind");
@@ -63,7 +22,7 @@ for (const button of document.querySelectorAll(".copy")) {
   if (Math.random() < 0.5) {
     sides[0].before(sides[1]);
     sides.reverse();
-    sides.forEach((side, index) => { side.querySelector("h3").textContent = `${index + 1}. sonuç`; });
+    sides.forEach((side, index) => { side.querySelector("h3").textContent = `${index + 1}. çıktı`; });
   }
   for (const button of buttons) {
     button.setAttribute("aria-pressed", "false");
@@ -77,7 +36,7 @@ for (const button of document.querySelectorAll(".copy")) {
         return who.dataset.arm;
       });
       const mine = button.dataset.pick ? `Sen ${names[button.dataset.pick - 1]} dedin.` : "Sen berabere dedin.";
-      verdict.textContent = `${mine} Bu örnekte hakem Seçenek B dedi, çünkü arama boş çıkınca yakın sonucu gösteriyor. İki sonuç da kontrolü geçti.`;
+      verdict.textContent = `${mine} Bu örnekte hakem Seçenek B dedi, çünkü arama boş çıkınca yakın sonucu gösteriyor. İki çıktı da kontrolleri geçti.`;
     });
   }
 }

@@ -11,6 +11,7 @@ from pathlib import Path
 
 from blindlab import PACKAGE_NAME, PRODUCT_NAME, __version__
 from blindlab.core.audits import Audit, AuditState
+from blindlab.core.clips import FOLDER as CLIPS
 from blindlab.core.comparisons import Comparison, State
 from blindlab.core.crew import PARALLEL, PARALLEL_ADVICE
 from blindlab.core.engine import retest_experiment, run_experiment
@@ -191,4 +192,6 @@ def _report_results(root: Path) -> Results:
     results, prices = load_results(folder), load_prices(root)
     print(render(root.name, results, prices))
     print(f"\nHTML raporu: {page.save(folder, root.name, results, prices)}")
+    if results.clips:
+        print(f"Videolar bu dosyanın içinde değil, klasörüyle birlikte paylaş: {folder / CLIPS}")
     return results

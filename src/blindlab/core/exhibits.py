@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from functools import cache
 from pathlib import PurePosixPath
 
+from blindlab.core import clips
 from blindlab.core.experiment import Experiment
 from blindlab.core.inspection import PICTURES
 from blindlab.core.previews import SVG, standalone
@@ -24,7 +25,7 @@ from blindlab.errors import EvalError
 from blindlab.runner.materials import LOGS, SIDES, Side, is_text
 from blindlab.runner.pieces import DELIVERY, Piece, pieces, read_pieces
 
-VIDEOS = {".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime"}
+VIDEOS = clips.VIDEOS | {".mov": "video/quicktime"}
 _OFFICE = "application/vnd.openxmlformats-officedocument"
 DOCUMENTS = {
     ".pdf": "application/pdf",

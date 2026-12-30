@@ -8,6 +8,7 @@ id = "gizlikol-bir"
 agent = "sahte"
 model = "gizlimodel-bir"
 files = "arms/bir"
+description = "gizliaciklama"
 prompt_after = "gizliek"
 
 [[arms]]

@@ -29,6 +29,12 @@ def heading(results: Results) -> str:
     return f"{counts} × {results.repeats} tekrar"
 
 
+def compared(results: Results) -> list[tuple[str, str]]:
+    """Açıklaması yazılmış kollar, rapordaki sırayla."""
+    written = results.descriptions
+    return [(arm, written[arm]) for arm in results.arms if arm in written]
+
+
 def groups(arms: list[ArmSummary], results: Results) -> list[Group]:
     k = results.repeats
     success: list[tuple[str, Cell]] = [("Başarı (pass@1)", pass_at_1)]

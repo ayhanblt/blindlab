@@ -5,11 +5,13 @@ Yalnızca kayıtları okur. Aynı kayıttan her zaman aynı sonuç çıkar.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from blindlab.core.audits import Audit, load_audit
+from blindlab.core.clips import Clip, find_clips
 from blindlab.core.comparisons import Comparison, eligible, judged_state
+from blindlab.core.descriptions import read_descriptions
 from blindlab.core.failures import Failure
 from blindlab.core.records import Attempts, read_current, read_record
 from blindlab.core.reviews import FOLDER as REVIEWS
@@ -91,11 +93,18 @@ class Results:
     jev: dict | None = None  # None: Jev kapalı
     audits: tuple[Audit, ...] = ()
     reviews: tuple[Review, ...] = ()  # insan hakemi hiç karar vermediyse boş
+    descriptions: dict[str, str] = field(default_factory=dict)  # yazılmışsa kol → açıklaması
+    clips: tuple[Clip, ...] = ()  # rapora eklenen videolar
 
 
 def load_results(folder: Path) -> Results:
-    """Son başlatılan deneyin sonuçları."""
-    return read_results(folder, read_current(folder))
+    """Son başlatılan deneyin sonuçları, rapora eklenen açıklama ve videolarla."""
+    results = read_results(folder, read_current(folder))
+    return replace(
+        results,
+        descriptions=read_descriptions(folder.parent),
+        clips=find_clips(folder, results.tasks, results.arms),
+    )
 
 
 def read_results(folder: Path, current: dict) -> Results:

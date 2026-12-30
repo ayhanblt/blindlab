@@ -13,6 +13,7 @@ def render(name: str, results: Results, prices: Prices) -> str:
     arms = summarize(results, prices)
     parts = [
         f"{name}: {content.heading(results)}",
+        _compared(results),
         _table(arms, results),
         *(details(title, lines) for title, lines in content.run_lists(results)),
         _judge(results, prices),
@@ -41,6 +42,11 @@ def describe_run(result: Result, prices: Prices) -> str:
     count = f"{tokens['input'] + tokens['output']} token" if tokens else "token bilinmiyor"
     price = "maliyet bilinmiyor" if cost is None else f"{dollars(cost)} ({ESTIMATE})"
     return f"{status}, {seconds}, {count}, {price}"
+
+
+def _compared(results: Results) -> str:
+    lines = [f"  {arm}: {clean(about)}" for arm, about in content.compared(results)]
+    return "\n".join(["Ne kıyaslandı?", *lines]) if lines else ""
 
 
 def _table(arms: list[ArmSummary], results: Results) -> str:

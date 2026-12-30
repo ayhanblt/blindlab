@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime
 from html import escape
 from pathlib import Path
 from urllib.parse import urlencode
 
+from blindlab.core.clips import Clip, read_clip
 from blindlab.core.comparisons import Comparison
 from blindlab.core.crew import PARALLEL, PARALLEL_ADVICE
 from blindlab.core.experiment import Experiment, load_experiment
@@ -101,19 +103,25 @@ def run_detail(root: Path, session: Session | None, task: str, arm: str, repeat:
 
 
 def report_view(root: Path, address: str, session: Session | None) -> dict:
-    """Paylaşılan raporun gövdesi. Farkı: hakemin gördüğü yerel görseller burada da görünür."""
+    """Paylaşılan raporun gövdesi. Farkı: hakemin gördüğü yerel görseller burada da görünür.
+
+    Rapora eklenen videolar Studio'nun kendi adresinden açılır.
+    """
     folder = root / "results"
     if not (folder / CURRENT).is_file():
-        return {"html": "", "outdated": False}
+        return {"html": "", "outdated": False, "clips": False}
     current = read_current(folder)
 
     def attach(comparison: Comparison) -> str:
         shown = [_figures(folder, current, address, comparison, arm) for arm in comparison.arms]
         return f'<div class="pictures">{"".join(shown)}</div>' if any(shown) else ""
 
-    html = page.article(root.name, load_results(folder), load_prices(root), root, attach)
+    results = load_results(folder)
+    served = replace(results, clips=tuple(_served(address, clip) for clip in results.clips))
+    html = page.article(root.name, served, load_prices(root), root, attach)
     running = session is not None and session.active
-    return {"html": html, "outdated": not running and outdated(root, current)}
+    changed = not running and outdated(root, current)
+    return {"html": html, "outdated": changed, "clips": bool(results.clips)}
 
 
 def shared_report(root: Path) -> bytes:
@@ -125,6 +133,17 @@ def picture(root: Path, query: dict[str, str]) -> tuple[str, bytes]:
     folder = root / "results"
     entry = _entry(read_current(folder), query["task"], query["arm"], int(query["repeat"]))
     return read_picture(folder, entry, Picture(query["step"], query["name"]))
+
+
+def clip(root: Path, query: dict[str, str]) -> tuple[str, bytes]:
+    """Rapora eklenen video veya kapağı. Dosya yolu değil, yalnızca görev ve kol adı alınır."""
+    folder, poster = root / "results", query["part"] == "poster"
+    for found in load_results(folder).clips:
+        if (found.task, found.arm) == (query["task"], query["arm"]) and (
+            found.poster or not poster
+        ):
+            return read_clip(folder, found, poster=poster)
+    raise EvalError("Böyle bir video yok")
 
 
 def plan_of(experiment: Experiment, session: Session | None) -> dict:
@@ -147,6 +166,14 @@ def _entry(plan: dict, task: str, arm: str, repeat: int) -> dict:
         if (entry["task"], entry["arm"], entry["repeat"]) == (task, arm, repeat):
             return entry
     raise EvalError(f"Böyle bir koşu yok: {task} / {arm} / {repeat}")
+
+
+def _served(address: str, clip: Clip) -> Clip:
+    def source(part: str) -> str:
+        query = {"task": clip.task, "arm": clip.arm, "part": part}
+        return f"{address}/clip?{urlencode(query)}"
+
+    return replace(clip, video=source("video"), poster=clip.poster and source("poster"))
 
 
 def _figures(folder: Path, current: dict, address: str, comparison: Comparison, arm: str) -> str:

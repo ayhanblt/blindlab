@@ -41,6 +41,7 @@ id = "kuralli"
 agent = "claude"
 model = "claude-opus-5-6"
 files = "arms/kuralli"      # yalnızca bu kolda bulunan dosyalar
+description = "Kısa bir kural dosyası eklendi"   # isteğe bağlı, raporun başında görünür
 ```
 
 Kollar yalnızca ölçmek istediğin farkta ayrılmalı. Fark dört yerden gelebilir:
@@ -51,6 +52,8 @@ Kollar yalnızca ölçmek istediğin farkta ayrılmalı. Fark dört yerden geleb
 | `prompt_before`, `prompt_after` | İstemin önüne veya sonuna metin |
 | `env` | Ortam değişkeni, ör. `env = { AD = "değer" }` |
 | `agent`, `model` | Başka ajan veya model |
+
+`description` koşuyu etkilemez, ajan ve hakem görmez. Yalnızca dosyada yazılır, Studio formunda alanı yoktur. Sonradan eklersen `uv run blindlab report <deney>` yeter.
 
 ## Ajan girişi
 
@@ -151,4 +154,6 @@ Kendi aboneliğinin veya API anahtarının kotasını harcar. Konuşman, deneyin
 - Pay ve paydaya bak: 2/2 ile 20/20 aynı oranı verir, aynı güveni vermez.
 - Bir kolda dışarıda kalan koşu fazlaysa kıyas yanıltıcı olabilir. Rapor nedenlerini kol kol yazar.
 - Pareto grafiği maliyetle başarıyı birlikte gösterir. Maliyeti bilinmeyen kol grafiğe girmez, altında yazar.
-- `results/report.html` tek başına açılır. Anahtarlar ve kişisel klasör yolları silinir, kişi adı ve e-posta tanınmaz. Paylaşmadan önce hakem gerekçelerine ve hata mesajlarına göz at.
+- Rapora video eklemek için dosyayı `results/kanit/<görev>/<kol>.mp4` (veya `.webm`) olarak koy, istersen yanına aynı adla `.png` veya `.webp` kapak ekle, sonra `uv run blindlab report <deney>` çalıştır. Video varsa raporu `kanit/` klasörüyle birlikte paylaş.
+- Videonun içindekiler süzülmez. Paylaşmadan önce izle, anahtar veya kişisel bilgi görünmesin.
+- Video yoksa `results/report.html` tek başına açılır. Anahtarlar ve kişisel klasör yolları silinir, kişi adı ve e-posta tanınmaz. Paylaşmadan önce hakem gerekçelerine ve hata mesajlarına göz at.

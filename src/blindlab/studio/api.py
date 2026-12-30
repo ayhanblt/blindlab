@@ -206,6 +206,11 @@ def picture(request: Request) -> File:
     return File(content, kind)
 
 
+def clip(request: Request) -> File:
+    kind, content = monitor.clip(request.root, request.query)
+    return File(content, kind)
+
+
 def show_pair(request: Request) -> dict:
     found = review.show_pair(request.root, request.query.get("pair"))
     return found | {"name": request.root.name}
@@ -261,6 +266,7 @@ ROUTES: list[tuple[str, re.Pattern[str], Handler]] = [
         ("GET", f"{_ONE}/results", results),
         ("GET", f"{_ONE}/report.html", shared_report),
         ("GET", f"{_ONE}/picture", picture),
+        ("GET", f"{_ONE}/clip", clip),
         ("GET", f"{_ONE}/review", show_pair),
         ("POST", f"{_ONE}/review", choose),
         ("GET", f"{_ONE}/review/code", review_code),

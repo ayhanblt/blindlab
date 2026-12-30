@@ -9,16 +9,19 @@ from pathlib import Path
 
 from blindlab.agents.definition import DEFAULT_JUDGE, Agent, find_agent, read_env
 from blindlab.core.checklist import CHECKLIST, Item, Jev, load_checklist, read_checklist, read_jev
+from blindlab.core.descriptions import DEFINITION
 from blindlab.core.fields import identifier, known, unique
 from blindlab.core.hidden_tests import TESTS, TESTS_FILE, HiddenTests, load_tests, read_tests
 from blindlab.errors import EvalError
 
-DEFINITION = "experiment.toml"
 RESULTS = "results"
 DEFAULT_REPEATS = 1
 DEFAULT_TIMEOUT_SECONDS = 900
 _EXPERIMENT_KEYS = {"image", "repeats", "timeout_seconds", "arms", "judge", "jev"}
-_ARM_KEYS = {"id", "agent", "model", "files", "prompt_before", "prompt_after", "env"}
+_ARM_KEYS = {
+    *("id", "agent", "model", "files", "prompt_before", "prompt_after", "env"),
+    "description",  # yalnızca rapor okur (`core/descriptions.py`), koşuya girmez
+}
 _JUDGE_KEYS = {"agent", "model", "image", "compare_failed"}
 # Görev klasörlerindeki dosyaların henüz yazılmamış hali. Silinecekse None.
 Unsaved = Mapping[Path, str | None]
@@ -122,6 +125,7 @@ def _arm(raw: object, root: Path) -> Arm:
     arm_id = identifier(raw.get("id"), "Kol kimliği")
     where = f"Kol '{arm_id}'"
     known(raw, _ARM_KEYS, where)
+    _text(raw, "description", where)
     agent, model = _agent(raw, root, where)
     files = _text(raw, "files", where)
     return Arm(

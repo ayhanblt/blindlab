@@ -1,0 +1,38 @@
+<!-- Örnek rapordaki videoların sahnesi, yayımlanmaz. `scripts/example_videos.sh` kare kare çeker.
+     Adresin sonu kareyi seçer: #<çıktı>,<yazılan harf sayısı>. Temsilidir, hiçbir model çalışmadı. -->
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <title>Örnek video sahnesi</title>
+  <link rel="stylesheet" href="../src/blindlab/report/theme/tokens.css">
+  <style>
+    body { box-sizing: border-box; width: 540px; height: 360px; margin: 0; padding: 24px 28px; overflow: hidden; background: var(--raised); color: var(--ink); font: 16px/1.5 var(--sans); }
+    h1 { margin: 0 0 14px; font-size: 22px; line-height: 1.2; letter-spacing: -0.02em; }
+    .query { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; border: 1.5px solid var(--accent); border-radius: 8px; font-size: 18px; }
+    .query svg { width: 18px; height: 18px; fill: none; stroke: var(--soft); stroke-width: 1.6; stroke-linecap: round; }
+    .caret { width: 2px; height: 22px; margin-left: -8px; background: var(--saffron); }
+    .hint { color: var(--soft); }
+    p { margin: 16px 0 6px; }
+    ul { margin: 8px 0 0; padding: 0; list-style: none; }
+    li { display: flex; justify-content: space-between; padding: 9px 0; border-top: 1px solid var(--line); }
+    li span + span { color: var(--soft); }
+  </style>
+</head>
+<body>
+  <h1>Siparişler</h1>
+  <div class="query"><svg viewBox="0 0 16 16"><path d="M7 2.5a4.5 4.5 0 100 9 4.5 4.5 0 000-9zM10.3 10.3l3.2 3.2"/></svg><span id="typed"></span><span class="caret"></span></div>
+  <div id="found"></div>
+  <script>
+    const ORDERS = [["Cam bardak, 6'lı", "12 Mart"], ["Ahşap tepsi", "11 Mart"], ["Kahve bardağı", "9 Mart"], ["Keten örtü", "7 Mart"]];
+    const [output, count] = location.hash.slice(1).split(",").map(Number);
+    const typed = "bardka".slice(0, count);
+    const list = (word) => `<ul>${ORDERS.filter(([name]) => name.includes(word)).map(([name, day]) => `<li><span>${name}</span><span>${day}</span></li>`).join("")}</ul>`;
+    const matches = ORDERS.some(([name]) => name.includes(typed));
+    const empty = output === 1 ? '<p class="hint">Sonuç yok.</p>'
+      : `<p>"${typed}" bulunamadı. En yakın sonuç: <strong>bardak</strong></p>${list("barda")}`;
+    document.getElementById("typed").innerHTML = typed || '<span class="hint">Sipariş ara</span>';
+    document.getElementById("found").innerHTML = matches ? list(typed) : empty;
+  </script>
+</body>
+</html>

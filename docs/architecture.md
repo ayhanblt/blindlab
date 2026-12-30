@@ -20,7 +20,7 @@ Motor Python 3.12+ ve `uv`, çalışırken ek paket kullanmaz. İzolasyon Docker
 | Jev | İsteğe bağlı eklenti. Her teslime görevin evet/hayır sorularını sorar | `core/checklist.py` ayar ve sorular, `core/jev.py` denetim, `runner/decisions.py` servis çağrısı, `report/jev.py` sayılar |
 | AI ile Hazırla | Deney Kur ekranında, yerel bir CLI ile sohbet ederek deney dosyalarını önerir | `runner/assistant.py` CLI'ı çalıştırır, `core/assistant.py` soru ve yanıt, `core/proposals.py` denetim, önizleme ve yazma, `core/hiding.py` anahtarları saklar, `studio/chat.py` konuşma |
 | İnsan hakemi | İsteğe bağlı eklenti. Studio'da çıktı odaklı kör A/B | `core/reviews.py` çiftler ve kararlar, `core/exhibits.py` gösterilecek çıktılar, `studio/review.py` ekranın verisi, `report/human.py` sayılar |
-| Rapor | Kayıtlardan dört sütunu ve Pareto görünümünü çıkarır. Terminal ve HTML aynı içeriği (`report/content.py`) yazar, sayıları ayrı hesaplamaz | `src/blindlab/report` |
+| Rapor | Kayıtlardan dört sütunu ve Pareto görünümünü çıkarır, varsa kol açıklamalarını ve videoları ekler. Terminal ve HTML aynı içeriği (`report/content.py`) yazar, sayıları ayrı hesaplamaz | `src/blindlab/report` |
 | Studio | Aynı motoru tarayıcıdan kullandıran ince yerel arayüz | `src/blindlab/studio` |
 | Vitrin | `blindlab.dev` adresindeki durağan tanıtım sayfası (GitHub Pages) ve örnek rapor. Deney çalıştırmaz | `site/`, derleyen `scripts/build_site.py`, yayımlayan `.github/workflows/pages.yml` |
 
@@ -45,6 +45,15 @@ Kota harcamayan örneği `examples/merhaba`, gerçek ajanlı örneği `examples/
 - `agents/<ajan>.toml`: ajan tanımı. Yerleşik ajan için gerekmez, aynı adla yazılırsa yerleşiğin yerine geçer
 - `results/`: motorun yazdığı kayıtlar
 - `results/report.html`: paylaşılabilen rapor. `run` ve `report` her seferinde yeniden yazar
+- `results/kanit/<görev>/<kol>.mp4` veya `.webm`: isteğe bağlı, raporda oynayan video. Aynı adlı `.png` veya `.webp` kapağıdır
+
+### Kol açıklaması ve video
+
+İkisi de fiyat listesi gibi rapor yazılırken okunur (`core/descriptions.py`, `core/clips.py`). Koşu özetine girmez, sonradan eklenince koşular yeniden yapılmaz, `blindlab report` yeter.
+
+- **Açıklama:** Koldaki `description`. Raporun başında "Ne kıyaslandı?" altında görünür. Ajana, hakeme, Jev'e ve kör insan kıyasına gitmez.
+- **Video:** Dosyayı kullanıcı koyar, motor üretmez. Kör hakemin gördüğü kanıt değildir, onu `[[evidence]]` adımı üretir. Bağlantı (symlink) ve tanınmayan ad yok sayılır.
+- Video raporun içine gömülmez, `kanit/` klasöründen okunur. Bu yüzden rapor o klasörle birlikte paylaşılır, `blindlab report` bunu söyler. Studio aynı videoyu kendi adresinden oynatır.
 
 ## AI ile Hazırla
 
@@ -210,9 +219,10 @@ Ayar gerektirmez, "Sonuç ve Paylaş" ekranından açılır.
 `site/` kaynak dosyalarıdır, tek başına açılınca biçimsiz görünür. `scripts/build_site.py` ortak stili, logoyu ve tema düğmesini motordan alıp `dist/site` içine derler, bu yüzden palet iki yerde tutulmaz.
 
 - `main` dalına push edilince iş akışı vitrini derler ve yayımlar. Bunun için depo ayarında Pages kaynağı "GitHub Actions" olmalıdır.
-- `site/ornek-rapor.html` temsilidir ve üstünde öyle yazar. Koşuları ve kararları `scripts/example_report.py` içinde elle yazılmıştır, sayıları ve sayfayı motorun rapor kodu üretir. Görünüm veya kayıt değişip rapor yenilenmezse test kalır.
-- Örnek raporun üstündeki ana sayfa bağlantısını ve paylaşım etiketlerini `scripts/build_site.py` ekler. Kullanıcının kendi `report.html` dosyasında bunlar yoktur.
-- Açılıştaki yarış, kör A/B ve Pareto bölümleri de temsilidir ve öyle yazar.
+- `site/ornek-rapor.html` temsilidir ve üstünde öyle yazar. Koşuları ve kararları `scripts/example_report.py` içinde elle yazılmıştır, sayıları ve bölümleri motorun rapor kodu üretir. İki sekmeli sayfayı `scripts/example_page.py` kurar, sekmeler betiksizdir. Görünüm veya kayıt değişip rapor yenilenmezse test kalır.
+- Örnek rapordaki sekmeler, ana sayfa bağlantısı ve paylaşım etiketleri kullanıcının kendi `report.html` dosyasında yoktur.
+- `site/kanit/` içindeki iki videoyu ve kapağı `scripts/example_videos.sh`, `site/kanit-sahne.html` sayfasından üretir. Chrome ve `ffmpeg` ister, yalnızca sahne değişince çalıştırılır.
+- Açılıştaki dört adımlı sahne (`site/hero.css`, `site/hero.js`), kör A/B ve Pareto bölümleri de temsilidir. Pareto sayıları örnek raporla aynıdır, test denetler. Betik kapalıyken veya hareket azaltma açıkken sahne Pilot adımında durur.
 - Adres `site/CNAME` içindedir. İş akışıyla yayımlanan sayfada GitHub bu dosyaya bakmaz, adres depo ayarındaki "Custom domain" alanına da yazılmalıdır.
 - `site/og-image.png`, LinkedIn ve X'te görünen resimdir. Kaynağı `site/og-image.html`, yayımlanmaz. Değişince depo kökü yerel bir sunucuyla açılır ve 1200×630 pencerede ekran görüntüsü yeniden alınır.
 - Çerçeve, dış yazı tipi ve dış adres yoktur, sayfanın güvenlik kuralı da izin vermez. Betik kapalıyken ve hareket azaltma açıkken sayfa son haliyle okunur.
@@ -232,7 +242,7 @@ Ayar gerektirmez, "Sonuç ve Paylaş" ekranından açılır.
 - Giriş bilgisi girdi özetine ve kayda giremez, kayda yalnızca hangi yolla girildiği yazılır. Ekran çıktısı ve teslim kaydedilirken değeri yıldızla silinir, dosya adları dahil. Adı `KEY`, `TOKEN`, `SECRET` veya `PASSWORD` ile biten ve en az 12 karakterlik kol değerleri de böyle silinir (`runner/masking.py`).
 - Hakem, Jev ve insan hakemi testleri çalıştıramaz ve başarı kaydını değiştiremez. Onlara yalnızca kol kimliği çıkarılmış teslim ve kanıt gider.
 - Rapor koşu başlatamaz, yalnızca kayıtları okur. Aynı kayıt ve fiyat listesinden her zaman aynı sayılar çıkar. Maliyet bu yüzden kayda yazılmaz, raporda hesaplanır.
-- HTML raporu tek dosyadır: betik, dış adres ve bağlantı içeremez. Sayfaya giren her metin `report/page.py` içindeki `text` süzgecinden geçer: kişisel klasör yolu ve anahtara benzeyen değer silinir (`report/privacy.py`), HTML işaretleri yazıya çevrilir.
+- HTML raporu tek dosyadır: betik, dış adres ve bağlantı içeremez. Tek istisna `kanit/` klasöründeki videolardır: sayfanın güvenlik kuralı videoya ve kapağa yalnızca bunlar varken izin verir. Sayfaya giren her metin `report/page.py` içindeki `text` süzgecinden geçer: kişisel klasör yolu ve anahtara benzeyen değer silinir (`report/privacy.py`), HTML işaretleri yazıya çevrilir.
 - Studio hesap yapamaz ve Docker'ı doğrudan çağıramaz, çekirdeği kullanır. Yalnızca bu bilgisayardan (`127.0.0.1`) erişilir.
 
 ## Ajan tanımı
