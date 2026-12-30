@@ -28,6 +28,9 @@ export function heading(title, ...rest) {
   return h("header", { class: "title" }, h("h1", {}, title), ...rest);
 }
 
+// Kayıtlarda r01, r02 diye duran tekrarların ekrandaki adı.
+export const round = (repeat) => `${repeat}. tur`;
+
 export function clock(seconds) {
   const minutes = Math.floor(seconds / 60);
   return minutes ? `${minutes} dk ${seconds % 60} sn` : `${seconds} sn`;

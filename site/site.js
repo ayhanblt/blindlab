@@ -15,51 +15,34 @@ for (const button of document.querySelectorAll(".copy")) {
   });
 }
 
-// Terminal: aynı anda iki koşu, sonra hakem. Satırların son hali HTML içinde durur.
+// Yarış: iki ayar aynı görevi yapar, kontrol edilir, kör kıyaslanır. Son hali HTML içinde durur.
 {
-  const terminal = document.getElementById("terminal");
-  const rows = [...terminal.querySelectorAll("li")].map((node) => {
-    const [tone, , time] = node.children;
-    return { node, tone, time, label: tone.textContent, kind: tone.className, spent: time.textContent };
-  });
-  const runs = rows.filter(({ node }) => !node.classList.contains("judge"));
-  const bar = terminal.querySelector("progress");
-  const count = terminal.querySelector("[data-count]");
-  const replay = terminal.querySelector(".replay");
-
-  const begin = ({ node, tone, time }) => {
-    node.classList.remove("later");
-    tone.className = "tone busy";
-    tone.textContent = "çalışıyor";
-    time.textContent = "";
-  };
-  const finish = ({ node, tone, time, label, kind, spent }) => {
-    node.classList.remove("later");
-    tone.className = kind;
-    tone.textContent = label;
-    time.textContent = spent;
-  };
-  const report = (done) => {
-    bar.value = done;
-    count.textContent = `${done}/${runs.length} koşu`;
+  const race = document.getElementById("yaris");
+  const states = [...race.querySelectorAll(".state")].map((node) => ({ node, text: node.lastElementChild }));
+  const lanes = [states.slice(0, 2), states.slice(2)];
+  const ending = [race.querySelector(".blindly"), race.querySelector(".winner")];
+  const replay = race.querySelector(".replay");
+  const mark = ({ node, text }, kind, label) => {
+    node.className = `state ${kind}`;
+    text.textContent = label;
   };
 
   async function play() {
     replay.disabled = true;
-    rows.forEach(({ node }) => node.classList.add("later"));
-    report(0);
-    await wait(500);
-    begin(runs[0]);
-    begin(runs[1]);
-    for (let done = 0; done < runs.length; done += 1) {
-      await wait(750);
-      finish(runs[done]);
-      report(done + 1);
-      if (runs[done + 2]) begin(runs[done + 2]);
+    states.forEach((state) => mark(state, "idle", "Sırada"));
+    ending.forEach((node) => node.classList.add("later"));
+    for (const turn of [0, 1]) {
+      const pair = lanes.map((lane) => lane[turn]);
+      await wait(350);
+      pair.forEach((state) => mark(state, "busy", "Yapıyor"));
+      await wait(900);
+      pair.forEach((state) => mark(state, "busy", "Kontrol"));
+      await wait(700);
+      pair.forEach((state) => mark(state, "passed", "Doğru"));
     }
-    for (const row of rows.slice(runs.length)) {
+    for (const node of ending) {
       await wait(600);
-      finish(row);
+      node.classList.remove("later");
     }
     replay.disabled = false;
   }
@@ -71,7 +54,7 @@ for (const button of document.querySelectorAll(".copy")) {
   }
 }
 
-// Kör A/B: hangi kolun A olacağı rastgeledir, seçimden sonra açılır.
+// Kör A/B: hangi ayarın A olacağı rastgeledir, seçimden sonra açılır.
 {
   const blind = document.getElementById("blind");
   const sides = [...blind.querySelectorAll(".side")];
@@ -80,7 +63,7 @@ for (const button of document.querySelectorAll(".copy")) {
   if (Math.random() < 0.5) {
     sides[0].before(sides[1]);
     sides.reverse();
-    sides.forEach((side, index) => { side.querySelector("h4").textContent = "AB"[index]; });
+    sides.forEach((side, index) => { side.querySelector("h3").textContent = "AB"[index]; });
   }
   for (const button of buttons) {
     button.setAttribute("aria-pressed", "false");
@@ -88,26 +71,34 @@ for (const button of document.querySelectorAll(".copy")) {
       buttons.forEach((other) => other.setAttribute("aria-pressed", String(other === button)));
       const names = sides.map((side) => {
         const who = side.querySelector(".who");
-        side.classList.toggle("picked", side.querySelector("h4").textContent === button.dataset.pick);
-        who.textContent = `Kol: ${who.dataset.arm}`;
+        side.classList.toggle("picked", side.querySelector("h3").textContent === button.dataset.pick);
+        who.textContent = `Yapan: ${who.dataset.arm}`;
         who.classList.add("open");
         return who.dataset.arm;
       });
       const mine = button.dataset.pick ? `Sen ${names["AB".indexOf(button.dataset.pick)]} dedin.` : "Sen berabere dedin.";
-      verdict.textContent = `${mine} Örnekteki sahte hakem uzun olanı seçer: iki sırada da kuralli dedi. İki teslim de gizli testi geçti.`;
+      verdict.textContent = `${mine} Örnekteki hakem Kurallı dedi, çünkü bu basit hakem hep uzun olanı seçer. İki sonuç da kontrolü geçti.`;
     });
   }
 }
 
-// Pareto: noktanın üstüne gelince, odaklanınca veya seçince sayıları yazar.
+// Pareto: seçilen noktanın neden önde veya geride olduğunu yazar, daha iyi noktalara çizgi çeker.
 {
   const card = document.getElementById("pareto");
   const dots = [...card.querySelectorAll(".dot")];
+  const links = card.querySelector(".links");
+  const centre = (dot) => ["cx", "cy"].map((side) => Number(dot.querySelector("circle").getAttribute(side)));
+  const link = (from, to) => {
+    const [[x1, y1], [x2, y2]] = [centre(from), centre(to)];
+    const line = document.createElementNS(links.namespaceURI, "line");
+    for (const [name, value] of Object.entries({ x1, y1, x2, y2 })) line.setAttribute(name, value);
+    return line;
+  };
   const show = (dot) => {
     dots.forEach((other) => other.setAttribute("aria-pressed", String(other === dot)));
-    const { behind, ...values } = dot.dataset;
-    const shown = { ...values, behind: behind ? `geride, önünde: ${behind}` : "önde" };
-    for (const field of card.querySelectorAll("[data-field]")) field.textContent = shown[field.dataset.field];
+    for (const field of card.querySelectorAll("[data-field]")) field.textContent = dot.dataset[field.dataset.field];
+    const better = dot.dataset.better.split(" ").filter(Boolean);
+    links.replaceChildren(...better.map((id) => link(dot, document.getElementById(id))));
   };
   for (const dot of dots) {
     for (const event of ["pointerenter", "focus", "click"]) dot.addEventListener(event, () => show(dot));

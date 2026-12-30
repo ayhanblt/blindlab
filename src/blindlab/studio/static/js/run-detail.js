@@ -1,6 +1,6 @@
 // Seçili koşunun özeti: durum, süre, maliyet ve ajanın çıktısı.
 import { get } from "./api.js";
-import { h, notice, path, show } from "./dom.js";
+import { h, notice, path, round, show } from "./dom.js";
 import { badge } from "./matrix.js";
 
 export async function runDetail(node, address, run, marks, signal) {
@@ -9,7 +9,7 @@ export async function runDetail(node, address, run, marks, signal) {
     delete node.dataset.shown; // yanıtı geciken eski seçim kapalı kartı doldurmasın
     return;
   }
-  const title = h("h2", {}, badge(run.state, marks), `${run.task} / ${run.arm} / ${run.repeat}. tekrar`);
+  const title = h("h2", {}, badge(run.state, marks), `${run.task} / ${run.arm} / ${round(run.repeat)}`);
   if (run.state === "running" || run.state === "waiting") {
     const text = run.state === "running" ? "Çalışıyor. Çıktısı koşu bitince görünür." : "Henüz yapılmadı.";
     show(node, title, h("p", {}, text));

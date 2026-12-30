@@ -20,29 +20,37 @@ from blindlab.errors import EvalError
 from blindlab.report import jev, judge, live, page
 from blindlab.report.prices import load_prices
 from blindlab.report.text import clean, holding, waiting
-from blindlab.studio.library import online_agents, scale
+from blindlab.studio.library import online_agents, scale, sizes
 from blindlab.studio.sessions import Session
 
 
 def preflight(experiment: Experiment) -> dict:
-    """Çalıştırmadan önce görülmesi gerekenler: ne kadar iş var, neye dikkat edilmeli?"""
+    """Çalıştırmadan önce görülmesi gerekenler: ne kadar iş var, neye dikkat edilmeli?
+
+    `facts` aynı bilginin kısa etiketleridir, uzun açıklaması etikete basınca görünür.
+    """
     runs = len(experiment.tasks) * len(experiment.arms) * experiment.repeats
     plan, warnings = [f"{scale(experiment)} = {runs} koşu"], []
     if agents := online_agents(experiment):
         warnings.append(
             f"Gerçek ajan çalışacak: {', '.join(agents)}. Kota veya API ücreti harcayabilir."
         )
+    facts = [{"text": text} for text in (*sizes(experiment), f"{runs} koşu")]
     if chosen := describe(experiment):
         plan.append(judge.plan(chosen))
+        facts.append({"text": "Hakem: Açık", "detail": plan[-1]})
         warnings += judge.warnings(chosen)
     elif len(experiment.arms) < 2:
         plan.append("Tek kollu deneyde hakem çalışmaz.")
+        facts.append({"text": "Hakem: Kapalı", "detail": plan[-1]})
     else:
         plan.append("Hakem kapalı.")
+        facts.append({"text": "Hakem: Kapalı"})
     if chosen := describe_jev(experiment):
         plan.append(jev.plan(chosen))
+        facts.append({"text": "Jev: Açık", "detail": plan[-1]})
         warnings += jev.warnings(chosen)
-    return {"plan": plan, "warnings": warnings}
+    return {"plan": plan, "facts": facts, "warnings": warnings}
 
 
 def status(root: Path, session: Session | None) -> dict:

@@ -22,7 +22,7 @@ Motor Python 3.12+ ve `uv`, çalışırken ek paket kullanmaz. İzolasyon Docker
 | İnsan hakemi | İsteğe bağlı eklenti. Studio'da çıktı odaklı kör A/B | `core/reviews.py` çiftler ve kararlar, `core/exhibits.py` gösterilecek çıktılar, `studio/review.py` ekranın verisi, `report/human.py` sayılar |
 | Rapor | Kayıtlardan dört sütunu ve Pareto görünümünü çıkarır. Terminal ve HTML aynı içeriği (`report/content.py`) yazar, sayıları ayrı hesaplamaz | `src/blindlab/report` |
 | Studio | Aynı motoru tarayıcıdan kullandıran ince yerel arayüz | `src/blindlab/studio` |
-| Vitrin | GitHub Pages'te duran durağan tanıtım sayfası ve örnek rapor. Deney çalıştırmaz | `site/`, derleyen `scripts/build_site.py`, yayımlayan `.github/workflows/pages.yml` |
+| Vitrin | `blindlab.dev` adresindeki durağan tanıtım sayfası (GitHub Pages) ve örnek rapor. Deney çalıştırmaz | `site/`, derleyen `scripts/build_site.py`, yayımlayan `.github/workflows/pages.yml` |
 
 ## Akış
 
@@ -200,7 +200,7 @@ Ayar gerektirmez, "Sonuç ve Paylaş" ekranından açılır.
 - **Ortak görünüm:** Renk, yazı ve ölçüler yalnızca `report/theme/tokens.css`, logo yalnızca `report/theme/logo.svg` içindedir. Rapor, Studio ve vitrin aynı dosyaları kullanır. Logonun içinde sekme simgesi için iki temanın renkleri de yazar, `tests/test_site.py` bunların aynı kaldığını denetler. "Sonuç ve Paylaş" ekranı, paylaşılan raporla aynı gövdeyi (`report/page.py` `article`) gösterir. Tek farkı, hakemin gördüğü yerel görsellerin de açılmasıdır, bunlar paylaşılan dosyaya girmez.
 - **Tema:** Açık tema varsayılandır. Düğme betiksiz bir onay kutusudur, bu yüzden sunucusuz raporda da çalışır. Studio seçimi tarayıcıda hatırlar.
 - **Çalıştırma:** Her deney ayrı bir süreçte yürür. Durdur, terminaldeki Ctrl+C ile aynı yoldan geçer ve açık kabı siler. Studio kapanırsa deney de durur, kaldığı yerden devam edebilir.
-- **Çalıştır ve İzle:** Matriste her görevin altında kol başına bir satır vardır. Süren koşular ve kota beklemesi alttaki koyu şeritte yazar. V0 pilotu üstteki düğmeyle açılıp kapanır.
+- **Çalıştır ve İzle:** Üst kartta deneyin boyutu kısa etiketlerle yazar, hakem etiketine basınca kaç çağrı yapılacağı açılır. Kayıtlarda `r01` diye duran tekrar ekranda "1. tur" yazar. Matriste her görevin altında kol başına bir satır vardır. Süren koşular ve kota beklemesi alttaki koyu şeritte yazar. V0 pilotu üstteki düğmeyle açılıp kapanır.
 - **Matris:** Hangi koşunun bittiği deney dosyalarının şimdiki haline göre hesaplanır (`core/outlook.py`), Docker'a sorulmaz.
 - **Dosya düzenleme:** `experiment.toml` ve `checklist.toml` yorumlarıyla birlikte korunur, yalnızca değişen satır yazılır. Dosya bu arada başka yerde değiştiyse üstüne yazılmaz. Adından anahtar olduğu anlaşılan `env` değeri tarayıcıya gönderilmez.
 - **İstek denetimi:** Sunucu başka bir sitenin isteğini, tanımadığı `Host` adını ve JSON olmayan yazma isteğini reddeder. Tarayıcı klasörlere yalnızca Studio'nun verdiği kimlikle ulaşır.
@@ -211,7 +211,9 @@ Ayar gerektirmez, "Sonuç ve Paylaş" ekranından açılır.
 
 - `main` dalına push edilince iş akışı vitrini derler ve yayımlar. Bunun için depo ayarında Pages kaynağı "GitHub Actions" olmalıdır.
 - `site/ornek-rapor.html`, `examples/merhaba` kayıtlarından üretilir ve sahte ajanla yapıldığı üstünde yazar. Görünüm değişip rapor yenilenmezse test kalır.
-- Pareto grafiğindeki sayılar temsilidir ve öyle yazar. Terminaldeki satırlar ve A/B teslimleri örnek deneyin gerçek çıktısıdır.
+- Pareto grafiğindeki sayılar temsilidir ve öyle yazar. Açılıştaki yarışın sonucu ve A/B teslimleri örnek deneyin gerçek çıktısıdır.
+- Adres `site/CNAME` içindedir. İş akışıyla yayımlanan sayfada GitHub bu dosyaya bakmaz, adres depo ayarındaki "Custom domain" alanına da yazılmalıdır.
+- `site/paylasim.png`, LinkedIn ve X'te görünen resimdir: açılış bölümünün 1200×630 ekran görüntüsü. Açılış değişince elle yenilenir.
 - Çerçeve, dış yazı tipi ve dış adres yoktur, sayfanın güvenlik kuralı da izin vermez. Betik kapalıyken ve hareket azaltma açıkken sayfa son haliyle okunur.
 
 ## Sınırlar

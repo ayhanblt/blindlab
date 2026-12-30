@@ -10,8 +10,13 @@
 /* Deneyin adı ve ayarları */
 .controls { display: grid; grid-template-columns: minmax(12rem, 1fr) auto; gap: 0.75rem 2rem; align-items: center; }
 .controls h1 { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.625rem; font-size: 1.5rem; letter-spacing: -0.015em; }
-.controls header p { margin: 0.25rem 0 0; color: var(--soft); }
-.controls header p + p { font-size: 0.8125rem; }
+.controls header, .controls .actions { grid-row: 1; }
+.controls .sizes { grid-column: 1 / -1; }
+.sizes { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.375rem; margin: 0; padding: 0; list-style: none; }
+.sizes li { margin: 0; padding: 0.1875rem 0.625rem; border: 1px solid var(--line); border-radius: var(--radius-small); background: var(--raised); font-size: 0.8125rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+.sizes summary { font-weight: inherit; }
+.sizes li:has(summary:hover) { border-color: var(--accent); }
+.sizes details p { margin: 0.25rem 0 0.125rem; color: var(--soft); font-weight: 400; }
 .controls .actions { align-items: center; justify-content: flex-end; gap: 0.75rem; max-width: 52rem; margin: 0; }
 .controls .actions .hint { order: 1; width: 0; min-width: 100%; margin: 0; text-align: right; }
 .controls .actions .hint:empty { display: none; }
@@ -94,7 +99,7 @@ button.mark[aria-pressed="true"] { outline: 2px solid var(--accent); outline-off
 
 @media (max-width: 64rem) {
   .controls, .watch { grid-template-columns: minmax(0, 1fr); }
-  .controls .actions { justify-content: flex-start; max-width: none; }
+  .controls .actions { grid-row: auto; justify-content: flex-start; max-width: none; }
   .controls .actions .hint { text-align: left; }
 }
 @media (max-width: 44rem) {

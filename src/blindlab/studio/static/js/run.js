@@ -108,10 +108,14 @@ export async function runScreen({ page, key, about, signal }) {
   mark();
   show(page,
     h("section", { class: "card controls" },
-      h("header", {}, h("h1", {}, status.name, state), status.plan.map((line) => h("p", {}, line))), actions, after),
+      h("header", {}, h("h1", {}, status.name, state)), factList(status.facts), actions, after),
     before, pilot, totals, h("div", { class: "watch" }, board, detail), strip);
   render();
 }
+
+// Uzun açıklaması olan etiket basınca açılır (ör. hakemin adı ve kaç kez çağrılacağı).
+const factList = (facts) => h("ul", { class: "sizes" }, facts.map(({ text, detail }) =>
+  h("li", {}, detail ? h("details", {}, h("summary", {}, text), h("p", {}, detail)) : text)));
 
 function summary({ session, runs }) {
   const waiting = runs.filter(undone).length;

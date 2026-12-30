@@ -31,7 +31,8 @@ def build(target: Path) -> Path:
     home = home.replace("<!-- brand -->", theme.brand()).replace("<!-- theme -->", theme.SWITCH)
     (target / "index.html").write_text(home, encoding="utf-8")
     (target / "theme.css").write_text(theme.stylesheet(), encoding="utf-8")
-    for file in (theme.LOGO, THEME_SCRIPT, REPORT, SITE / "site.css", SITE / "site.js"):
+    own = (SITE / name for name in ("site.css", "site.js", "paylasim.png", "CNAME"))
+    for file in (theme.LOGO, THEME_SCRIPT, REPORT, *own):
         shutil.copy(file, target / file.name)
     return target
 

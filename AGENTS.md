@@ -19,7 +19,7 @@ Kodlama ajanlarının çalışma düzenlerini (kural, hook, hafıza, yöntem) ve
 - Test: `scripts/test.sh` (izolasyon testleri gerçek Docker kabı açar)
 - Commit kontrolü: `node scripts/commit-check.mjs --staged` (commit sırasında kendisi çalışır, Docker testlerini çalıştırmaz)
 
-Yeni kopyada bir kez: `node scripts/commit-check.mjs --install`
+Yeni kopyada ve kontrol değişince bir kez: `node scripts/commit-check.mjs --install`. Mesajında Claude veya Anthropic'i `Co-Authored-By` ile ekleyen commit'i de reddeder.
 
 ## Dallar
 

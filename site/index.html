@@ -4,8 +4,19 @@
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Blindlab: kodlama ajanlarını kör kıyasla ölç</title>
-  <meta name="description" content="Kodlama ajanlarının kurallarını, hook'larını ve modellerini kendi bilgisayarında, izole kaplarda kör A/B kıyasıyla ölçen açık kaynak motor.">
+  <title>Blindlab: hangi yapay zeka ayarı daha iyi, tarafsızca gör</title>
+  <meta name="description" content="Aynı işi farklı yapay zeka ayarlarına ver, hangisi daha iyi yapıyor tarafsızca gör. Ücretsiz, açık kaynak, kendi bilgisayarında çalışır.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://blindlab.dev/">
+  <meta property="og:site_name" content="Blindlab">
+  <meta property="og:locale" content="tr_TR">
+  <meta property="og:title" content="Hangi yapay zeka ayarı daha iyi? Tarafsızca gör.">
+  <meta property="og:description" content="Aynı işi farklı yapay zeka ayarlarına ver, hangisi daha iyi yapıyor tarafsızca gör. Ücretsiz ve açık kaynak.">
+  <meta property="og:image" content="https://blindlab.dev/paylasim.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Blindlab: iki yapay zeka ayarı aynı işi yapar, kör kıyasla kazanan belli olur.">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="logo.svg">
   <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="site.css">
@@ -15,8 +26,8 @@
     <div class="wrap">
       <a class="brand" href="#ust" aria-label="Blindlab, sayfanın başı"><!-- brand --></a>
       <nav aria-label="Sayfa">
-        <a href="#olcum">Nasıl ölçer</a>
-        <a href="#kurulum">Kurulum</a>
+        <a href="#adimlar">Nasıl çalışır</a>
+        <a href="#kurulum">Kendin dene</a>
         <a href="https://github.com/ayhanblt/blindlab">GitHub</a>
       </nav>
       <!-- theme -->
@@ -27,124 +38,147 @@
   <main class="wrap" id="ust">
     <section class="hero" aria-labelledby="baslik">
       <div>
-        <h1 id="baslik">Ajan kurulumunu tahmin etme, kör kıyasla ölç.</h1>
-        <p class="lede">Aynı görevi farklı kural, hook, yöntem veya modelle, temiz Docker kaplarında koş. Gizli testler başarıyı, kör hakem niteliği söyler. Sonuç, tek bir HTML raporunda.</p>
+        <h1 id="baslik">Aynı işi farklı yapay zeka ayarlarına ver, hangisi daha iyi yapıyor tarafsızca gör.</h1>
+        <p class="lede">Hakem, hangi sonucun hangi ayardan geldiğini bilmeden seçer. Tahmin etmezsin, sonucu görürsün.</p>
         <div class="act">
-          <a class="button primary" href="ornek-rapor.html">Örnek raporu gör</a>
-          <div class="command"><code>uv run blindlab studio</code><button type="button" class="copy" data-copy="uv run blindlab studio">Kopyala</button></div>
+          <a class="button primary" href="ornek-rapor.html">Örnek sonucu gör</a>
+          <a class="button" href="#kurulum">Kendi bilgisayarında dene</a>
         </div>
       </div>
 
-      <figure class="terminal" id="terminal">
-        <figcaption><span>examples/merhaba</span><span class="tag">sahte ajanla</span></figcaption>
-        <p class="prompt"><code>$ blindlab run --parallel 2 examples/merhaba</code></p>
-        <div class="gauge"><progress max="4" value="4" aria-label="Biten koşu"></progress><span data-count>4/4 koşu</span></div>
-        <ol>
-          <li><b class="tone good">geçti</b><span>selam / kuralsiz / 1</span><i>0.1 sn</i></li>
-          <li><b class="tone good">geçti</b><span>selam / kuralli / 1</span><i>0.1 sn</i></li>
-          <li><b class="tone good">geçti</b><span>selam / kuralli / 2</span><i>0.0 sn</i></li>
-          <li><b class="tone good">geçti</b><span>selam / kuralsiz / 2</span><i>0.1 sn</i></li>
-          <li class="judge"><b class="tone warm">hakem</b><span>selam / 1: kuralli kazandı</span><i>2 sırayla</i></li>
-          <li class="judge"><b class="tone warm">hakem</b><span>selam / 2: kuralli kazandı</span><i>2 sırayla</i></li>
-        </ol>
+      <figure class="race card" id="yaris">
+        <figcaption><span>Aynı görev: <strong>Dünya'ya selam yaz</strong></span><span class="tag">Örnek, gerçek model değil</span></figcaption>
+        <div class="lanes">
+          <div class="lane">
+            <p class="arm">Kuralsız</p>
+            <p>Yalnızca görevi aldı</p>
+            <ul>
+              <li><span>1. deneme</span><b class="state passed"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span>Doğru</span></b></li>
+              <li><span>2. deneme</span><b class="state passed"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span>Doğru</span></b></li>
+            </ul>
+          </div>
+          <div class="lane">
+            <p class="arm">Kurallı</p>
+            <p>Nazik olma kuralını da aldı</p>
+            <ul>
+              <li><span>1. deneme</span><b class="state passed"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span>Doğru</span></b></li>
+              <li><span>2. deneme</span><b class="state passed"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span>Doğru</span></b></li>
+            </ul>
+          </div>
+        </div>
+        <p class="blindly"><strong>Kör kıyas</strong> <span>Hakem iki sonucu, kimin yaptığını bilmeden okudu.</span></p>
+        <p class="winner"><span>Kazanan</span> <strong>Kurallı</strong> <span>2 kıyasın 2'sinde</span></p>
         <button type="button" class="replay" hidden>Yeniden oynat</button>
       </figure>
     </section>
 
+    <section id="adimlar" aria-label="Nasıl çalışır">
+      <ol class="steps">
+        <li><h2>Kur</h2><p>Görevi yaz, karşılaştırmak istediğin ayarları seç.</p></li>
+        <li><h2>Pilot</h2><p>Önce küçük bir deneme yap, görev çok mu kolay çok mu zor gör.</p></li>
+        <li><h2>Koş</h2><p>Her ayar aynı işi sıfırdan yapar, sonuçlar kendiliğinden kontrol edilir.</p></li>
+        <li class="last"><h2>Paylaş</h2><p>Tek sayfalık sonucu ekran görüntüsüyle veya yayınlayıp tek linkle sosyal medyada paylaş.</p></li>
+      </ol>
+    </section>
+
     <section aria-labelledby="dene">
       <h2 id="dene">Önce seç, sonra kimin yaptığını gör</h2>
-      <div class="demos">
-        <div class="card blind" id="blind">
-          <h3>Kör A/B</h3>
-          <p class="note">Örnek deneyin iki gerçek teslimi. Görev: isim.txt içindeki kişiye selam yaz.</p>
-          <div class="pair">
-            <div class="side"><h4>A</h4><pre>Merhaba Dünya</pre><p class="who" data-arm="kuralsiz">Kol gizli</p></div>
-            <div class="side"><h4>B</h4><pre>Merhaba Dünya
-Kural: selam nazik olsun.</pre><p class="who" data-arm="kuralli">Kol gizli</p></div>
-          </div>
-          <div class="choices" role="group" aria-label="Hangisi daha iyi?">
-            <button type="button" data-pick="A">A daha iyi</button>
-            <button type="button" data-pick="">Berabere</button>
-            <button type="button" data-pick="B">B daha iyi</button>
-          </div>
-          <p class="verdict" role="status">Seçince kollar açılır.</p>
-          <noscript><p class="note">Betik kapalı: A kuralsiz, B kuralli kolun teslimi.</p></noscript>
+      <p class="lead-in">Örnek deneyin iki gerçek sonucu. Görev: Dünya'ya selam yaz.</p>
+      <div class="card blind" id="blind">
+        <div class="pair">
+          <div class="side"><h3>A</h3><pre>Merhaba Dünya</pre><p class="who" data-arm="Kuralsız">Yapan gizli</p></div>
+          <div class="side"><h3>B</h3><pre>Merhaba Dünya
+Kural: selam nazik olsun.</pre><p class="who" data-arm="Kurallı">Yapan gizli</p></div>
         </div>
+        <div class="choices" role="group" aria-label="Hangisi daha iyi?">
+          <button type="button" data-pick="A">A daha iyi</button>
+          <button type="button" data-pick="">Berabere</button>
+          <button type="button" data-pick="B">B daha iyi</button>
+        </div>
+        <p class="verdict" role="status">Seçince kimin yaptığı görünür.</p>
+        <noscript><p class="note">A sonucunu Kuralsız, B sonucunu Kurallı yaptı.</p></noscript>
+      </div>
+    </section>
 
-        <div class="card" id="pareto">
-          <h3>Başarı ve maliyet (Pareto)</h3>
-          <p class="note"><strong>Temsili sayılar, gerçek ölçüm değil.</strong> Bir noktanın üstüne gel veya seç.</p>
-          <svg class="plot" viewBox="0 0 480 240" role="group" aria-label="Temsili Pareto grafiği: yatayda koşu başına ortalama maliyet, dikeyde pass@1">
-            <path class="grid" d="M44 196.0H468"/><text class="tick number" x="36" y="200.0" text-anchor="end">%0</text>
-            <path class="grid" d="M44 151.0H468"/><text class="tick number" x="36" y="155.0" text-anchor="end">%25</text>
-            <path class="grid" d="M44 106.0H468"/><text class="tick number" x="36" y="110.0" text-anchor="end">%50</text>
-            <path class="grid" d="M44 61.0H468"/><text class="tick number" x="36" y="65.0" text-anchor="end">%75</text>
-            <path class="grid" d="M44 16.0H468"/><text class="tick number" x="36" y="20.0" text-anchor="end">%100</text>
-            <text class="tick number" x="44.0" y="214" text-anchor="start">$0.00</text>
-            <text class="tick number" x="185.3" y="214" text-anchor="middle">$0.10</text>
-            <text class="tick number" x="326.7" y="214" text-anchor="middle">$0.20</text>
-            <text class="tick number" x="468.0" y="214" text-anchor="end">$0.30</text>
-            <path class="reach" d="M128.8 196.0V88.0H199.5V52.0H383.2V43.0H468V196.0Z"/><path class="axis" d="M44 196.0H468"/><path class="front" d="M128.8 196.0V88.0H199.5V52.0H383.2V43.0H468"/>
-            <text class="tick" x="468" y="234" text-anchor="end">Koşu başına ortalama maliyet</text>
-            <g class="dot" role="button" tabindex="0" aria-pressed="false" aria-label="kuralsız: %60, $0.06" data-name="kuralsız" data-rate="%60.0 (12/20)" data-cost="$0.06" data-time="31 sn" data-behind=""><circle class="reachable" cx="128.8" cy="88.0" r="18"/><circle class="ahead" cx="128.8" cy="88.0" r="7"/></g>
-            <g class="dot" role="button" tabindex="0" aria-pressed="true" aria-label="kurallı: %80, $0.11" data-name="kurallı" data-rate="%80.0 (16/20)" data-cost="$0.11" data-time="38 sn" data-behind=""><circle class="reachable" cx="199.5" cy="52.0" r="18"/><circle class="ahead" cx="199.5" cy="52.0" r="7"/></g>
-            <g class="dot" role="button" tabindex="0" aria-pressed="false" aria-label="hook'lu: %85, $0.24" data-name="hook'lu" data-rate="%85.0 (17/20)" data-cost="$0.24" data-time="54 sn" data-behind=""><circle class="reachable" cx="383.2" cy="43.0" r="18"/><circle class="ahead" cx="383.2" cy="43.0" r="7"/></g>
-            <g class="dot" role="button" tabindex="0" aria-pressed="false" aria-label="önce planla: %55, $0.15" data-name="önce planla" data-rate="%55.0 (11/20)" data-cost="$0.15" data-time="47 sn" data-behind="kuralsız, kurallı"><circle class="reachable" cx="256.0" cy="97.0" r="18"/><circle class="behind" cx="256.0" cy="97.0" r="7"/></g>
-            <g class="dot" role="button" tabindex="0" aria-pressed="false" aria-label="uzun istem: %65, $0.22" data-name="uzun istem" data-rate="%65.0 (13/20)" data-cost="$0.22" data-time="62 sn" data-behind="kurallı"><circle class="reachable" cx="354.9" cy="79.0" r="18"/><circle class="behind" cx="354.9" cy="79.0" r="7"/></g>
-          </svg>
-          <dl class="point" aria-live="polite">
-            <div><dt>Kol</dt><dd data-field="name">kurallı</dd></div>
-            <div><dt>Pareto</dt><dd data-field="behind">önde</dd></div>
-            <div><dt>pass@1</dt><dd data-field="rate">%80.0 (16/20)</dd></div>
-            <div><dt>Koşu maliyeti</dt><dd data-field="cost">$0.11</dd></div>
-            <div><dt>Ortanca süre</dt><dd data-field="time">38 sn</dd></div>
-          </dl>
+    <section aria-labelledby="denge">
+      <h2 id="denge">Hangisi hem daha başarılı hem daha ucuz? <span class="tag">Pareto</span></h2>
+      <p class="lead-in">Bir noktaya dokun, neden önde veya geride olduğunu gör. <strong>Temsili sayılar, gerçek ölçüm değil.</strong></p>
+      <div class="card" id="pareto">
+        <svg class="plot" viewBox="0 -14 480 294" role="group" aria-label="Temsili grafik: yukarı çıktıkça daha başarılı, sola gittikçe daha ucuz">
+          <text class="tick" x="0" y="-2">Başarı</text>
+          <path class="grid" d="M44 236.0H468"/><text class="tick number" x="36" y="240.0" text-anchor="end">%0</text>
+          <path class="grid" d="M44 181.0H468"/><text class="tick number" x="36" y="185.0" text-anchor="end">%25</text>
+          <path class="grid" d="M44 126.0H468"/><text class="tick number" x="36" y="130.0" text-anchor="end">%50</text>
+          <path class="grid" d="M44 71.0H468"/><text class="tick number" x="36" y="75.0" text-anchor="end">%75</text>
+          <path class="grid" d="M44 16.0H468"/><text class="tick number" x="36" y="20.0" text-anchor="end">%100</text>
+          <text class="tick number" x="44.0" y="254" text-anchor="start">$0.00</text>
+          <text class="tick number" x="185.3" y="254" text-anchor="middle">$0.10</text>
+          <text class="tick number" x="326.7" y="254" text-anchor="middle">$0.20</text>
+          <text class="tick number" x="468.0" y="254" text-anchor="end">$0.30</text>
+          <path class="reach" d="M128.8 236.0V104.0H199.5V60.0H383.2V49.0H468V236.0Z"/><path class="axis" d="M44 236.0H468"/><path class="front" d="M128.8 236.0V104.0H199.5V60.0H383.2V49.0H468"/>
+          <text class="tick" x="468" y="274" text-anchor="end">Bir denemenin ortalama maliyeti</text>
+          <text class="best" x="52" y="32">↖ Sol üst en iyisi</text><text class="tick more" x="52" y="47">daha ucuz, daha başarılı</text>
+          <g class="links"></g>
+          <g class="dot" id="kuralsiz" role="button" tabindex="0" aria-pressed="false" aria-label="Kuralsız: başarı %60, maliyet $0.06" data-name="Kuralsız" data-rate="%60 (20 denemede 12)" data-cost="$0.06" data-time="31 sn" data-better="" data-why="En ucuz seçenek bu, daha başarılı olanların hepsi daha pahalı."><circle class="reachable" cx="128.8" cy="104.0" r="18"/><circle class="ahead" cx="128.8" cy="104.0" r="7"/><text class="name" x="128.8" y="128.0" text-anchor="middle">Kuralsız</text></g>
+          <g class="dot" id="kuralli" role="button" tabindex="0" aria-pressed="true" aria-label="Kurallı: başarı %80, maliyet $0.11" data-name="Kurallı" data-rate="%80 (20 denemede 16)" data-cost="$0.11" data-time="38 sn" data-better="" data-why="Daha ucuzu daha az başarılı, daha başarılısı ise iki kattan pahalı."><circle class="reachable" cx="199.5" cy="60.0" r="18"/><circle class="ahead" cx="199.5" cy="60.0" r="7"/><text class="name" x="199.5" y="84.0" text-anchor="middle">Kurallı</text></g>
+          <g class="dot" id="denetimli" role="button" tabindex="0" aria-pressed="false" aria-label="Denetimli: başarı %85, maliyet $0.24" data-name="Denetimli" data-rate="%85 (20 denemede 17)" data-cost="$0.24" data-time="54 sn" data-better="" data-why="En başarılı seçenek bu, daha ucuz olanların hepsi daha az başarılı."><circle class="reachable" cx="383.2" cy="49.0" r="18"/><circle class="ahead" cx="383.2" cy="49.0" r="7"/><text class="name" x="383.2" y="73.0" text-anchor="middle">Denetimli</text></g>
+          <g class="dot" id="planli" role="button" tabindex="0" aria-pressed="false" aria-label="Önce planla: başarı %55, maliyet $0.15" data-name="Önce planla" data-rate="%55 (20 denemede 11)" data-cost="$0.15" data-time="47 sn" data-better="kuralsiz kuralli" data-why="Bu seçenek Kuralsız ve Kurallı'dan hem daha pahalı hem daha düşük başarılı."><circle class="reachable" cx="256.0" cy="115.0" r="18"/><circle class="behind" cx="256.0" cy="115.0" r="7"/><text class="name" x="256.0" y="139.0" text-anchor="middle">Önce planla</text></g>
+          <g class="dot" id="uzun" role="button" tabindex="0" aria-pressed="false" aria-label="Uzun talimat: başarı %65, maliyet $0.22" data-name="Uzun talimat" data-rate="%65 (20 denemede 13)" data-cost="$0.22" data-time="62 sn" data-better="kuralli" data-why="Bu seçenek Kurallı'dan hem daha pahalı hem daha düşük başarılı."><circle class="reachable" cx="354.9" cy="93.0" r="18"/><circle class="behind" cx="354.9" cy="93.0" r="7"/><text class="name" x="354.9" y="117.0" text-anchor="middle">Uzun talimat</text></g>
+        </svg>
+        <div class="read">
+          <ul class="legend">
+            <li><span class="key ahead"></span>En iyi denge</li>
+            <li><span class="key"></span>Daha pahalı veya daha düşük başarı</li>
+          </ul>
+          <div class="point" aria-live="polite">
+            <p><strong data-field="name">Kurallı</strong> <span data-field="why">Daha ucuzu daha az başarılı, daha başarılısı ise iki kattan pahalı.</span></p>
+            <dl>
+              <div><dt>Başarı <small>(pass@1)</small></dt><dd data-field="rate">%80 (20 denemede 16)</dd></div>
+              <div><dt>Deneme maliyeti</dt><dd data-field="cost">$0.11</dd></div>
+              <div><dt>Süre</dt><dd data-field="time">38 sn</dd></div>
+            </dl>
+          </div>
         </div>
       </div>
     </section>
 
-    <section id="olcum" aria-labelledby="sutunlar">
-      <h2 id="sutunlar">Tek puan yok, dört ayrı sütun</h2>
-      <p class="lead-in">Test sonucu ile hakemin beğenisi tek bir sayıda birleşmez. Hangi sütunun sonucu değiştirdiği her zaman görünür.</p>
+    <section aria-labelledby="sutunlar">
+      <h2 id="sutunlar">Tek puan yok, dört ayrı cevap</h2>
+      <p class="lead-in">Her şeyi tek bir sayıda eritmeyiz. Neyin iyi, neyin kötü gittiği ayrı ayrı görünür.</p>
       <div class="card pillars">
-        <div><h3>Başarı</h3><p><code>pass@1</code> tek koşuda geçme oranı, <code>pass^k</code> bütün tekrarları geçen görevlerin oranı. Kararı yalnızca ajanın görmediği testler verir.</p></div>
-        <div><h3>Kör AI hakemi</h3><p>Kolu, modeli, süreyi ve test sonucunu görmez. Aynı çift iki sırayla sorulur, cevaplar çelişirse beraberlik sayılır.</p></div>
-        <div><h3>Verimlilik</h3><p>Başarı başına maliyet ve ortanca süre. Maliyet API karşılığı tahmindir, ölçülemeyen değer sıfır değil "bilinmiyor" yazar.</p></div>
-        <div><h3>Şeffaflık</h3><p>Her oranın payı ve paydası yanında durur. Dışarıda kalan koşular nedenleriyle, kol kol listelenir.</p></div>
+        <div><h3>İşi doğru yaptı mı?</h3><p>Yapay zekanın görmediği otomatik kontroller karar verir. Kaç denemede doğru yaptığı yazar.</p></div>
+        <div><h3>Hangisi daha iyi?</h3><p>Hakem kimin yaptığını, süreyi ve maliyeti görmez. Aynı ikiliye iki kez, yerleri değişmiş olarak bakar. Kararı değişirse berabere sayılır.</p></div>
+        <div><h3>Kaça mal oldu?</h3><p>Doğru yapılan iş başına maliyet ve bir denemenin süresi. Bilinmeyen maliyet sıfır sayılmaz, "bilinmiyor" yazar.</p></div>
+        <div><h3>Sayılar nereden geldi?</h3><p>Her oranın yanında kaç denemeden çıktığı durur. Sayılmayan denemeler nedenleriyle listelenir.</p></div>
       </div>
     </section>
 
-    <section aria-labelledby="mimari">
-      <div class="heading"><h2 id="mimari">Aynı koşul, tekrar edilebilir deney</h2>
-        <ol class="flow" aria-label="Akış"><li>Kur</li><li>Pilot</li><li>Koş</li><li>Paylaş</li></ol></div>
+    <section aria-labelledby="adil">
+      <h2 id="adil">Kıyası adil yapan üç şey</h2>
       <div class="trio">
         <div class="card">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg>
-          <h3>Her koşuya temiz kap</h3>
-          <p>Ajan gizli testleri, diğer kolları ve önceki koşuları göremez. Testler, teslimin kopyasında ve ağa kapalı ayrı kaplarda çalışır.</p>
-          <p class="spec">kap başına en çok 4 GB, 2 çekirdek</p>
+          <h3>Her deneme sıfırdan başlar</h3>
+          <p>Her deneme temiz ve ayrı bir ortamda yapılır. Yapay zeka kontrolleri, öteki ayarları ve önceki denemeleri göremez.</p>
         </div>
         <div class="card">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l16 16M9.9 5.2A9.6 9.6 0 0112 5c5 0 8.3 4.2 9.5 7a13 13 0 01-2.6 3.7M6.3 7A13.6 13.6 0 002.5 12c1.2 2.8 4.5 7 9.5 7 1.7 0 3.2-.5 4.5-1.2M9.9 10a3 3 0 004.2 4.2"/></svg>
-          <h3>Kör hakem, istersen sen de</h3>
-          <p>AI hakemi varsayılan olarak açıktır. İstersen Studio'da çıktıları yan yana görüp kendin de seçersin, iki karar raporda ayrı durur.</p>
-          <p class="spec">iki sıra, çelişkide beraberlik</p>
+          <h3>İstersen hakem sen ol</h3>
+          <p>Yapay zeka hakemi baştan açıktır. İstersen sonuçları yan yana görüp kendin de seçersin. İki karar ayrı ayrı gösterilir.</p>
         </div>
         <div class="card">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/></svg>
-          <h3>Tek dosyalık rapor</h3>
-          <p>Sunucusuz açılır, betik ve dış adres içermez. Bilinen anahtar biçimleri ve kişisel klasör yolları silinir, ham oturum kaydı eklenmez.</p>
-          <p class="spec">results/report.html</p>
+          <h3>Sonuç tek dosya</h3>
+          <p>Tarayıcıda açılır, internet istemez. Tanınan şifre ve anahtar biçimleriyle kişisel klasör adları silinir.</p>
         </div>
       </div>
     </section>
 
     <section id="kurulum" class="card install" aria-labelledby="kur">
       <div>
-        <h2 id="kur">Kendi bilgisayarında çalıştır</h2>
-        <p>Python 3.12+, <a href="https://docs.astral.sh/uv/">uv</a> ve çalışan bir Docker yeterli. Hazır <code>merhaba</code> örneği kota harcamaz.</p>
-        <p>Deneyi terminalden, aynı anda iki koşuyla çalıştırmak için:</p>
-        <div class="command"><code>uv run blindlab run --parallel 2 &lt;deney&gt;</code><button type="button" class="copy" data-copy="uv run blindlab run --parallel 2 ">Kopyala</button></div>
+        <h2 id="kur">Kendi bilgisayarında dene</h2>
+        <p>İsteğe bağlı ve biraz teknik: Python 3.12+, <a href="https://docs.astral.sh/uv/">uv</a> ve çalışan bir Docker ister. Komutları terminale yapıştır, gerisini tarayıcıda yaparsın.</p>
+        <p>Hazır örnek ücretsizdir, yapay zeka hesabı gerekmez.</p>
       </div>
       <div class="shell">
         <pre><code>git clone https://github.com/ayhanblt/blindlab.git
@@ -158,17 +192,17 @@ uv run blindlab studio</code></pre>
     <section aria-labelledby="sinirlar">
       <h2 id="sinirlar">Dürüst sınırlar</h2>
       <ul class="limits">
-        <li><strong>Ajan internete açıktır.</strong> Modeline ulaşması gerekir, hazır çözüm bulma ihtimali sıfır değildir.</li>
-        <li><strong>Tam körlük garanti edilmez.</strong> Kolun kimliği çıkarılır, ama teslimin tarzı onu ele verebilir.</li>
-        <li><strong>Maliyet tahmindir.</strong> API karşılığı hesaplanır, abonelikte ödediğin tutar değildir.</li>
-        <li><strong>Paralel koşu süreyi uzatabilir.</strong> Koşular aynı işlemciyi paylaşır. Süre kıyaslıyorsan bütün kolları aynı sayıyla koş.</li>
-        <li><strong>Her parça gerçek modelle denenmedi.</strong> Paralel koşu ve V0 pilotu şimdilik sahte ajanla doğrulandı.</li>
-        <li><strong>Örnek rapor bir modeli ölçmez.</strong> Küçük bir kabuk betiği olan sahte ajanla üretildi, raporun biçimini gösterir.</li>
+        <li><strong>Yapay zeka internete açıktır.</strong> Çalışması için gerekir. Hazır çözüm bulma ihtimali sıfır değildir.</li>
+        <li><strong>Tam körlük garanti edilmez.</strong> Ayarın adı gizlenir, ama sonucun tarzı onu ele verebilir.</li>
+        <li><strong>Maliyet tahmindir.</strong> Kullanım başına ödeme fiyatıyla hesaplanır, abonelikte ödediğin tutar değildir.</li>
+        <li><strong>Aynı anda çok deneme süreyi uzatabilir.</strong> Süre kıyaslıyorsan bütün ayarları aynı sayıyla çalıştır.</li>
+        <li><strong>Her parça gerçek modelle denenmedi.</strong> Aynı anda çalıştırma ve pilot şimdilik gerçek model olmadan doğrulandı.</li>
+        <li><strong>Örnek sonuç bir modeli ölçmez.</strong> Yapay zeka yerine küçük bir programla üretildi, sonucun nasıl göründüğünü gösterir.</li>
       </ul>
     </section>
   </main>
 
-  <footer><div class="wrap"><p>Blindlab, açık kaynak kodlama ajanı değerlendirme motoru</p>
+  <footer><div class="wrap"><p>Blindlab, yapay zeka ayarlarını tarafsızca kıyaslayan açık kaynak araç</p>
     <p><a href="https://github.com/ayhanblt/blindlab/blob/main/LICENSE">MIT lisansı</a> <a href="https://github.com/ayhanblt/blindlab">GitHub</a></p></div></footer>
   <script src="site.js"></script>
 </body>

@@ -8,8 +8,8 @@
 </p>
 
 <p align="center">
-  <a href="https://ayhanblt.github.io/blindlab">Vitrin</a> ·
-  <a href="https://ayhanblt.github.io/blindlab/ornek-rapor.html">Örnek rapor</a> ·
+  <a href="https://blindlab.dev">Vitrin</a> ·
+  <a href="https://blindlab.dev/ornek-rapor.html">Örnek rapor</a> ·
   <a href="docs/kullanim.md">Kullanım</a>
 </p>
 

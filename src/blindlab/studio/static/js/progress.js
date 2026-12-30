@@ -1,5 +1,5 @@
 // Yürüyen deneyin ve pilotun ortak parçaları: durum adları, sıradaki iş ve toplamlar.
-import { clock, h } from "./dom.js";
+import { clock, h, round } from "./dom.js";
 
 const STATES = {
   preparing: ["Hazırlanıyor", "Herkese açık imaj ilk kullanımda indirilir, bu biraz sürebilir."],
@@ -40,7 +40,7 @@ export const totalsList = (session, totals) => h("dl", { class: "totals" },
 
 const fact = (name, value) => h("div", {}, h("dt", {}, name), h("dd", { class: /^[$\d][\d./]*( dk \d+)?( sn)?$/.test(value) && "number" }, value));
 
-const runText = ({ task, arms, repeat }) => `${task} / ${arms[0]} / ${repeat}. tekrar`;
+const runText = ({ task, arms, repeat }) => `${task} / ${arms[0]} / ${round(repeat)}`;
 
 function stepText({ steps, judged, audited, auditing }) {
   const [step] = steps;
@@ -51,5 +51,5 @@ function stepText({ steps, judged, audited, auditing }) {
   if (steps.length > 1) return `Aynı anda ${steps.length} koşu sürüyor: ${steps.map(runText).join(", ")}`;
   if (step.arms.length === 1) return runText(step);
   const count = judged ? ` (${judged[0]}/${judged[1]} kıyas bitti)` : "";
-  return `Hakem: ${step.task} / ${step.repeat}. tekrar / ${step.arms.join(" - ")}${count}`;
+  return `Hakem: ${step.task} / ${round(step.repeat)} / ${step.arms.join(" - ")}${count}`;
 }

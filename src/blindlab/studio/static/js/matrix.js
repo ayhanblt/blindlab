@@ -1,5 +1,5 @@
 // Koşu matrisi: her görevde kol başına bir satır. Her etiket bir koşudur, seçilince özeti açılır.
-import { h } from "./dom.js";
+import { h, round } from "./dom.js";
 
 export const sameRun = (one, two) => one.task === two.task && one.arm === two.arm && one.repeat === two.repeat;
 // Sağlayıcı hatasına (ör. kota) takılan koşu da baştan yapılacak.
@@ -30,10 +30,10 @@ export function badge(name, marks) {
 
 function chip(run, marks, selected, select) {
   const { label, icon } = marks[run.state];
-  const button = h("button", { type: "button", class: `mark chip ${run.state}`, "aria-label": `${run.task} / ${run.arm} / ${run.repeat}. tekrar: ${label}`,
+  const button = h("button", { type: "button", class: `mark chip ${run.state}`, "aria-label": `${run.task} / ${run.arm} / ${round(run.repeat)}: ${label}`,
     "aria-pressed": String(Boolean(selected && sameRun(run, selected))), onclick: () => select(run) });
   button.dataset.run = `${run.task}/${run.arm}/${run.repeat}`;
   button.innerHTML = icon; // motorun kendi çizimi (report/marks.py)
-  button.append(h("span", {}, `r${String(run.repeat).padStart(2, "0")}`), label);
+  button.append(h("span", {}, round(run.repeat)), label);
   return button;
 }

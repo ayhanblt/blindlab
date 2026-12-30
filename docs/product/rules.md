@@ -8,7 +8,7 @@ Bu belgede **kol**, kıyaslanan seçeneklerden biridir (ör. "hook'lu" ve "hook'
 
 - Motor yalın bir çekirdektir, haftalık konunun ihtiyaçları deneyin kendi klasöründe durur. "core bir yapı olsun üzerine her hafta konumuzdaki ihtiyaçları ekleriz"
 - Açık kaynaktır, başkaları da kendi araştırmasında kullanabilir. "insanların da araştırmalarını kullanabilmesiydi"
-- Her şey kullanıcının bilgisayarında çalışır: yerel motor ve tarayıcıda açılan yerel Studio. github.io yalnızca durağan vitrindir, orada deney çalışmaz. "ok bana uygun."
+- Her şey kullanıcının bilgisayarında çalışır: yerel motor ve tarayıcıda açılan yerel Studio. Vitrin yalnızca durağan bir sayfadır, orada deney çalışmaz. "ok bana uygun."
 - Studio tek komutla açılır ve üç akışı vardır: Deney Kur, Çalıştır ve İzle, Sonuç ve Paylaş. Elle kurulum tek sayfalık formdur, kullanıcıyı adım adım ilerleten bir sihirbaz yapılmaz. "studioda her adımı oluştur vs zorlayıcı geldi sanki bana" "AI ile Hazırla" bunun dışındadır, o bir sohbettir (30 Aralık 2026).
 - "AI ile Hazırla" isteğe bağlıdır ve bilgisayardaki yerel CLI'ı kullanır, kota harcadığını göndermeden önce söyler. CLI dosya yazamaz ve komut çalıştıramaz, yalnızca öneri döndürür. Önerilen dosyalar kullanıcı önizleyip seçmeden diske yazılmaz (30 Aralık 2026).
 - Studio ve paylaşılan rapor aynı görsel dili kullanır. Açık tema varsayılandır, koyu temaya düğmeyle geçilir. "default light olsun dark mode seçeneği de açık koyu geçişiyle yapılabilsin."
@@ -16,7 +16,9 @@ Bu belgede **kol**, kıyaslanan seçeneklerden biridir (ör. "hook'lu" ve "hook'
 - Ürün tek bir sağlayıcıya bağlı kalmaz. İlk sürümde Claude Code, Codex ve Google tarafında Antigravity CLI (`agy`) yerleşiktir. Gemini CLI, API anahtarı olanlar için kalır. Yeni ajan, çekirdek koda dokunmadan bir tanım dosyasıyla eklenir. "sonradan başka sağlayıcılar yerel modeller kolayca eklenecek şekilde", "Onayla, agy ile"
   - Nedeni: Gemini CLI 18 Haziran 2026'dan beri [bireysel Google hesaplarında çalışmıyor](https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/). Google, `agy`'nin [başka bir araçtan ekransız çalıştırılmasına izin veriyor](https://antigravity.google/docs/faq).
 - Ürün adı Blindlab'dir. Ayhan, 28 Aralık 2026: "blindlab iyi o zaman ya onu kullanalım". Ad kodda tek yerde durur (`src/blindlab/__init__.py`). Eski adlar (CriteriaLoop, EvalCore, agent-eval-core) ürün adı olarak kullanılmaz.
-- Depo Ayhan'ın kişisel hesabındadır: `ayhanblt/blindlab`. Vitrin `ayhanblt.github.io/blindlab` adresinde olacak. Ayhan, 28 Aralık 2026: "bu yeni yaptığımızı benim kişisel hesabıma taşıyalım. Daha önce konuştuğumuz gibi ayhanblt.github.io/yeni-isim şeklinde olacak."
+- Depo Ayhan'ın kişisel hesabındadır: `ayhanblt/blindlab`. Ayhan, 28 Aralık 2026: "bu yeni yaptığımızı benim kişisel hesabıma taşıyalım." Vitrin `blindlab.dev` adresindedir (30 Aralık 2026).
+- Vitrin ve Studio, teknik terim bilmeyen biri için yazılır (30 Aralık 2026).
+- Commit'lerde yapay zeka ortak yazar olarak görünmez, insan ortak yazarlar serbesttir (30 Aralık 2026).
 
 ## Ölçüm standardı
 

@@ -2,6 +2,7 @@
 // Commit kontrolü. Kaydedilecek sürümün geçici kopyasında çalışır, çalışma klasörüne dokunmaz.
 //   node scripts/commit-check.mjs --install   bu kopyada commit kontrolünü açar
 //   node scripts/commit-check.mjs --staged    kaydedilecek değişikliği denetler (hook bunu çalıştırır)
+//   node scripts/commit-check.mjs --message <dosya>   commit mesajını denetler (hook bunu çalıştırır)
 // Ayarlar: scripts/commit-check.json. Node.js 20+, ek paket gerekmez.
 
 import { spawnSync } from 'node:child_process';
@@ -207,10 +208,24 @@ function staged() {
   return stops.length ? 1 : 0;
 }
 
-const HOOK = `#!/bin/sh
+// Yapay zeka kendini ortak yazar ekleyemez, insan ortak yazarlar serbesttir.
+export function aiAuthors(message) {
+  const written = message.split(/^. -+ >8 -+$/m)[0]; // `git commit -v` altına değişikliği de ekler
+  return written.split('\n').filter((line) => /^\s*co-authored-by\s*:.*(claude|anthropic)/i.test(line));
+}
+
+function message(file) {
+  const found = aiAuthors(fs.readFileSync(file, 'utf8'));
+  if (!found.length) return 0;
+  console.error(`[durdu] Commit mesajında yapay zeka ortak yazar görünüyor:\n${found.map((l) => `  ${l.trim()}`).join('\n')}`);
+  console.error('\nKayıt yapılmadı. Bu satırı silip yeniden kaydet.');
+  return 1;
+}
+
+const hook = (option, args = '') => `#!/bin/sh
 # ${MARK}
 # Hook bütün dallarda ortaktır. Kontrolü taşımayan eski dallarda kaydı engelleme.
-[ -f scripts/commit-check.mjs ] || exit 0
+grep -qs -e '${option}' scripts/commit-check.mjs || exit 0
 if ! command -v node >/dev/null 2>&1; then
   # Masaüstü uygulamaları terminalin PATH ayarını taşımayabilir.
   for n in "$HOME"/.nvm/versions/node/*/bin "$HOME/.volta/bin" /opt/homebrew/bin /usr/local/bin; do
@@ -219,38 +234,44 @@ if ! command -v node >/dev/null 2>&1; then
 fi
 case ":$PATH:" in *:/opt/homebrew/bin:*) ;; *) PATH="$PATH:/opt/homebrew/bin:/usr/local/bin" ;; esac
 export PATH
-exec node scripts/commit-check.mjs --staged
+exec node scripts/commit-check.mjs ${option}${args}
 `;
+const HOOKS = { 'pre-commit': hook('--staged'), 'commit-msg': hook('--message', ' "$1"') };
 
 function install() {
   const top = git(['rev-parse', '--show-toplevel']).stdout.trim();
   const custom = git(['config', 'core.hooksPath'], { allowFail: true }).stdout.trim();
   if (custom) {
-    console.error(`Bu projede commit hook'larını başka bir araç yönetiyor (${custom}). Onun pre-commit dosyasına şu satırı ekle:\nnode scripts/commit-check.mjs --staged`);
+    console.error(`Bu projede commit hook'larını başka bir araç yönetiyor (${custom}). Onun pre-commit dosyasına ilk, commit-msg dosyasına ikinci satırı ekle:\nnode scripts/commit-check.mjs --staged\nnode scripts/commit-check.mjs --message "$1"`);
     return 3;
   }
-  const file = path.resolve(top, git(['rev-parse', '--git-path', 'hooks/pre-commit'], { cwd: top }).stdout.trim());
-  if (fs.existsSync(file) && !fs.readFileSync(file, 'utf8').includes(MARK)) {
-    console.error(`Zaten bir pre-commit hook'u var, değiştirmedim: ${file}`);
+  const place = (name) => path.resolve(top, git(['rev-parse', '--git-path', `hooks/${name}`], { cwd: top }).stdout.trim());
+  const foreign = Object.keys(HOOKS).map(place).filter((file) => fs.existsSync(file) && !fs.readFileSync(file, 'utf8').includes(MARK));
+  if (foreign.length) {
+    console.error(`Zaten başka bir hook var, hiçbirini değiştirmedim: ${foreign.join(', ')}`);
     return 3;
   }
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, HOOK, { mode: 0o755 });
-  fs.chmodSync(file, 0o755);
+  for (const [name, text] of Object.entries(HOOKS)) {
+    const file = place(name);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text, { mode: 0o755 });
+    fs.chmodSync(file, 0o755);
+  }
   console.log('Commit kontrolü bu kopyada açık.');
   return 0;
 }
 
-function main(arg) {
+function main(arg, file) {
   if (arg === '--install') return install();
   if (arg === '--staged') return staged();
-  console.error('Kullanım: node scripts/commit-check.mjs --install | --staged');
+  if (arg === '--message' && file) return message(file);
+  console.error('Kullanım: node scripts/commit-check.mjs --install | --staged | --message <dosya>');
   return 2;
 }
 
 if (process.argv[1] && import.meta.url.endsWith(path.basename(process.argv[1]))) {
   try {
-    process.exitCode = main(process.argv[2]);
+    process.exitCode = main(...process.argv.slice(2));
   } catch (e) {
     console.error(`[durdu] Commit kontrolü çalışamadı: ${e.message}`);
     process.exitCode = 1;

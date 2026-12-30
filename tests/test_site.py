@@ -46,6 +46,17 @@ def test_every_link_works_and_nothing_loads_from_outside(built):
     assert "http" not in (built / "site.js").read_text(encoding="utf-8")
 
 
+def test_site_is_published_and_shared_under_its_own_address(built):
+    address = f"https://{(built / 'CNAME').read_text(encoding='utf-8').strip()}/"
+    html = (built / "index.html").read_text(encoding="utf-8")
+    shared = dict(re.findall(r'<meta property="og:(\w+)" content="([^"]+)">', html))
+    assert address == shared["url"] == "https://blindlab.dev/" and shared["type"] == "website"
+    assert shared["title"] and shared["description"]
+    picture = (built / shared["image"].removeprefix(address)).read_bytes()
+    size = [int.from_bytes(picture[at : at + 4]) for at in (16, 20)]
+    assert picture.startswith(b"\x89PNG") and size == [1200, 630]
+
+
 def test_example_report_is_labelled_and_has_the_current_look(built):
     """Görünüm değişince `scripts/build_site.py --report` ile yeniden yazılır."""
     html = (built / "ornek-rapor.html").read_text(encoding="utf-8")

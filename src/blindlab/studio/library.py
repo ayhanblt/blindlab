@@ -96,9 +96,13 @@ class Library:
         return key
 
 
+def sizes(experiment: Experiment) -> list[str]:
+    counts = (len(experiment.tasks), "görev"), (len(experiment.arms), "kol")
+    return [f"{count} {name}" for count, name in (*counts, (experiment.repeats, "tekrar"))]
+
+
 def scale(experiment: Experiment) -> str:
-    sizes = f"{len(experiment.tasks)} görev × {len(experiment.arms)} kol"
-    return f"{sizes} × {experiment.repeats} tekrar"
+    return " × ".join(sizes(experiment))
 
 
 def online_agents(experiment: Experiment) -> list[str]:

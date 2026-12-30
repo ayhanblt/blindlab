@@ -87,6 +87,9 @@ def test_new_experiment_is_edited_checked_and_saved(client):
     form = draft["form"] | {"repeats": 3}
     checked = client.post(f"experiments/{key}/draft/check", form=form, prompts={})[1]
     assert checked["plan"][0].endswith("= 6 koşu") and checked["problem"] is None
+    sizes = ["1 görev", "2 kol", "3 tekrar", "6 koşu", "Hakem: Açık"]
+    assert [fact["text"] for fact in checked["facts"]] == sizes
+    assert "3 kıyas, 6 hakem çağrısı" in checked["facts"][-1]["detail"]
     broken = client.post(f"experiments/{key}/draft/check", form=form | {"repeats": 0}, prompts={})
     assert "repeats" in broken[1]["problem"]
     saved = client.post(
