@@ -1,7 +1,7 @@
 {
   "maxLines": 300,
   "generated": [],
-  "docs": { "allow": [] },
+  "docs": { "allow": ["docs/kullanim.md"] },
   "link": [".venv"],
   "checks": [
     { "name": "Lint", "run": ".venv/bin/ruff check --no-cache --output-format concise .", "failures": "^(.+?):\\d+:\\d+: (.+)$" },

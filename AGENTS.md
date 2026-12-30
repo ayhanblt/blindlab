@@ -34,6 +34,7 @@ Ayhan'ın bilgisayarındaki kopyada adlar farklıdır, ayrıntısı `docs/work/c
 
 - `docs/architecture.md`: parçalar ve sınırlar. Yukarıda yüklü
 - `docs/product/rules.md`: ürün kuralları, ölçüm standardı ve Ayhan'ın kararları. Yukarıda yüklü
+- `docs/kullanim.md`: kullanıcı için kullanım belgesi. Deney biçimi, komut veya Studio ekranı değişince güncelle
 - `docs/work/current.md`: yarım kalan işler. İş devralırken oku
 - `docs/work/roadmap.md`: sonraki işler. Sıradaki iş sorulunca oku
 
