@@ -12,7 +12,8 @@ Ayhan'ın kabul ettiği işler, onun sırasıyla. Ayhan, 25 Aralık 2026: "Onayl
 | 3 | İnce Studio ve yenilenen HTML raporu | Tek komutla tarayıcıda Deney Kur, Çalıştır ve İzle, Sonuç ve Paylaş. Rapor ve Studio aynı görünümde, açık ve koyu temalı | Bitti |
 | 4 | Eklentiler: Jev ve insan hakemi (kör A/B) | Studio'da çıktıları yan yana görüp seçme ve teslimleri evet/hayır maddeleriyle denetleme. İkisi de isteğe bağlı, raporda ayrı | Bitti. Jev'in gerçek denemesi `current.md` içinde |
 | 5a | Blindlab adı ve `ayhanblt/blindlab` deposu | Proje yeni adıyla Ayhan'ın hesabında, `main` dalında eski motor yok, eski deneylerin kullandığı commit'ler yeni depoda | Bitti |
-| 5b | Geçmiş üç deneyi yeni depoya yönlendirme, vitrin, en son `criterialoop/criterialoop` deposunu silme | Eski deneyler yeni depodan kurulur, `ayhanblt.github.io/blindlab` açılır, eski depo kalkar | Sürüyor. Yönlendirme bitti, vitrin ve silme kaldı |
+| 5b | Geçmiş üç deneyi yeni depoya yönlendirme ve Studio'dan deney hazırlama (ortam kartı, elle kurulum, altın çözüm, V0 pilotu, paralel koşu, "AI ile Hazırla") | Eski deneyler yeni depodan kurulur, yeni deney terminale inmeden Studio'da hazırlanır | Bitti. Gerçek modelle denenmeyenler `current.md` içinde |
+| 5c | Vitrin ve README, kişisel sitedeki bağlantılar, en son eski iki `criterialoop` deposunu silme | `ayhanblt.github.io/blindlab` açılır, eski depolar kalkar | Sürüyor. Silme Ayhan'ın son onayını bekler |
 
 ## Katman ne zaman bitmiş sayılır
 
