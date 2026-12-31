@@ -7,6 +7,12 @@ command = [
 version = ["gemini", "--version"]
 output = "gemini"
 provider = "Google"
+# Hakem yalnızca okur: kural dosyası dört okuma aracı dışındakileri modele hiç göstermez.
+judge = [
+    "gemini", "--output-format", "stream-json", "--approval-mode", "default",
+    "--admin-policy", "/home/agent/.gemini/judge.toml", "--extensions", "none",
+    "--allowed-mcp-server-names", "none", "--model", "{model}",
+]
 # "AI ile Hazırla" sohbeti, bu bilgisayarda. Kural dosyası bütün araçları kapatır. `--skip-trust`
 # yalnızca sohbetin boş geçici klasörü içindir.
 assistant = [
@@ -19,6 +25,25 @@ media = ["png", "jpg", "jpeg", "gif", "webp", "pdf"]
 # `--skip-trust` tek başına yetmez: kolun getirdiği hook'lar bu değişken olmadan yüklenmez.
 [env]
 GEMINI_CLI_TRUST_WORKSPACE = "true"
+
+# Hakem klasöre güvenmez, yoksa teslimdeki GEMINI.md, o klasörden dosya okununca hakeme yönerge
+# olarak gider. Gemini CLI güvensiz klasörde ekransız başlamadığı için soruyu settings.json kapatır.
+[judge_env]
+GEMINI_CLI_TRUST_WORKSPACE = "false"
+
+[judge_home]
+".gemini/settings.json" = '{"security": {"folderTrust": {"enabled": false}}}'
+".gemini/judge.toml" = '''
+[[rule]]
+toolName = "*"
+decision = "deny"
+priority = 998
+
+[[rule]]
+toolName = ["read_file", "list_directory", "glob", "grep_search"]
+decision = "allow"
+priority = 999
+'''
 
 [credentials]
 GEMINI_API_KEY = "Google AI Studio API anahtarı"

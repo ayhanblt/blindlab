@@ -120,6 +120,7 @@ model = "gpt-6-sol"
 ```
 
 - Hakemi, kollardakinden başka bir model ailesinden seç. Aynı ailedense motor uyarır.
+- Hakem `claude`, `codex`, `agy` veya `gemini` olabilir. Codex dışındakiler teslimleri yalnızca okuyabilir. Kanıt videosunu yalnızca `agy` açabilir.
 - Kapatmak için ilk bölümden önce `judge = false` yaz.
 - Hakeme ekran görüntüsü gibi kanıt vermek için `tests.toml` içine [`[[evidence]]` adımı](architecture.md#hakem-kanıtı) eklenir.
 

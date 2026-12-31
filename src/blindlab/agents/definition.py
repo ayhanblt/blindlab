@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 import tomllib
 from dataclasses import dataclass, field, replace
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from blindlab.agents.outputs import FORMATS
 from blindlab.errors import EvalError
@@ -14,7 +14,7 @@ _ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _BUILTIN = Path(__file__).parent / "builtin"
 _PLACEHOLDER = re.compile(r"\{(prompt|model)\}")
 _KEYS = {"command", "version", "network", "output", "login", "env", "credentials"}
-_KEYS |= {"judge", "media", "provider", "assistant"}
+_KEYS |= {"judge", "judge_env", "judge_home", "judge_index", "media", "provider", "assistant"}
 _ASSISTANT = Path(__file__).parent / "assistant"  # sohbette komuta verilen yardımcı dosyalar
 DEFAULT_JUDGE = ("claude", "claude-opus-5-6")
 # Modelin adında geçen söz → ailesi. Bir ajan başka ailenin modelini de çalıştırabilir.
@@ -34,6 +34,9 @@ class Agent:
     credentials: dict[str, str] = field(default_factory=dict)
     # Hakemken: komutu (yoksa `command`) ve metin dışında açabildiği dosya uzantıları.
     judge: tuple[str, ...] | None = None
+    judge_env: dict[str, str] = field(default_factory=dict)  # `env` üstüne yazılır
+    judge_home: dict[str, str] = field(default_factory=dict)  # ev klasöründeki yol → içerik
+    judge_index: bool = False  # klasör listeleyemez, dosya listesi kabına konur
     media: tuple[str, ...] = ()
     provider: str | None = None  # model adından anlaşılmazsa ailesi
     # Studio'daki sohbette, kapta değil bu bilgisayarda çalışan araçsız komutu. Yalnızca yerleşik
@@ -45,7 +48,7 @@ class Agent:
         return any("{model}" in part for part in self.command)
 
     def as_judge(self) -> Agent:
-        return replace(self, command=self.judge or self.command)
+        return replace(self, command=self.judge or self.command, env=self.env | self.judge_env)
 
     def assistant_command(self) -> tuple[str, ...]:
         """`{schema}` yanıtın biçimi, `{support}` yardımcı dosyaların klasörüdür."""
@@ -109,6 +112,9 @@ def load_agent(path: Path) -> Agent:
     output = data.get("output")
     if output is not None and output not in FORMATS:
         raise EvalError(f"{path}: 'output' şunlardan biri olmalı: {', '.join(sorted(FORMATS))}")
+    index = data.get("judge_index", False)
+    if not isinstance(index, bool):
+        raise EvalError(f"{path}: 'judge_index' true veya false olmalı")
     provider = data.get("provider")
     if provider is not None and not isinstance(provider, str):
         raise EvalError(f"{path}: 'provider' metin olmalı")
@@ -122,6 +128,9 @@ def load_agent(path: Path) -> Agent:
         env=read_env(data, "env", str(path)),
         credentials=read_env(data, "credentials", str(path)),
         judge=read_argv(data, "judge", str(path)) if "judge" in data else None,
+        judge_env=read_env(data, "judge_env", str(path)),
+        judge_home=_read_home(data, str(path)),
+        judge_index=index,
         media=read_argv(data, "media", str(path)) if "media" in data else (),
         provider=provider,
         assistant=read_argv(data, "assistant", str(path)) if "assistant" in data else None,
@@ -135,6 +144,20 @@ def read_env(data: dict, key: str, where: str) -> dict[str, str]:
     ):
         raise EvalError(f"{where}: '{key}' ad = \"metin\" çiftlerinden oluşmalı")
     return value
+
+
+def _read_home(data: dict, where: str) -> dict[str, str]:
+    value = data.get("judge_home", {})
+    if not isinstance(value, dict) or not all(
+        isinstance(text, str) and _inside_home(name) for name, text in value.items()
+    ):
+        raise EvalError(f"{where}: 'judge_home' ev klasörü içindeki yol = \"metin\" olmalı")
+    return value
+
+
+def _inside_home(name: str) -> bool:
+    path = PurePosixPath(name)
+    return bool(path.parts) and not path.is_absolute() and ".." not in path.parts
 
 
 def read_argv(data: dict, key: str, where: str) -> tuple[str, ...]:

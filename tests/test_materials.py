@@ -25,9 +25,9 @@ def _package(path, *names, links=None):
     return path
 
 
-def _seen(first, second, start=None):
+def _seen(first, second, start=None, **extra):
     stream = io.BytesIO()
-    Material(start, (first, second)).write(stream)
+    Material(start, (first, second), **extra).write(stream)
     stream.seek(0)
     with tarfile.open(fileobj=stream) as tar:
         return {
@@ -95,3 +95,16 @@ def test_evidence_the_judge_cannot_open_is_kept_out_and_named(tmp_path):
     seen = _seen(side, Side(delivery))
     files = {n.removeprefix("A/") for n, (m, _) in seen.items() if m.isreg() and "evidence" in n}
     assert files == side.shown_evidence()
+
+
+def test_index_lists_exactly_what_the_judge_can_open(tmp_path):
+    names = ["a.txt", "alt/", "alt/b.txt", ".git/", ".git/log", "KURALLAR.md"]
+    first = Side(_package(tmp_path / "1.tar", *names), hidden=frozenset({"KURALLAR.md"}))
+    second = Side(_package(tmp_path / "2.tar", "c.txt"))
+    assert "files.txt" not in _seen(first, second)
+    index = _seen(first, second, index=True)["files.txt"][1].decode().splitlines()
+    assert index == [
+        "/workspace/A/delivery/a.txt",
+        "/workspace/A/delivery/alt/b.txt",
+        "/workspace/B/delivery/c.txt",
+    ]

@@ -178,6 +178,9 @@ def _folder(experiment: Experiment, setup: Setup, task: Task, repeat: int, runs:
         "media": experiment.judge.agent.media,
         "sides": [fingerprint(experiment.results, run) for run in runs],
     }
+    agent = experiment.judge.agent
+    if agent.judge_home or agent.judge_index:  # olmayan hakemin eski yanıtları geçerli kalır
+        inputs |= {"home": agent.judge_home, "index": agent.judge_index}
     digest = hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
     first, second = (run["arm"] for run in runs)
     return f"_judge/{task.id}/{first}/{second}/r{repeat:02d}-{digest[:12]}"
@@ -192,7 +195,8 @@ def _call(experiment: Experiment, setup: Setup, task: Task, runs: list[dict]) ->
             experiment, task, arms[run["arm"]], run, judge.agent.media
         )
         sides.append(side)
-    job = _job(experiment, setup, task, Material(task.start, tuple(sides)))
+    material = Material(task.start, tuple(sides), judge.agent.judge_home, judge.agent.judge_index)
+    job = _job(experiment, setup, task, material)
     head = {
         "schema": 1,
         "engine": {"name": PRODUCT_NAME, "version": __version__},

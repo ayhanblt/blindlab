@@ -157,6 +157,7 @@ compare_failed = true      # testi geçemeyen teslimler de kıyaslanır, maliyet
 `judge = false` hakemi kapatır, bu satır ilk bölümden önce yazılır. Tek kollu deneyde hakem çalışmaz.
 
 - Hakem, ajan tanımlarındaki bir ajandır ve aynı izole kapta çalışır. Tanımdaki `judge` hakemken kullanılan komuttur, `media` metin dışında açabildiği dosyalar, `provider` model adından anlaşılmayan model ailesidir.
+- Tanımda hakeme özel üç isteğe bağlı alan daha var: `[judge_env]` ortam değişkenleri, `[judge_home]` kabın ev klasörüne konacak ayar dosyaları (yol = içerik), `judge_index = true` ise bütün dosyaların yolunu `/workspace/files.txt` içine yazar. Yerleşik dört ajanın hepsinde `judge` vardır. Kendi yazdığın tanımda yoksa hakem, koldaki tam yetkili `command` ile çalışır.
 - Aynı görev ve tekrardaki bütün kol ikilileri kıyaslanır. Her ikili iki çağrıdır.
 - Kapta `start`, `A/delivery`, `B/delivery` ve varsa `A/evidence`, `B/evidence` bulunur. Kolun eklediği dosyalar ve `.git` çıkarılır, dosya tarihleri aynılanır. Kolun değiştirdiği başlangıç dosyasına ajan dokunmadıysa hakem aslını görür. İstem, kolun ekleri olmadan verilir.
 - Hakemin göremediği kanıt ve ajanın değiştirdiği kol dosyaları raporda "Hakem görmedi" altında yazar.
@@ -284,7 +285,9 @@ Veritabanı yok. Her deney kendi klasöründe, motorun deposunun dışında duru
 - Docker'a tek işlemci çekirdeği ayrılmışsa kaplar açılmaz, en az iki çekirdek gerekir.
 - Docker, yolu yaklaşık 4 bin karakteri aşan dosyayı teslime sessizce katmayabilir.
 - Kol kimliği çıkarılsa da teslimin tarzı kolu ele verebilir, tam körlük garanti edilmez. Ajan kolun bir dosyasını başka adla kopyalarsa veya kolun değiştirdiği başlangıç dosyasını düzenlerse kolun metni hakeme ulaşır.
-- Hakem olarak yalnızca Claude Code'un araçları okumayla sınırlandı ve teslimdeki `CLAUDE.md` dosyasını yönerge saymadığı denendi. Codex, `agy` ve Gemini CLI hakemken komut çalıştırabilir ve teslimdeki yönerge dosyalarını okuyabilir. Yine de kabın dışına çıkamaz ve kayıtları değiştiremezler.
+- Claude Code, Gemini CLI ve `agy` hakemken yalnızca okur, teslimdeki yönerge dosyaları ve hook'lar yüklenmez. Codex hakemken komut çalıştırabilir ve teslimdeki yönerge dosyalarını okuyabilir. Yine de kabın dışına çıkamaz ve kayıtları değiştiremez.
+- Gemini CLI 0.74.1 ve `agy` 1.6.4 hakemliği gerçek modelle denenmedi. Gerçek programlar ağa kapalı kapta sahte modele bağlanarak doğrulandı (`tests/test_judge_cli.py`). `agy` bu denemede Google hesabıyla değil API anahtarı yoluyla bağlandı. İmajdaki sürüm değişince bu test yeniden çalıştırılmalı.
+- `agy` hakemken klasör listeleyemez ve arama yapamaz, dosyaları motorun verdiği listeden açar. `/workspace` dışında bir dosya açmak isterse yanıt vermeden kapanır, o soru "hakem karar veremedi" sayılır. Videoyu modele gönderir, ama seçilen modelin videoyu anlayıp anlamadığı denenmedi.
 
 - "AI ile Hazırla" gerçek modelle yalnızca Claude Code'da, tek mesajla denendi (30 Aralık 2026, sürüm 2.1.357): yanıt istenen biçimdeydi, yanıt aracından başka araç açık değildi, önerilen dosyalar doğru yazıldı. Codex ve Gemini CLI gerçek modelle henüz denenmedi. Üç CLI'ın kaptaki sürümü sahte bir model sunucusuna bağlandı: Claude Code yalnızca yanıt aracını, Gemini CLI hiçbir aracı göndermedi, Codex kabuk komutunu ve dosya yazmayı reddetti. Başka sürüm bir bayrağı tanımazsa sohbet hata verir.
 - CLI, kullanıcının terminalindeki girişiyle ve ortam değişkenleriyle çalışır. Ortamda API anahtarı varsa ücret oradan yazılabilir. Blindlab giriş bilgisini okumaz ve saklamaz. Anthropic'in [kullanım sayfası](https://code.claude.com/docs/en/legal-and-compliance), kullanıcının kendi `claude` programını yerel bir aracın başlatmasına açıkça izin de yasak da yazmıyor.

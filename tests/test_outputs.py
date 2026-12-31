@@ -7,6 +7,7 @@ import pytest
 
 from blindlab.agents.definition import _BUILTIN, find_agent
 from blindlab.agents.outputs import Problem, Report, Tokens, read_output
+from blindlab.errors import EvalError
 
 CLAUDE_USAGE = {
     "claude-sonnet-5-6": {
@@ -164,6 +165,13 @@ def test_builtin_agents_load_and_the_experiment_can_replace_them(folder):
         assert agent.login or agent.credentials
     folder.agent("true", "claude")
     assert find_agent(folder.root / "agents", "claude").command[0] == "sh"
+
+
+@pytest.mark.parametrize("name", ["../kacak", "/etc/kural", "."])
+def test_judge_settings_cannot_be_written_outside_the_home_folder(folder, name):
+    folder.agent("true", "hakem", extra=f'[judge_home]\n"{name}" = "x"\n')
+    with pytest.raises(EvalError, match="judge_home"):
+        find_agent(folder.root / "agents", "hakem")
 
 
 def test_last_message_of_each_agent_is_kept_for_the_judge():

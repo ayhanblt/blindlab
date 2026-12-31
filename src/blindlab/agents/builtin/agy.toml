@@ -7,5 +7,32 @@ command = [
 version = ["agy", "--version"]
 output = "agy"
 provider = "Google"
-# `media` yok: hangi görselleri açabildiği belgede yazmıyor.
+# Hakem yalnızca okur. Araçları aşağıdaki ajan dosyası belirler, dosya yoksa agy hata verip durur.
+# İzin kuralları ikinci engeldir, tek başına yetmez: web aramasını durdurmuyorlar.
+judge = [
+    "agy", "--output-format", "stream-json", "--agent", "blindlab-judge", "--settings",
+    '''{"agentMode": "", "permissions": {"deny": ["write_file(*)", "command(*)", "read_url(*)",
+"execute_url(*)", "download_url(*)", "mcp(*)"]}}''',
+    "--model", "{model}",
+]
+# agy 1.6.4, istense de listeleme ve arama aracı vermiyor. Dosya listesini motor koyar.
+judge_index = true
+# Belgede yazmıyor. agy 1.6.4'ün `read_file` aracının modele gönderdiği görülen türler.
+media = ["png", "jpg", "jpeg", "gif", "webp", "pdf", "mp4", "webm", "mov"]
 login = ["agy", "login", "--no-browser"]
+
+# https://antigravity.google/docs/subagents
+[judge_home]
+".gemini/config/agents/blindlab-judge.md" = '''
+---
+name: blindlab-judge
+description: İki teslimi yalnızca okuyarak kıyaslar
+tools: ["read_file"]
+excludeDefaultComponents: true
+inheritMcp: false
+mainAgent: true
+subagent: false
+---
+Dosyaları `read_file` ile açarsın, klasör listeleyemezsin. Bütün dosyaların tam yolu
+/workspace/files.txt içindedir, önce onu oku.
+'''

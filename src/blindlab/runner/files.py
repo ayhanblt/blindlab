@@ -90,6 +90,13 @@ def add_path(tar: tarfile.TarFile, name: str, path: Path, uid: int) -> None:
         tar.addfile(entry, io.BytesIO(data))
 
 
+def add_text(tar: tarfile.TarFile, name: str, text: str, uid: int) -> None:
+    data = text.encode(errors="replace")
+    entry = _header(name, tarfile.REGTYPE, 0o644, uid)
+    entry.size = len(data)
+    tar.addfile(entry, io.BytesIO(data))
+
+
 def within_limits(entries: Iterable[tarfile.TarInfo]) -> Iterator[tarfile.TarInfo]:
     """Paketin girdilerini sayarak verir. Sınır aşılınca kesmez, hata verir."""
     size = 0

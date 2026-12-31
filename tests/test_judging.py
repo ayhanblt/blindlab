@@ -16,6 +16,7 @@ from fake_judge import (
     JUDGE,
     LONGER,
     SAY,
+    USED,
     asks,
     comparisons,
     rows,
@@ -111,3 +112,22 @@ def test_quota_during_judging_is_waited_out_and_the_question_is_asked_again(fold
     assert [path.name for path in asks(folder)] == ["attempt-1", "attempt-2", "attempt-1"]
     [comparison] = comparisons(folder)
     assert comparison.state is State.DECIDED and not comparison.contradictory
+
+
+def test_judge_gets_its_own_settings_and_file_list(folder):
+    ready = '[ "$(cat "$HOME/.ayar/kural")" = salt-oku ] && [ "$KIP" = hakem ]'
+    listed = "grep -qx /workspace/B/delivery/cevap files.txt"
+    setup(folder, LONGER, BY_ARM)
+    extra = (
+        'output = "codex"\njudge_index = true\n[env]\nKIP = "kol"\n'
+        '[judge_env]\nKIP = "hakem"\n[judge_home]\n".ayar/kural" = "{}"\n'
+    )
+    judge = f"{SAY}cat > /dev/null; {ready} && {listed} && karar A; echo '{USED}'"
+    folder.agent(judge, "hakem", "{model}", extra=extra.format("salt-oku"))
+    assert main(["run", str(folder.root)]) == 0
+    assert [c.state for c in comparisons(folder)] == [State.DECIDED]
+
+    # Hakemin ayar dosyası değişince eski yanıtı geçmez.
+    folder.agent(judge, "hakem", "{model}", extra=extra.format("baska"))
+    assert main(["run", str(folder.root)]) == 1
+    assert len(asks(folder)) == 4

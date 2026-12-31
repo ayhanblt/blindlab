@@ -3,6 +3,7 @@
 /workspace/start                başlangıç dosyaları
 /workspace/A/delivery           teslim (B için aynısı)
 /workspace/A/evidence/<adım>    deneyin ürettiği kanıt: stdout.log, stderr.log, files/
+/workspace/files.txt            yalnızca klasör listeleyemeyen hakeme: bütün dosyaların yolu
 """
 
 from __future__ import annotations
@@ -13,11 +14,22 @@ from pathlib import Path, PurePosixPath
 from typing import IO
 
 from blindlab.runner.deliveries import add_delivery, delivered_names
-from blindlab.runner.files import ROOT_UID, WORKSPACE, Bundle, add_folder, add_home, add_path
+from blindlab.runner.files import (
+    AGENT_UID,
+    HOME,
+    ROOT_UID,
+    WORKSPACE,
+    Bundle,
+    add_folder,
+    add_home,
+    add_path,
+    add_text,
+)
 from blindlab.runner.tester import EVIDENCE, FILES
 
 SIDES = ("A", "B")
 _MTIME = 1_600_000_000  # dosya tarihi ajanın ne kadar çalıştığını gösterir, hepsi aynı yapılır
+INDEX = "files.txt"
 LOGS = ("stdout.log", "stderr.log")
 
 
@@ -48,14 +60,30 @@ class Side:
 class Material:
     start: Path | None
     sides: tuple[Side, Side]
+    home: dict[str, str] = field(default_factory=dict)  # hakemin kendi ayar dosyaları
+    index: bool = False
 
     def write(self, stream: IO[bytes]) -> None:
         with tarfile.open(fileobj=stream, mode="w|") as tar:
             add_home(tar)
+            _add_settings(tar, self.home)
             add_folder(tar, WORKSPACE, ROOT_UID)
             Bundle(self.start).add_to(tar, f"{WORKSPACE}/start", ROOT_UID)
             for letter, side in zip(SIDES, self.sides, strict=True):
                 _add_side(tar, f"{WORKSPACE}/{letter}", side)
+            if self.index:
+                names = [m.name for m in tar.getmembers() if not m.isdir()]
+                shown = [f"/{name}\n" for name in names if name.startswith(f"{WORKSPACE}/")]
+                add_text(tar, f"{WORKSPACE}/{INDEX}", "".join(shown), ROOT_UID)
+
+
+def _add_settings(tar: tarfile.TarFile, files: dict[str, str]) -> None:
+    """Klasörleri ajanındır, çünkü CLI kendi kayıtlarını da oraya yazar."""
+    parents = {parent for name in files for parent in PurePosixPath(name).parents}
+    for parent in sorted(parents - {PurePosixPath(".")}):
+        add_folder(tar, f"{HOME}/{parent}", AGENT_UID)
+    for name, text in files.items():
+        add_text(tar, f"{HOME}/{name}", text, AGENT_UID)
 
 
 def _add_side(tar: tarfile.TarFile, root: str, side: Side) -> None:

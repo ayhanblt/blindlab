@@ -28,8 +28,6 @@ Depo: `ayhanblt/blindlab`.
 - `main`: Blindlab.
 - `eval-core-minimal` ve `engine-514c384`: eski motorlar. Yayımlanmış deneyler motoru bunların commit numarasıyla indiriyor. Değiştirme, silme, geçmişlerini yeniden yazma. Nedeni `docs/product/rules.md` içinde.
 
-Ayhan'ın bilgisayarındaki kopyada adlar farklıdır, ayrıntısı `docs/work/current.md` içinde.
-
 ## Belge haritası
 
 - `docs/architecture.md`: parçalar ve sınırlar. Yukarıda yüklü
