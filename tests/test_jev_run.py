@@ -41,6 +41,7 @@ def asked(folder, monkeypatch):
         text = (folder.root / "experiment.toml").read_text()
         folder.write("experiment.toml", f"judge = false\n{text}")
         folder.write("tasks/g1/checklist.toml", LIST)
+        folder.write("tasks/g1/brief.md", "gizliozet")  # yalnızca insan hakemi görür
         folder.write("tasks/g1/start/veri.txt", "başlangıç")
         yield fake
 

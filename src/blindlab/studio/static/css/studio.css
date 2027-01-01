@@ -180,6 +180,9 @@ fieldset details > .field:first-of-type { margin-top: 1rem; }
 /* Kör A/B */
 .karsilastir { max-width: 90rem; }
 .brief { margin: 1.25rem 0 1.5rem; }
+.gist { margin-top: 1.25rem; }
+.gist h2 { margin-bottom: 0.375rem; font-size: 1.0625rem; }
+.gist p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
 .versus .pair { padding: 1.25rem 0; border-top: 1px solid var(--line); }
 .versus .heads { padding-top: 0; border-top: 0; }
@@ -207,7 +210,11 @@ button.enlarge { display: block; width: 100%; padding: 0; border: 1px solid var(
 .code .pair { margin-top: 1rem; }
 .code h3 { margin-top: 0; }
 .decision { position: sticky; bottom: 1rem; z-index: 1; margin-top: 1.5rem; padding: 1rem 1.25rem; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow); }
-.decision .hint, .decision .success { margin: 0 0 0.75rem; }
+.decision p { margin: 0; }
+.decision .outcome { flex: 1 1 14rem; }
+.decision .outcome .actions { margin-top: 0.5rem; }
+.keep { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1.25rem; margin-top: 0.75rem; }
+.keep > .actions { margin: 0 0 0 auto; }
 .choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; }
 .choices button { padding: 0.75rem; font-size: 1.0625rem; font-weight: 600; }
 .note { display: flex; align-items: center; gap: 0.75rem; margin-top: 0.75rem; }

@@ -30,6 +30,7 @@
 .clips figure { min-width: 0; margin: 0; }
 .clips figcaption { margin-bottom: 0.5rem; font-weight: 600; overflow-wrap: anywhere; }
 .clips video { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--band); }
+.clips p { margin: 0.5rem 0 0; color: var(--soft); font-size: 0.8125rem; overflow-wrap: anywhere; }
 
 /* Dört sütunun tablosu */
 .group th { padding: 1.75rem 0 0.5rem; font-size: 1.0625rem; font-weight: 600; line-height: 1.4; letter-spacing: -0.01em; }

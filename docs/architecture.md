@@ -41,18 +41,20 @@ Kota harcamayan örneği `examples/merhaba`, gerçek ajanlı örneği `examples/
 - `tasks/<görev>/tests/`: gizli testler, aşağıda. Yoksa o görevde başarı ölçülmez
 - `tasks/<görev>/solution/`: isteğe bağlı altın çözüm. Yalnızca testleri denemek içindir, hiçbir koşuya girmez
 - `tasks/<görev>/checklist.toml`: isteğe bağlı, Jev'in evet/hayır soruları
+- `tasks/<görev>/brief.md`: isteğe bağlı, kör A/B ekranında insana görünen kısa görev özeti
 - `prices.toml`: isteğe bağlı fiyat listesi. Yerleşik listedeki (`report/prices.toml`) aynı modelin yerine geçer, yenisini ekler
 - `agents/<ajan>.toml`: ajan tanımı. Yerleşik ajan için gerekmez, aynı adla yazılırsa yerleşiğin yerine geçer
 - `results/`: motorun yazdığı kayıtlar
 - `results/report.html`: paylaşılabilen rapor. `run` ve `report` her seferinde yeniden yazar
-- `results/kanit/<görev>/<kol>.mp4` veya `.webm`: isteğe bağlı, raporda oynayan video. Aynı adlı `.png` veya `.webp` kapağıdır
+- `results/kanit/<görev>/<kol>.mp4` veya `.webm`: isteğe bağlı, raporda oynayan video. Aynı adlı `.png` veya `.webp` kapağıdır, `.txt` altında görünen kısa nottur
 
-### Kol açıklaması ve video
+### Kol açıklaması, görev özeti ve video
 
-İkisi de fiyat listesi gibi rapor yazılırken okunur (`core/descriptions.py`, `core/clips.py`). Koşu özetine girmez, sonradan eklenince koşular yeniden yapılmaz, `blindlab report` yeter.
+Hepsi fiyat listesi gibi her açılışta yeniden okunur (`core/descriptions.py`, `core/clips.py`). Koşu özetine (`input_digest`) girmez, sonradan eklenince koşular yeniden yapılmaz, rapor için `blindlab report` yeter.
 
 - **Açıklama:** Koldaki `description`. Raporun başında "Ne kıyaslandı?" altında görünür. Ajana, hakeme, Jev'e ve kör insan kıyasına gitmez.
-- **Video:** Dosyayı kullanıcı koyar, motor üretmez. Kör hakemin gördüğü kanıt değildir, onu `[[evidence]]` adımı üretir. Bağlantı (symlink) ve tanınmayan ad yok sayılır.
+- **Görev özeti:** `brief.md`. Yalnızca kör A/B ekranında görünür. Ajana, hakeme, Jev'e, "AI ile Hazırla" sohbetine ve rapora gitmez. Kolu ele verip vermediği denetlenmez.
+- **Video:** Dosyayı kullanıcı koyar, motor üretmez. Kör hakemin gördüğü kanıt değildir, onu `[[evidence]]` adımı üretir. Bağlantı (symlink) ve tanınmayan ad yok sayılır. Yanındaki `.txt` not, raporda metin süzgecinden geçerek videonun altına yazılır.
 - Video raporun içine gömülmez, `kanit/` klasöründen okunur. Bu yüzden rapor o klasörle birlikte paylaşılır, `blindlab report` bunu söyler. Studio aynı videoyu kendi adresinden oynatır.
 
 ## AI ile Hazırla
@@ -142,7 +144,7 @@ id = "ekran"
 run = ["sh", "/input/ekran.sh"]  # `run` kabında çalışır, ayrıca /output klasörüne yazar
 ```
 
-Hakem adımın ekran çıktısını ve `/output` dosyalarını görür. Kolun kendi dosyaları bu kapta durur, adımın çıktısı ve dosya adları onları göstermemeli (ör. klasör listelemek). Bağlantı (symlink) kanıt sayılmaz, dosyanın kendisi yazılmalı. Ajanın kendi oturum kaydı hakeme gitmez, çünkü içinde model, maliyet ve süre yazar.
+Hakem adımın ekran çıktısını ve `/output` dosyalarını görür. Kolun kendi dosyaları bu kapta durur, adımın çıktısı ve dosya adları onları göstermemeli (ör. klasör listelemek). Dosya adı her koşuda aynı olmalı (`1-start.png`), zaman damgası eklenirse kör A/B kareleri yan yana getiremez. Bağlantı (symlink) kanıt sayılmaz, dosyanın kendisi yazılmalı. Ajanın kendi oturum kaydı hakeme gitmez, çünkü içinde model, maliyet ve süre yazar.
 
 ## Hakem
 
@@ -197,6 +199,8 @@ Ayar gerektirmez, "Sonuç ve Paylaş" ekranından açılır.
 - Görsel, video (`.mp4`, `.webm`, `.mov`), tablo (`.csv`, `.tsv`) ve metin sayfada görünür. PDF yeni sekmede, Office belgesi indirilerek açılır. Kalan metin dosyaları "Kodu gör" altındadır.
 - SVG düz resim olarak görünür. HTML kilitli bir önizlemedir: sayfadaki betik çalışmaz, ağa çıkamaz, Studio'ya erişemez. Kilidi `server.py` içindeki `_LOCKED` başlığı kurar. Sayfanın yanındaki stil, görsel ve yazı tipi dosyaları içine konur (`core/previews.py`).
 - Ajan dosyası bilgisayarda komut çalıştırmasın diye makro taşıyabilen eski Office belgeleri (`.xls`, `.xlsm`, `.doc`, `.docm`, `.ppt`, `.pptm`) açılmaz. Açılamayan dosyalar A veya B başlığının altında yazar, altıdan fazlaysa kalanı sayı olarak. İçeriğini betikle çizen sayfa önizlemede boş kalır, onun için `[[evidence]]` adımıyla ekran görüntüsü üretilir.
+- Aynı yerdeki aynı adlı çıktılar yan yana gelir. Karşılığı olmayan dosyanın yanında nedeni yazar (`static/js/pairing.js`): yok, adı farklı, silinmiş veya değiştirilmemiş. Farklı adlı dosyalar tahminle eşleştirilmez.
+- Seçim kendiliğinden kaydedilmez ve sıradaki çifte geçirmez, kutuyu `static/js/decision.js` yönetir. Kaydedilmemiş değişiklik varken çift değişince, Studio'da bir bağlantıya basılınca veya sekme kapanınca sorulur. Tarayıcının geri düğmesinde sorulmaz.
 - Kararlar `results/_human/` içine tek tek yazılır, yarım kalan kıyas kaldığı yerden sürer. Verilen karar ve notu sonradan düzeltilebilir, yenisi eskisinin yerine geçer ve rapora girer.
 
 ## Studio

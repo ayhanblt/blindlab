@@ -113,10 +113,11 @@ def clips(found: Iterable[Clip], text: Text) -> str:
 
     def shown(clip: Clip) -> str:
         poster = f' poster="{escape(clip.poster)}"' if clip.poster else ""
+        note = f"<p>{text(clip.note)}</p>" if clip.note else ""
         return (
             f"<figure><figcaption>{text(clip.arm)}</figcaption>"
             f'<video controls playsinline preload="metadata"{poster} src="{escape(clip.video)}"'
-            f' aria-label="{text(f"{clip.task}: {clip.arm}")}"></video></figure>'
+            f' aria-label="{text(f"{clip.task}: {clip.arm}")}"></video>{note}</figure>'
         )
 
     return f'<div class="clips">{"".join(map(shown, found))}</div>'

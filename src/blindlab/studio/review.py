@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path, PurePosixPath
 
 from blindlab.core.comparisons import State
+from blindlab.core.descriptions import read_brief
 from blindlab.core.exhibits import Opened, exhibit, exhibit_file, source_code
 from blindlab.core.experiment import Experiment, load_experiment
 from blindlab.core.records import CURRENT, read_current
@@ -45,6 +46,7 @@ def show_pair(root: Path, pair: str | None = None) -> dict:
         place = ids.index(review.id)
         choice = review.record and review.record["choice"]
         found["pair"] = exhibit(experiment, review) | {
+            "brief": read_brief(root, review.task),
             "number": place,
             "previous": ids[place - 1],
             "next": ids[place + 1],
@@ -54,10 +56,10 @@ def show_pair(root: Path, pair: str | None = None) -> dict:
 
 
 def choose(root: Path, pair: str, choice: str, note: str, seen: str | None) -> dict:
-    """İlk karardan sonra sıradaki çift gelir, düzeltilen karar ekranda kalır."""
+    """Kararı yazar. Aynı çift ekranda kalır, sıradakine kullanıcı geçer."""
     experiment, reviews = _open(root)
     decide(experiment.results, _find(reviews, pair), choice, note, seen)
-    return show_pair(root, pair if seen else None)
+    return show_pair(root, pair)
 
 
 def code(root: Path, pair: str) -> dict:

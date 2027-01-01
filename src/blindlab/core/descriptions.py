@@ -1,7 +1,8 @@
-"""Kolların isteğe bağlı kısa açıklaması: raporun başındaki "Ne kıyaslandı?" satırları.
+"""İnsan için yazılan isteğe bağlı kısa metinler: kolların açıklaması ve görevin özeti.
 
-Yalnızca rapor okur. Ajana, hakeme, Jev'e ve kör A/B ekranına gitmez. Fiyat listesi gibi her
-raporda yeniden okunur, bu yüzden sonradan eklenen açıklama için koşu yapmak gerekmez.
+Kol açıklamasını yalnızca rapor, görev özetini yalnızca kör A/B ekranı gösterir. İkisi de ajana,
+hakeme ve Jev'e gitmez, koşu özetine girmez. Her açılışta yeniden okunur, bu yüzden sonradan
+eklenen metin için koşu yapmak gerekmez.
 """
 
 from __future__ import annotations
@@ -10,6 +11,7 @@ import tomllib
 from pathlib import Path
 
 DEFINITION = "experiment.toml"
+BRIEF = "brief.md"  # tasks/<görev>/ içinde
 
 
 def read_descriptions(root: Path) -> dict[str, str]:
@@ -24,3 +26,11 @@ def read_descriptions(root: Path) -> dict[str, str]:
             if text.strip():
                 found[str(arm.get("id"))] = " ".join(text.split())
     return found
+
+
+def read_brief(root: Path, task: str) -> str:
+    """Görevin insan için özeti, yazılmadıysa boş. Bağlantı (symlink) izlenmez."""
+    path = root / "tasks" / task / BRIEF
+    if path.is_symlink() or not path.is_file():
+        return ""
+    return path.read_text(encoding="utf-8-sig", errors="replace").strip()

@@ -7,6 +7,7 @@ import pytest
 from blindlab.cli import main
 from blindlab.core.clips import find_clips
 from blindlab.core.experiment import load_experiment
+from blindlab.core.outlook import outlook
 from blindlab.core.records import write_current
 from blindlab.errors import EvalError
 from studio_client import opened
@@ -91,6 +92,18 @@ def test_video_is_linked_and_only_the_needed_permission_is_given(finished, capsy
     assert _policy(html) == f"{PLAIN}; media-src 'self'; img-src 'self'"
 
 
+def test_video_note_is_shown_under_its_video_and_changes_no_run(finished):
+    finished.write("results/kanit/g1/a.mp4", "film")
+    finished.write("results/kanit/g1/b.mp4", "film")
+    plain, planned = _report(finished), outlook(load_experiment(finished.root))["runs"]
+    finished.write("results/kanit/g1/a.txt", f"1. tekrar,\n <b>kaldı</b> {finished.root}/x\n")
+    noted = _report(finished)
+    [note] = re.findall(r"</video><p>(.*?)</p></figure>", noted)
+    assert note.startswith("1. tekrar, &lt;b&gt;kaldı&lt;/b&gt;") and str(finished.root) not in note
+    assert noted.replace(f"<p>{note}</p>", "") == plain  # notsuz video eskisi gibi görünür
+    assert outlook(load_experiment(finished.root))["runs"] == planned
+
+
 def test_only_plain_files_of_known_arms_are_shown(finished, tmp_path):
     outside = tmp_path / "gizli.mp4"
     outside.write_text("gizli")
@@ -98,6 +111,9 @@ def test_only_plain_files_of_known_arms_are_shown(finished, tmp_path):
     finished.write("results/kanit/g1/a.html", "video değil")
     (finished.results / "kanit/g1/b.mp4").symlink_to(outside)
     assert find_clips(finished.results, ["g1"], ["a", "b"]) == ()
+    finished.write("results/kanit/g1/a.mp4", "film")
+    (finished.results / "kanit/g1/a.txt").symlink_to(outside)
+    assert [clip.note for clip in find_clips(finished.results, ["g1"], ["a"])] == [""]
     (finished.results / "kanit/g2").symlink_to(tmp_path)
     assert find_clips(finished.results, ["g2"], ["gizli"]) == ()
 

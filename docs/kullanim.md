@@ -17,6 +17,7 @@ deneyim/
 │       ├── start/           başlangıç dosyaları (isteğe bağlı)
 │       ├── tests/           gizli testler, ajan görmez
 │       ├── solution/        altın çözüm (isteğe bağlı)
+│       ├── brief.md         kör A/B'de sana görünen kısa özet (isteğe bağlı)
 │       └── checklist.toml   Jev soruları (isteğe bağlı)
 ├── arms/kuralli/            bir kolun eklediği dosyalar (isteğe bağlı)
 └── results/                 kayıtlar ve report.html, motor yazar
@@ -123,6 +124,7 @@ model = "gpt-6-sol"
 - Hakem `claude`, `codex`, `agy` veya `gemini` olabilir. Codex dışındakiler teslimleri yalnızca okuyabilir. Kanıt videosunu yalnızca `agy` açabilir.
 - Kapatmak için ilk bölümden önce `judge = false` yaz.
 - Hakeme ekran görüntüsü gibi kanıt vermek için `tests.toml` içine [`[[evidence]]` adımı](architecture.md#hakem-kanıtı) eklenir.
+- Kanıt dosyasına her koşuda aynı kalan bir ad ver: `1-start.png`, `2-dragging.png`. Adına saat veya süre ekleme (`1-start-0.5s.png`). Kör A/B aynı adlı dosyaları yan yana koyar, ad değişirse kareler ayrı satırlara düşer.
 
 ## Jev
 
@@ -140,7 +142,23 @@ Studio'da servis tek tıkla TypeSafe'e çevrilebilir. Jev'in sonucu raporda ayr�
 
 *Yalnızca Studio'da: Sonuç ve Paylaş, "Kör A/B'yi aç".*
 
-İki teslimin çıktılarını yan yana görür, hangisinin kime ait olduğunu bilmeden seçersin. Görsel, video, tablo ve belge önce gelir, kod istersen açılır. Kararını sonradan düzeltebilirsin. Sonuç rapora ayrı bir bölüm olarak eklenir.
+İki teslimin çıktılarını yan yana görür, hangisinin kime ait olduğunu bilmeden seçersin. Görsel, video, tablo ve belge önce gelir, kod istersen açılır. Sonuç rapora ayrı bir bölüm olarak eklenir.
+
+- Seçimin ve notun, "Kaydet" veya "Kaydet ve sonraki" düğmesine basınca kaydedilir. "Kaydet" aynı çiftte kalır. Kararını veya yalnızca notunu sonradan aynı yerden düzeltebilirsin.
+- Kaydetmeden başka çifte geçersen ekran önce sorar.
+- Bir dosya yalnızca bir taraftaysa karşısında nedeni yazar: dosya yok, adı farklı, silinmiş veya hiç değiştirilmemiş.
+
+İstem uzunsa veya başka dildeyse görevin yanına kısa bir özet koy, ekranın üstünde görünür:
+
+```text
+tasks/rapor/brief.md
+
+Satış tablosundan özet rapor hazırlanacak. Şunlara bak:
+- Toplamlar doğru mu?
+- Tablo kolay okunuyor mu?
+```
+
+Düz metin olarak görünür. Ajana, AI hakemine ve Jev'e gitmez, sonradan eklersen koşular yeniden yapılmaz. İçine kolun adını veya hangi kolun ne yaptığını yazma, körlük bozulur.
 
 ## AI ile Hazırla
 
@@ -156,5 +174,6 @@ Kendi aboneliğinin veya API anahtarının kotasını harcar. Konuşman, deneyin
 - Bir kolda dışarıda kalan koşu fazlaysa kıyas yanıltıcı olabilir. Rapor nedenlerini kol kol yazar.
 - Pareto grafiği maliyetle başarıyı birlikte gösterir. Maliyeti bilinmeyen kol grafiğe girmez, altında yazar.
 - Rapora video eklemek için dosyayı `results/kanit/<görev>/<kol>.mp4` (veya `.webm`) olarak koy, istersen yanına aynı adla `.png` veya `.webp` kapak ekle, sonra `uv run blindlab report <deney>` çalıştır. Video varsa raporu `kanit/` klasörüyle birlikte paylaş.
-- Videonun içindekiler süzülmez. Paylaşmadan önce izle, anahtar veya kişisel bilgi görünmesin.
+- Videonun hangi tekrardan alındığını yazmak için yanına aynı adla bir `.txt` koy, ör. `results/kanit/<görev>/<kol>.txt` içinde `1. tekrar, 4 koşunun 3'ü geçti`. Raporda videonun altında görünür.
+- Videonun içindekiler ve `.txt` dosyasının kendisi süzülmez. Paylaşmadan önce ikisine de bak, anahtar veya kişisel bilgi görünmesin.
 - Video yoksa `results/report.html` tek başına açılır. Anahtarlar ve kişisel klasör yolları silinir, kişi adı ve e-posta tanınmaz. Paylaşmadan önce hakem gerekçelerine ve hata mesajlarına göz at.

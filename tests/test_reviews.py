@@ -7,6 +7,9 @@ import pytest
 
 from blindlab.cli import main
 from blindlab.core.comparisons import State
+from blindlab.core.experiment import load_experiment
+from blindlab.core.outlook import outlook
+from blindlab.core.records import read_current
 from blindlab.core.results import load_results
 from blindlab.report.verdicts import score
 from fake_judge import ALWAYS_FIRST, JUDGE, rows, setup
@@ -69,8 +72,10 @@ def test_nothing_sent_to_the_browser_identifies_the_arm_or_its_result(studio):
     sent = json.dumps([state, code], ensure_ascii=False)
     for secret in ("gizli", "KURALLAR", "neden", "cost", "seconds", "passed", "winner", "hm"):
         assert secret not in sent, secret
-    assert set(pair) == {"id", "prompt", "sides", "number", "previous", "next", "decision"}
-    assert pair["prompt"] == "görev g1"
+    assert set(pair) == {
+        *("id", "prompt", "brief", "sides", "number", "previous", "next", "decision")
+    }
+    assert pair["prompt"] == "görev g1" and pair["brief"] == ""
 
     kinds = [(o["kind"], o["name"]) for o in pair["sides"]["A"]["outputs"]]
     assert kinds == [
@@ -151,8 +156,12 @@ def test_choices_are_kept_corrected_counted_and_resumed(studio, folder, capsys):
 
     pair = first["pair"]
     wins[_who(pair, "A")] += 1
-    second = _choose(client, address, pair, "A", "  daha\n düzenli " * 60)[1]
-    assert second["decided"] == 1 and second["pair"]["id"] != pair["id"]
+    kept = _choose(client, address, pair, "A", "  daha\n düzenli " * 60)[1]
+    # Karar kaydedilince aynı çift ekranda kalır, sıradaki ayrıca istenir.
+    assert kept["decided"] == 1 and kept["pair"]["id"] == pair["id"]
+    assert kept["pair"]["decision"]["choice"] == "A" and kept["pair"]["next"]
+    second = client.get(address)[1]
+    assert second["pair"]["id"] == pair["next"]
     # Çift tıklama ilk kararı değiştirmez, geçersiz seçim yazılmaz.
     assert _choose(client, address, pair, "B")[0] == 400 and client.get(address)[1] == second
     assert _choose(client, address, second["pair"], "C")[0] == 400
@@ -164,8 +173,10 @@ def test_choices_are_kept_corrected_counted_and_resumed(studio, folder, capsys):
         resumed = other.get(address)[1]
         assert resumed == second
         wins[_who(resumed["pair"], "B")] += 1
-        third = _choose(other, address, resumed["pair"], "B")[1]
-    last = _choose(client, address, third["pair"], "B")[1]
+        _choose(other, address, resumed["pair"], "B")
+        third = other.get(address)[1]
+    _choose(client, address, third["pair"], "B")
+    last = client.get(address)[1]
     assert last["pair"] is None and last["decided"] == 3
 
     # Son karar düzeltilir: aynı yan yana diziliş, yeni seçim ve not kalır.
@@ -176,6 +187,11 @@ def test_choices_are_kept_corrected_counted_and_resumed(studio, folder, capsys):
     given = fixed["pair"]["decision"]
     assert (given["choice"], given["note"]) == ("tie", "fikrim değişti")
     assert _choose(client, address, old, "A", "", old["decision"]["seen"])[0] == 400
+    # Seçim aynı kalıp yalnızca not değişince de kaydedilir.
+    noted = _choose(client, address, old, "tie", "yalnızca not", given["seen"])[1]["pair"][
+        "decision"
+    ]
+    assert (noted["choice"], noted["note"]) == ("tie", "yalnızca not")
     order = [client.get(address, pair=first["first"])[1]["pair"]]
     while following := order[-1]["next"]:
         order.append(client.get(address, pair=following)[1]["pair"])
@@ -195,6 +211,23 @@ def test_choices_are_kept_corrected_counted_and_resumed(studio, folder, capsys):
     assert "Not: daha düzenli" in shown and "daha düzenli" in (
         folder.results / "report.html"
     ).read_text(encoding="utf-8")
+
+
+def test_brief_is_shown_only_to_the_human_and_changes_no_record(studio, folder, tmp_path):
+    client, address = studio
+    before, planned = client.get(address)[1], outlook(load_experiment(folder.root))
+    folder.write("tasks/g1/brief.md", "\n- Kart doğru yere düşüyor mu?\n- Akıcı mı?\n")
+    after = client.get(address)[1]
+    assert after["pair"].pop("brief") == "- Kart doğru yere düşüyor mu?\n- Akıcı mı?"
+    assert before["pair"].pop("brief") == "" and after == before
+    assert outlook(load_experiment(folder.root)) == planned
+    assert read_current(folder.results) == planned | {"schema": 1}
+
+    outside = tmp_path / "baska.md"
+    outside.write_text("dışarıdaki dosya")
+    (folder.root / "tasks/g1/brief.md").unlink()
+    (folder.root / "tasks/g1/brief.md").symlink_to(outside)
+    assert client.get(address)[1]["pair"]["brief"] == ""
 
 
 def test_changed_or_failing_deliveries_are_not_asked(studio, folder):

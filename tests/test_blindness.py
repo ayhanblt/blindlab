@@ -15,6 +15,7 @@ def test_judge_sees_nothing_that_identifies_the_arm(folder):
     dump += "; echo; karar tie"
     setup(folder, dump, BY_ARM + "mkdir .git; echo gizlikol > .git/HEAD; echo gizlimodel >&2")
     folder.hidden_tests(gizlitest="echo gizlisonuc")
+    folder.write("tasks/g1/brief.md", "gizliozet")  # yalnızca insan hakemi görür
     assert main(["run", str(folder.root)]) == 0
     found = asks(folder)
     assert len(found) == 2
